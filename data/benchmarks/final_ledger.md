@@ -28,4 +28,56 @@ Rules (Sec. 3):
 
 | # | Date (ET) | Commit | Versions (candidate vs default) | Asked by | Result file | Outcome |
 |---|---|---|---|---|---|---|
-| - | - | - | - | - | - | no looks yet |
+| 1 | 2026-12-13 08:41-09:31 EST | pre-registration 80bae6ac (tag pre-squash-2026-12-13; squashed into 5a85517a) | ilogs-gpu-v21-cand-w53b-v203 vs ilogs-gpu-v20.3 (v20.2, xz -9e context) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/summary.json | **FAIL** (type-mean ratio +0.16% < +0.3%; all other criteria pass) |
+
+## Look #1 pre-registration (written 2026-12-13 08:41 EST, before any job of this look was submitted)
+
+- **Candidate:** `ilogs-gpu-v21-cand-w53b-v203` (ilogs/versions.py: v20.3's rules on the mix-v6 13-layer w53b model with v20's
+  attention windows). DEV bar passed (data/benchmarks/results/type_panel/README.md, v203_summary.json `w53b_bar`).
+- **Asked by:** coordinator (ilogs main session). Run by a separate session that has not seen any FINAL output.
+- **Arms:** the candidate; `ilogs-gpu-v20.3` (reference for every criterion); `ilogs-gpu-v20.2` (current API default, context only);
+  xz -9e (context only).
+- **Files:** the 66 scored files of data/benchmarks/final_manifest.json (68 listed minus `excluded_after_file_audit`), 4 types
+  (agent 11, syslog 2, synthetic 52, gb_agent 1). Every one of the 68 files is hashed first and the run aborts if any sha256 or
+  size differs from the manifest. No further filtering (every FINAL file was leak-audited at build time).
+- **One look = two GPU jobs with opposite arm order**, code = git HEAD's `ilogs/` at submission (snapshot), one H100 each:
+  - job A: `sbatch -J il01b-final-v1-A -p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=200G --time=01:15:00
+    --exclude=voyage-gpu-[1-2],voyage-gpu-5,voyage-gpu-6,voyage-gpu-8,voyage-gpu-11,voyage-gpu-34,voyage-gpu-41
+    -o reports/slurm_scripts/slurm_logs/%x_%j.out --export=ALL,LABEL=A,ARMS="ilogs-gpu-v21-cand-w53b-v203 ilogs-gpu-v20.3
+    ilogs-gpu-v20.2",ZIP_ONLY=ilogs-gpu-v20.2,SKIP=ilogs-gpu-v20.2:gb_agent reports/slurm_scripts/il01b_final_look.sh`
+  - job B: same with `-J il01b-final-v1-B` and `--export=ALL,LABEL=B,ARMS="ilogs-gpu-v20.3 ilogs-gpu-v21-cand-w53b-v203"`
+  - xz: CPU job `STEP=final_xz sbatch -J il01b-final-v1-xz -c 16 reports/slurm_scripts/il01b_type_panel_cpu.sbatch`
+  - runner: data/benchmarks/type_panel/final_look.py (per file: type_panel/bench.py `model_arm`, ilogs.api compress_file /
+    decompress_file, warm coder, wall seconds, one rep). Writes only per-type totals to data/benchmarks/results/final_v1/A.json,
+    B.json, xz.json.
+- **Budget choices (1.5 H100-hour cap), fixed now:** v20.2 runs in job A only and zip only (ratio, no timing claims), and not on
+  gb_agent (594 MB, about 6 min of zip). Its gb_agent ratio is taken equal to v20.3's if v20.3's probe keeps the mixture on that
+  archive and v20.3 has v20.2's archive size on every other FINAL file where it keeps the mixture; otherwise it is reported as not
+  measured. xz -9e runs on CPU in its own job (ratio only; its times are not compared with the GPU arms).
+- **Pass criteria (all must hold; lower than DEV's bar, since gains are expected to shrink on fresh data):**
+  1. Ratio: per type, the geometric mean over the type's files (input > 0 bytes) of the per-file ratio change, candidate vs
+     v20.3 (= geometric mean of v20.3 archive bytes / candidate archive bytes, minus 1), averaged over jobs A and B. Mean over the
+     4 types >= +0.3%, and no type below -0.5%.
+  2. Exactness and determinism: every candidate and v20.3 round trip in both jobs exact (sha256 of the output equals the input),
+     and every candidate and v20.3 archive has the same sha in job A and job B (each file zipped twice, on two jobs; checked per
+     type by a digest of the ordered archive shas).
+  3. Order-averaged J (J = 1.2 x zip + unzip seconds, per type summed over its files, in min/GB): the candidate's change vs v20.3
+     in job A and in job B, averaged. Mean over the 4 types <= +5%, and no type over +15%.
+  4. Leak-clean: met by construction (build-time audit); no further filtering.
+- **Rerun rule:** a crash (not a bad number) allows one rerun of the identical command, noted here. No tuning, rerun or re-look
+  after seeing FINAL numbers.
+
+## Look #1 outcome (recorded 2026-12-13, after jobs 2684408 / 2684409 / 2684410 finished; no rerun)
+
+- **FAIL.** Criterion 1 fails: the type-mean ratio change vs v20.3 is +0.16% (bar +0.3%). Per type (geometric mean over files,
+  same in A and B): agent -0.22%, syslog +0.25%, synthetic -0.16%, gb_agent +0.76%; no type below -0.5% (pass).
+- Criterion 2 passes: every candidate and v20.3 round trip exact in both jobs; all archive shas equal between jobs A and B.
+- Criterion 3 passes: order-averaged J vs v20.3 agent +0.1%, syslog -0.2%, synthetic +0.2%, gb_agent -3.6%; type mean -0.9%.
+- Criterion 4: met by construction.
+- Context (not criteria): on total bytes per type the candidate is ahead on every type (+0.84%, +0.41%, +0.48%, +0.76%); the
+  geometric mean is pulled down by the smaller files. v20.2 ratios equal v20.3's within 0.2%. xz -9e is ahead of every model
+  arm on syslog (11.02 vs 10.23).
+- Ran as pre-registered: jobs A (candidate first) and B (v20.3 first) on voyage-gpu-4, CPU xz job; 1.62 H100-hours (wall time of
+  A + B with snapshot, build and loads), above the 1.5 h estimate. No crash, no rerun. Results:
+  data/benchmarks/results/final_v1/ (A.json, B.json, xz.json, summary.json, README.md; final_summarize.py).
+- Per the protocol nothing is tuned, rerun or looked at again on FINAL v1 because of this result.

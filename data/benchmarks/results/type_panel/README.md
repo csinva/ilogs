@@ -67,6 +67,103 @@ Ratio from archive bytes; J against a v20.2 control run in the same (separate) j
 | Very short / tier edges | 19.271 | +0.90% | +2.53% | +1.00% | +2.40% | 1.43x | 38.7 | +5.6% | yes |
 | Reference (Fig. 2a sets) | 9.906 | +0.74% | +2.09% | - | - | 2.23x | 60.9 | +5.8% | yes |
 
+## v20.3 (type panel fixes)
+
+ilogs-gpu-v20.3 = v20.2 + a per-archive switch for the n-gram mixture: zip runs the GPU pass plain, derives every segment's mixed bounds from the plain ones on the CPU (the kernel's integer formula), range-codes both and keeps the mixture only if the whole archive is shorter with it (2-byte wrapper included); no extra GPU pass, no sampling. API format 3 (all coders): 1-byte coder id instead of the name, no coder at all when the one frame is not a model frame, stored and raw LZMA2 frames instead of xz containers; format 2 archives still decode. Same-job v20.2 control (jobs 2683534, 2683585); `v203_<type>.json`, `v203_summary.json` (`summarize_v203.py`).
+
+Type-equal mean over 11 types: mixture switch ratio +0.21%, J +5.8% vs v20.2 (run 1; run 2 -0.9%); v20.3 vs v19.10 ratio +2.05%. J of v20.3 / v20.2 by size (median per file): 100K-1MiB 1.010x, 1-4MiB 1.007x, 4MiB+ 1.045x.
+
+J of v20.3 vs v20.2 in two same-job panels with opposite arm order (run 1: v20.3 first; run 2: v20.2 first and the mixed derivation in 4 CPU threads). Run 2 archives equal run 1's byte for byte: yes.
+
+| Type | run 1: zip / unzip / J | run 2: zip / unzip / J | J, mean of both |
+|---|---|---|---|
+| Code | +5.5% / -0.1% / +1.0% | +5.0% / +1.2% / +2.0% | +1.5% |
+| JSON | +9.9% / +1.7% / +3.0% | +0.9% / -1.2% / -0.9% | +1.1% |
+| CSV / TSV | +2.7% / +0.6% / +1.2% | +3.4% / +0.8% / +1.4% | +1.3% |
+| Non-English | +3.6% / +0.1% / +0.7% | +4.9% / +0.3% / +1.2% | +1.0% |
+| Unseen-system logs | +10.3% / +1.7% / +3.2% | +1.7% / -2.7% / -1.8% | +0.7% |
+| Markdown / docs | +4.8% / +2.0% / +2.5% | +3.3% / +0.5% / +1.0% | +1.8% |
+| Chat transcripts | +0.8% / +0.2% / +0.3% | +1.0% / +0.0% / +0.2% | +0.2% |
+| Base64 / binary-ish | +4.9% / +1.6% / +2.2% | +2.8% / -6.7% / -5.0% | -1.4% |
+| Very repetitive | +11.5% / +47.2% / +39.8% | +1.8% / -4.1% / -2.7% | +18.5% |
+| Minified | +10.9% / +0.4% / +2.2% | +2.9% / -1.2% / -0.5% | +0.9% |
+| Very short / tier edges | +31.4% / +2.2% / +7.3% | -16.6% / -1.2% / -4.8% | +1.3% |
+| Reference (Fig. 2a sets) | +5.9% / -0.3% / +0.8% | +2.0% / -0.4% / +0.0% | +0.4% |
+
+| Type | v20.3 ratio | switch: ratio vs v20.2 | switch: J vs v20.2 | mixture kept | format 3: ratio | v20.3 vs v19.10 | mix on vs off | vs xz | exact | same sha twice |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Code | 15.251 | +0.01% | +1.0% | 6/11 | +0.016% | +3.72% | +1.19% | 2.68x | yes | yes |
+| JSON | 14.156 | +0.00% | +3.0% | 3/6 | +0.010% | +4.18% | +1.62% | 1.93x | yes | yes |
+| CSV / TSV | 9.856 | +0.74% | +1.2% | 2/4 | +0.004% | +1.56% | +0.58% | 1.55x | yes | yes |
+| Non-English | 7.650 | +0.00% | +0.7% | 5/6 | +0.007% | +1.37% | +1.23% | 1.78x | yes | yes |
+| Unseen-system logs | 20.167 | +0.32% | +3.2% | 2/3 | +0.006% | +1.25% | +0.22% | 1.60x | yes | yes |
+| Markdown / docs | 11.544 | +0.00% | +2.5% | 3/3 | +0.005% | +2.90% | +0.68% | 2.36x | yes | yes |
+| Chat transcripts | 13.726 | +0.00% | +0.3% | 6/6 | +0.008% | +2.82% | +1.41% | 1.60x | yes | yes |
+| Base64 / binary-ish | 2.197 | +0.34% | +2.2% | 3/8 | +0.003% | +0.30% | +0.02% | 1.07x | yes | yes |
+| Very repetitive | 85.681 | +0.88% | +39.8% | 1/3 | +0.018% | +0.36% | +0.01% | 1.47x | yes | yes |
+| Minified | 10.152 | +0.00% | +2.2% | 6/6 | +0.005% | +2.48% | +1.56% | 1.85x | yes | yes |
+| Very short / tier edges | 19.105 | +0.00% | +7.3% | 20/44 | +0.024% | +1.62% | +0.63% | 1.42x | yes | yes |
+| Reference (Fig. 2a sets) | 9.833 | +0.00% | +0.8% | 2/2 | +0.002% | +1.34% | +1.62% | 2.22x | yes | yes |
+
+Where the mixture is kept, the v20.3 archive has the v20.2 archive's size on every file: yes. (Its bytes differ only in the 1-byte coder id; the Table 1 rows below compare archive shas.)
+
+Inputs of 0-100 bytes, archive minus xz -9e: format 2 +28, +29 B; format 3 -19, -39, -42, -43, -45, -46 B (limit +16 B).
+
+Switch columns: v20.3 vs the v20.2 control in the same job (both format 3). Format 3 column: the v20.2 archive in this job vs the main panel job (format 2). v20.3 vs v19.10 and mix on vs off use the main job's v19.10 / v20.2-nomix archives moved to format 3 by each file's v20.2 byte change. J = 1.2 x zip + unzip, warm, minutes per GB at the files' sizes.
+
+ilogs-gpu-v21-cand-w53b-v203 (v20.3's rules on the w53b model) against a same-job v20.3 control; v19.10 from the main job (moved to format 3 by each file's v20.2 byte change, as above):
+
+| Type | ratio | vs v20.3 | vs v19.10 | J (min/GB) | J vs v20.3 | mixture kept | exact | same sha twice |
+|---|---|---|---|---|---|---|---|---|
+| Code | 15.440 | +1.24% | +5.00% | 75.5 | -0.1% | 6/11 | yes | yes |
+| JSON | 14.254 | +0.69% | +4.90% | 69.9 | +3.4% | 3/6 | yes | yes |
+| CSV / TSV | 9.899 | +0.44% | +2.01% | 86.6 | +1.2% | 2/4 | yes | yes |
+| Non-English | 7.698 | +0.64% | +2.02% | 96.5 | -0.6% | 5/6 | yes | yes |
+| Unseen-system logs | 20.255 | +0.43% | +1.69% | 47.6 | +3.3% | 2/3 | yes | yes |
+| Markdown / docs | 11.647 | +0.89% | +3.82% | 66.3 | +0.1% | 3/3 | yes | yes |
+| Chat transcripts | 13.815 | +0.65% | +3.49% | 65.9 | -0.6% | 6/6 | yes | yes |
+| Base64 / binary-ish | 2.199 | +0.10% | +0.40% | 141.8 | +6.6% | 2/8 | yes | yes |
+| Very repetitive | 86.036 | +0.41% | +0.78% | 30.9 | +49.9% | 1/3 | yes | yes |
+| Minified | 10.275 | +1.21% | +3.71% | 84.2 | +1.4% | 6/6 | yes | yes |
+| Very short / tier edges | 19.274 | +0.88% | +2.52% | 40.0 | +7.0% | 20/44 | yes | yes |
+| Reference (Fig. 2a sets) | 9.904 | +0.72% | +2.06% | 59.9 | +0.3% | 2/2 | yes | yes |
+
+Both arm orders (run A: w53b-v203 first; run B: v20.3 first, jobs 2684062), change vs v20.3, mean of both orders:
+
+| Type | ratio A / B / mean | J A / B / mean | exact |
+|---|---|---|---|
+| Code | +1.24% / +1.24% / +1.24% | -0.1% / +0.0% / -0.0% | yes |
+| JSON | +0.69% / +0.69% / +0.69% | +3.4% / -2.8% / +0.3% | yes |
+| CSV / TSV | +0.44% / +0.44% / +0.44% | +1.2% / -1.3% / -0.1% | yes |
+| Non-English | +0.64% / +0.64% / +0.64% | -0.6% / -0.0% / -0.3% | yes |
+| Unseen-system logs | +0.43% / +0.43% / +0.43% | +3.3% / -1.9% / +0.7% | yes |
+| Markdown / docs | +0.89% / +0.89% / +0.89% | +0.1% / -0.0% / +0.0% | yes |
+| Chat transcripts | +0.65% / +0.65% / +0.65% | -0.6% / -0.1% / -0.4% | yes |
+| Base64 / binary-ish | +0.10% / +0.10% / +0.10% | +6.6% / -5.9% / +0.4% | yes |
+| Very repetitive | +0.41% / +0.41% / +0.41% | +49.9% / -33.3% / +8.3% | yes |
+| Minified | +1.21% / +1.21% / +1.21% | +1.4% / -1.2% / +0.1% | yes |
+| Very short / tier edges | +0.88% / +0.88% / +0.88% | +7.0% / -7.9% / -0.4% | yes |
+| Reference (Fig. 2a sets) | +0.72% / +0.72% / +0.72% | +0.3% / +0.2% / +0.2% | yes |
+
+FINAL bar (11 types, order-averaged): type-mean ratio +0.69%, worst type +0.10%; type-mean J +0.8%, worst type +8.3%; type-mean ratio >= +0.5%: pass; no type ratio < -0.2%: pass; type-mean J <= +3%: pass; no type J > +10%: pass; all exact: pass. Overall: PASS.
+
+Type-equal mean (11 types): ratio +0.69% and J +6.5% vs v20.3; ratio +2.76% vs v19.10. v20.3 control bytes equal the v20.3 run above: yes. Run A alone: w53b-v203 ran first in each type; the two-order comparison above shows the first arm can pay up to +40% J on the repetitive type and a few % elsewhere (first decode after the warm-up), so these J numbers lean against w53b-v203 and need an opposite-order run before they count.
+
+Not adopted:
+
+- **Size-continuous segment rule** (largest power-of-two segment, 2K-16K, that still gives at least as many segments as decode slots). With 3141 slots no segment length gives enough segments below about 25 MB (2K x 3141 tokens), so the rule picks 2K there and 4K-8K up to about 200 MB, where v20.2 codes 8K / 16K. Existing measurements, no new GPU time: at the 1 MiB edge 2K vs 8K is code -4.0% ratio / -59% J, chat -1.8% ratio / -50% J, log -4.1% ratio / -67% J; the v20 segment sweep above 4 MiB gives 8K vs 16K pl4e6 -2.3% / -36%, e84e6 -0.5% / -33%, pl1e7 -2.2% / -25%, e81e7 -0.5% / +17%, pl32e6 -2.2% / -18%, e832e6 -0.4% / -11% (ratio / J). Every shorter segment costs 0.4-9% ratio, past the 0.2% limit, so the tiers stay. One exception in the data: at the 4 MiB edge 8K beats 16K on both ratio and J for code (+1.8%, -24%) and chat, which suggests the 8K tier could reach above 4 MiB; that needs a sweep on held-out 4-32 MB files before it is a rule.
+- **Whitespace-separated tables**: there is no column transform for comma / tab tables in ilogs to route them to (gb_fields: ts / hex / id; gb_xforms: lnum / dline / lnum2 / jkeys / wdict / wline / ncol). Pageviews (space-separated, sorted by title) needs a new transform (a column or front-coding side stream with its own decoder and Mac port); not built in this round.
+- **Base64 / hex side stream** (optional): not built.
+
+Table 1 sets (gb_archive_bench.py, GB_FMT0=1, archive level: no API header), v20.3 vs v20.2 in the same job (jobs 2683535, 2683536):
+
+| Set @ segment | v20.2 ratio | v20.3 ratio | change | J v20.2 / v20.3 (s) | same bytes as v20.2 | mixture kept | deterministic | exact |
+|---|---|---|---|---|---|---|---|---|
+| t1_enwik8@16384 | 8.079 | 8.079 | +0.000% | 28.5 / 28.7 | yes | True | yes (1 zips) | yes |
+| t1_enwik8@8192 | 8.048 | 8.048 | +0.000% | 21.5 / 21.2 | yes | True | yes (1 zips) | yes |
+| t1_pairlogs@16384 | 13.805 | 13.805 | +0.000% | 22.7 / 22.3 | yes | True | yes (3 zips) | yes |
+| t1_pairlogs@8192 | 13.555 | 13.555 | +0.000% | 16.3 / 16.2 | yes | True | yes (3 zips) | yes |
+
 ## Absolute ratios and times per arm
 
 | Type | ilogs-gpu-v20.2 | ilogs-gpu-v20.2-nomix | ilogs-gpu-v19.10 | xz -9e | zstd -19 --long |
@@ -134,3 +231,179 @@ Transfer (type-equal mean over 11 types): ratio +1.84% and J +16.1% vs v19.10 (n
 - Inputs: `data/benchmarks/type_panel/fetch.sh` (downloads), `build.py` (DEV panel, manifest `dev_manifest.json`), `leak.py` (fingerprint check vs mixes v2-v6, `leak.json`), `bench.py` (one H100, `reports/slurm_scripts/il01b_type_panel.sh`), `summarize.py` (this file and `summary.json`).
 - Dropped by the leak check: binary/agent_with_b64.txt, binary/agent_with_b64_blobs_only.txt, binary/agent_with_b64_text_only.txt, binary/b64_png.txt, binary/ca_bundle.pem, chat/nebius_openhands.txt, chat/oasst2_4m.jsonl, chat/openhands_evals.txt, chat/swarmworld_repl.txt, code/code_numpy.py.txt, code/cpython_c.txt, code/cpython_misc.txt, code/cpython_py.txt, code/rust_book_rs.txt, docs/cpython_doc.rst, docs/peps.rst, docs/rust_book.md, json/gharchive_8m.jsonl, json/gharchive_compact_2m.jsonl, json/gharchive_pretty.json, minified/bundle_misc.min.js, minified/echarts.min.js, minified/one_line.json, minified/plotly.min.js, minified/tex-mml-chtml.min.js, minified/tf.min.js, multiling/wikinews_ar.txt, multiling/wikinews_de.txt, ref/enwik8_8m.txt, ref/pairlogs.txt, repetitive/block100k_x80.log, short/chat_1048575.txt, short/chat_1048577.txt, short/chat_4194303.txt, short/chat_4194305.txt, short/chat_65535.txt, short/chat_65536.txt, short/chat_65537.txt, short/code_1048575.txt, short/code_1048577.txt, short/code_4194303.txt, short/code_4194305.txt, short/crlf_1m.txt, short/invalid_utf8_1pct.txt, short/log_65535.txt, short/log_65536.txt, short/log_65537.txt, short/no_trailing_newline.txt (leak.json).
 - FINAL v1: `data/benchmarks/final_manifest.json`, ledger `data/benchmarks/final_ledger.md`; never run here.
+
+<!-- fin:start -->
+## Last round: final engine levers (fin_*.json)
+
+Generated by `data/benchmarks/type_panel/fin_summarize.py --readme` from `fin_wcol.json`, `fin_tier.json`, `fin_b64.json` (lever sweeps), `fin_panel.json` (full DEV panel) and `fin_t1.json` (Table 1 check). Bench: `fin_bench.py` (one H100, `reports/slurm_scripts/il01b_fin_eng.sh`); every arm is ilogs-gpu-v21-cand-w53b-v203 with one archive rule changed, same coder, so arms switch without a reload; per file the arms run A..Z then Z..A (two reps each, order-balanced, J from the mean of both); both zips of an arm must give the same archive.
+
+Gate (fixed before the runs): DEV type-mean J lower, no type ratio below -0.2%, every round trip exact, archives deterministic. In the sweeps only the files a rule can change were run; a type's other files enter both arms with the control's archive and the order-averaged times of the two v203w53b panel runs.
+
+- **Adopted: base64 side stream** (`ilogs/gb_b64.py`, field option `b64`): maximal runs of >= 64 base64 characters (upper, lower and digit present, length a multiple of 4, canonical re-encode) leave the text for a byte side stream when LZMA shrinks their decoded bytes by less than 5% (per archive, all or nothing; archives over 1 MiB first check 64 windows of 16 KiB). Fires on 2 of 102 DEV files (b64_random, b64_zip) and on no Table 1 set. Defined as **ilogs-gpu-v21-cand-final-eng** = candidate + `b64` + the next lever.
+- **Adopted: no mixture probe at segments <= 1K tokens** (archive option `nmix_skip_seg` 1024, main's request from the full v21 curve): such archives code plain, the archive the probe gives when it switches the mixture off, which it did on every set at 512 / 1K. Table 1 sets at 512 and 1K: same archive sha as the candidate, zip (warm, same run position) enwik8 7.17 -> 4.87 s at 512 and 6.38 -> 4.90 s at 1K, pairlogs 3.94 -> 2.98 s and 3.61 -> 2.98 s, unzip unchanged. No API path uses such segments (size tiers 2K / 8K / 16K), so DEV archives and the 2K tier (mixture kept on 20 of 44 short / tier-edge files) are untouched. The full panel below ran final-eng before this option was added; with it the panel's archives are the same by construction.
+- **Not adopted: table integer columns** (`ilogs/gb_wcol.py`, `wcol` tab / space, `wcolc` also comma): pageviews +2.40% ratio (1.50x xz, above the floor) and ghcn (comma) +1.79% at J -34%, but deepresearchgym_logs (tab) -3.16%, so Unseen-system logs -2.08%: fails the per-type ratio limit. Kept in the code as a research option; no version uses it.
+- **Not adopted: 8K tier above 4 MiB** (8K full vocabulary up to 8 or 32 MiB): J falls 15-38% on most 4-8 MB files and code / chat at the 4 MiB edge gain +1.8% / +0.9% ratio, but ghcn -3.31% (CSV / TSV -0.59%), the repetitive template_counter -1.20% at 32 MiB, ref/pairlogs -0.72%; fails the per-type ratio limit at both sizes.
+
+In the full panel only b64_random and b64_zip get a different archive; the J changes of the other types (-3.3% to +0.4%) come from identical archives and show the run-to-run noise of this bench, so the effect of the levers on the 11-type mean is about -3.9% (Base64 / binary-ish alone, J -42.9%, ratio +1.01%).
+
+Format: no new archive version. The side blob of gb_fields gets kind bytes 23 (wcol, unused by any version) and 24 (b64); older archives never contain them and decode as before (API READ_FORMATS unchanged), while an ilogs without gb_b64 cannot read final-eng archives that took the base64 stream. `nmix_skip_seg` writes nothing new (the plain archive). final-eng has no API coder id yet (format 3 then writes the name in full).
+
+Cost: 2.07 H100-hours (lever sweeps 0.83, full panel 0.96, Table 1 checks 0.28; jobs 2684643, 2684666, 2684696, 2684862, 2684863-64, 2685283-86).
+
+
+**ilogs-gpu-v21-fin-arm-b64run** vs control (jobs 2684696; fin_b64.json): type-mean ratio +0.09%, type-mean J -3.9%, worst type ratio +0.00% (Code), exact and deterministic: yes; gate: PASS.
+
+| File | MB | control ratio | ratio | zip | unzip | J | exact, same sha twice |
+|---|---|---|---|---|---|---|---|
+| binary/agent_with_b64.txt | 1.4 | 18.372 | +0.00% | +14.4% | -3.2% | -2.0% | yes |
+| binary/agent_with_b64_blobs_only.txt | 0.7 | 9.987 | +0.00% | +10.2% | -9.8% | -6.7% | yes |
+| binary/agent_with_b64_text_only.txt | 0.8 | 57.682 | +0.00% | +3.2% | -8.2% | -6.2% | yes |
+| binary/b64_png.txt | 0.4 | 1.845 | +0.00% | +8.0% | +0.1% | +2.2% | yes |
+| binary/b64_random.txt | 4.2 | 1.331 | +1.43% | -63.2% | -99.2% | -91.4% | yes |
+| binary/b64_zip.txt | 0.2 | 1.362 | +0.94% | -33.2% | -95.7% | -83.5% | yes |
+| binary/ca_bundle.pem | 0.2 | 1.771 | +0.00% | +4.4% | -8.1% | -5.5% | yes |
+| binary/hexdump_random.txt | 2.2 | 2.788 | +0.00% | +0.7% | -0.9% | -0.5% | yes |
+
+| Type | files measured | ratio | J |
+|---|---|---|---|
+| Base64 / binary-ish | 8/8 | +1.01% | -43.2% |
+
+**ilogs-gpu-v21-fin-arm-tier8m** vs control (jobs 2684666; fin_tier.json): type-mean ratio -0.00%, type-mean J -2.8%, worst type ratio -0.59% (CSV / TSV), exact and deterministic: yes; gate: fail.
+
+| File | MB | control ratio | ratio | zip | unzip | J | exact, same sha twice |
+|---|---|---|---|---|---|---|---|
+| json/gharchive_8m.jsonl | 8.4 | 14.379 | +0.12% | +16.0% | -21.6% | -14.6% | yes |
+| csv/ghcn_2026_6m.csv | 6.3 | 24.566 | -3.31% | +44.5% | -3.6% | +9.0% | yes |
+| logs/zeek_iscx2017.log | 6.3 | 26.427 | -0.01% | -0.2% | -40.4% | -35.0% | yes |
+| binary/b64_random.txt | 4.2 | 1.331 | +0.37% | +38.6% | -7.9% | +1.7% | yes |
+| repetitive/block100k_x80.log | 8.4 | 1925.643 | +10.81% | -22.2% | -0.2% | -5.0% | yes |
+| repetitive/template_counter.log | 8.4 | 35.120 | +0.00% | -1.6% | +0.3% | -0.0% | yes |
+| minified/one_line.json | 7.3 | 14.530 | +0.35% | +19.0% | -17.5% | -11.0% | yes |
+| minified/plotly.min.js | 4.6 | 8.432 | -0.65% | +27.5% | -16.3% | -8.9% | yes |
+| short/chat_4194305.txt | 4.2 | 8.921 | +0.90% | +8.8% | -38.8% | -33.2% | yes |
+| short/code_4194305.txt | 4.2 | 15.866 | +1.84% | +18.0% | -32.9% | -26.4% | yes |
+| short/log_33554431.txt | 33.6 | 25.755 | +0.00% | -15.4% | -2.2% | -6.5% | yes |
+| short/log_4194305.txt | 4.2 | 25.312 | +0.25% | +11.9% | -42.8% | -37.8% | yes |
+| ref/enwik8_8m.txt | 8.0 | 8.127 | +0.46% | +23.7% | -23.3% | -14.0% | yes |
+| ref/pairlogs.txt | 6.0 | 14.011 | -0.72% | +25.9% | -29.0% | -20.4% | yes |
+
+| Type | files measured | ratio | J |
+|---|---|---|---|
+| JSON | 1/6 | +0.08% | -7.0% |
+| CSV / TSV | 1/4 | -0.59% | +3.5% |
+| Unseen-system logs | 1/3 | -0.00% | -13.3% |
+| Base64 / binary-ish | 1/8 | +0.25% | +0.7% |
+| Very repetitive | 2/3 | +0.17% | -1.2% |
+| Minified | 2/6 | -0.10% | -4.9% |
+| Very short / tier edges | 4/44 | +0.18% | -8.1% |
+
+**ilogs-gpu-v21-fin-arm-tier32** vs control (jobs 2684666; fin_tier.json): type-mean ratio -0.12%, type-mean J -4.1%, worst type ratio -1.01% (Very repetitive), exact and deterministic: yes; gate: fail.
+
+| File | MB | control ratio | ratio | zip | unzip | J | exact, same sha twice |
+|---|---|---|---|---|---|---|---|
+| json/gharchive_8m.jsonl | 8.4 | 14.379 | +0.12% | +15.0% | -24.0% | -16.8% | yes |
+| csv/ghcn_2026_6m.csv | 6.3 | 24.566 | -3.31% | +44.1% | -7.8% | +5.8% | yes |
+| logs/zeek_iscx2017.log | 6.3 | 26.427 | -0.01% | +0.0% | -40.3% | -34.9% | yes |
+| binary/b64_random.txt | 4.2 | 1.331 | +0.37% | +38.8% | -8.0% | +1.6% | yes |
+| repetitive/block100k_x80.log | 8.4 | 1925.643 | +10.81% | -23.1% | -0.1% | -5.2% | yes |
+| repetitive/template_counter.log | 8.4 | 35.120 | -1.20% | +31.3% | -28.0% | -17.2% | yes |
+| minified/one_line.json | 7.3 | 14.530 | +0.35% | +18.9% | -17.6% | -11.1% | yes |
+| minified/plotly.min.js | 4.6 | 8.432 | -0.65% | +27.7% | -16.3% | -8.9% | yes |
+| short/chat_4194305.txt | 4.2 | 8.921 | +0.90% | +9.3% | -38.8% | -33.2% | yes |
+| short/code_4194305.txt | 4.2 | 15.866 | +1.84% | +18.3% | -33.0% | -26.5% | yes |
+| short/log_33554431.txt | 33.6 | 25.755 | -0.57% | +2.8% | -17.9% | -11.1% | yes |
+| short/log_4194305.txt | 4.2 | 25.312 | +0.25% | +10.8% | -42.8% | -37.9% | yes |
+| ref/enwik8_8m.txt | 8.0 | 8.127 | +0.46% | +24.0% | -23.3% | -14.0% | yes |
+| ref/pairlogs.txt | 6.0 | 14.011 | -0.72% | +26.5% | -29.5% | -20.7% | yes |
+
+| Type | files measured | ratio | J |
+|---|---|---|---|
+| JSON | 1/6 | +0.08% | -8.0% |
+| CSV / TSV | 1/4 | -0.59% | +2.3% |
+| Unseen-system logs | 1/3 | -0.00% | -13.3% |
+| Base64 / binary-ish | 1/8 | +0.25% | +0.7% |
+| Very repetitive | 2/3 | -1.01% | -13.4% |
+| Minified | 2/6 | -0.10% | -5.0% |
+| Very short / tier edges | 4/44 | +0.04% | -8.6% |
+
+**ilogs-gpu-v21-fin-arm-wcol-a** vs control (jobs 2684643; fin_wcol.json): type-mean ratio -0.11%, type-mean J -0.3%, worst type ratio -2.08% (Unseen-system logs), exact and deterministic: yes; gate: fail.
+
+| File | MB | control ratio | ratio | zip | unzip | J | exact, same sha twice |
+|---|---|---|---|---|---|---|---|
+| csv/ghcn_2026_6m.csv | 6.3 | 24.566 | +0.00% | -2.3% | -4.7% | -4.1% | yes |
+| csv/pageviews_4m.txt | 4.2 | 7.698 | +2.40% | +3.0% | +4.3% | +4.0% | yes |
+| csv/tatoeba_deu_2m.tsv | 2.1 | 7.113 | +0.00% | +1.5% | -0.7% | -0.3% | yes |
+| csv/usgs_all_month.csv | 2.1 | 5.435 | +0.00% | +1.2% | +0.2% | +0.5% | yes |
+| multiling/tatoeba_jpn_1m.tsv | 1.0 | 8.571 | +0.00% | +8.3% | +0.1% | +2.4% | yes |
+| logs/deepresearchgym_logs.log | 4.2 | 8.915 | -3.16% | -11.0% | -6.8% | -7.9% | yes |
+
+| Type | files measured | ratio | J |
+|---|---|---|---|
+| CSV / TSV | 4/4 | +0.87% | -0.5% |
+| Non-English | 1/6 | +0.00% | +0.2% |
+| Unseen-system logs | 1/3 | -2.08% | -3.0% |
+
+**ilogs-gpu-v21-fin-arm-wcol-c** vs control (jobs 2684643; fin_wcol.json): type-mean ratio -0.10%, type-mean J -1.4%, worst type ratio -2.08% (Unseen-system logs), exact and deterministic: yes; gate: fail.
+
+| File | MB | control ratio | ratio | zip | unzip | J | exact, same sha twice |
+|---|---|---|---|---|---|---|---|
+| csv/ghcn_2026_6m.csv | 6.3 | 24.566 | +1.79% | -42.5% | -30.6% | -33.7% | yes |
+| csv/pageviews_4m.txt | 4.2 | 7.698 | +2.40% | +0.8% | +4.3% | +3.3% | yes |
+| csv/tatoeba_deu_2m.tsv | 2.1 | 7.113 | +0.00% | +5.0% | +0.3% | +1.3% | yes |
+| csv/usgs_all_month.csv | 2.1 | 5.435 | -0.91% | +3.9% | -2.9% | -1.2% | yes |
+| multiling/tatoeba_jpn_1m.tsv | 1.0 | 8.571 | +0.00% | +0.8% | +0.1% | +0.3% | yes |
+| logs/deepresearchgym_logs.log | 4.2 | 8.915 | -3.16% | -10.7% | -6.6% | -7.7% | yes |
+
+| Type | files measured | ratio | J |
+|---|---|---|---|
+| CSV / TSV | 4/4 | +0.93% | -12.5% |
+| Non-English | 1/6 | +0.00% | +0.0% |
+| Unseen-system logs | 1/3 | -2.08% | -2.9% |
+
+Full DEV panel, **ilogs-gpu-v21-cand-final-eng** vs ilogs-gpu-v21-cand-w53b-v203 in one job (jobs 2684862; fin_panel.json; per file the order control, arm, arm, control; each arm's times the mean of its two reps): type-mean ratio +0.09%, type-mean J -5.1%, worst type ratio +0.00%, worst type J +0.2%; all exact: yes; both zips of every arm the same archive: yes. Files whose archive (past the coder name) differs: binary/b64_random.txt, binary/b64_zip.txt.
+
+| Type | files | same archive | control ratio | ratio | control J (min/GB) | zip | unzip | J |
+|---|---|---|---|---|---|---|---|---|
+| Code | 11 | 11/11 | 15.440 | +0.00% | 73.4 | +0.7% | -0.7% | -0.4% |
+| JSON | 6 | 6/6 | 14.254 | +0.00% | 66.1 | -2.7% | -1.6% | -1.8% |
+| CSV / TSV | 4 | 4/4 | 9.899 | +0.00% | 85.3 | -0.8% | -1.5% | -1.3% |
+| Non-English | 6 | 6/6 | 7.698 | +0.00% | 93.5 | +0.9% | +0.1% | +0.2% |
+| Unseen-system logs | 3 | 3/3 | 20.255 | +0.00% | 44.9 | -2.5% | -2.0% | -2.1% |
+| Markdown / docs | 3 | 3/3 | 11.647 | +0.00% | 64.2 | -1.2% | +0.3% | -0.0% |
+| Chat transcripts | 6 | 6/6 | 13.815 | +0.00% | 63.2 | -1.0% | -0.1% | -0.2% |
+| Base64 / binary-ish | 8 | 6/8 | 2.199 | +1.01% | 130.8 | -35.3% | -44.6% | -42.9% |
+| Very repetitive | 3 | 3/3 | 86.036 | +0.00% | 20.1 | -4.5% | -2.5% | -3.0% |
+| Minified | 6 | 6/6 | 10.275 | +0.00% | 81.4 | -3.0% | -0.7% | -1.1% |
+| Very short / tier edges | 44 | 44/44 | 19.274 | +0.00% | 37.1 | -11.3% | -1.2% | -3.3% |
+| Reference (Fig. 2a sets) | 2 | 2/2 | 9.904 | +0.00% | 57.6 | +1.7% | +0.1% | +0.4% |
+
+Table 1 sets (gb_archive_bench.py, GB_FMT0=1, archive level), both arms in one job per segment (512 / 1K: also the opposite order); pos 0 of a job pays the JIT warm-up, so compare zip times between rows of the same pos:
+
+| Segment | set | arm | job (pos) | ratio | archive sha | exact | zip s | unzip s | mixture probe |
+|---|---|---|---|---|---|---|---|---|---|
+| 512 | t1_enwik8 | cand-w53b-v203 | 2685283 (0) | 7.3887 | 3ebc7174fac9f571 | yes | 32.45 | 38.61 | off, CPU 17.14 s |
+| 512 | t1_enwik8 | cand-final-eng | 2685285 (0) | 7.3887 | 3ebc7174fac9f571 | yes | 30.41 | 39.26 | skipped |
+| 512 | t1_enwik8 | cand-final-eng | 2685283 (1) | 7.3887 | 3ebc7174fac9f571 | yes | 4.87 | 8.03 | skipped |
+| 512 | t1_enwik8 | cand-w53b-v203 | 2685285 (1) | 7.3887 | 3ebc7174fac9f571 | yes | 7.17 | 7.78 | off, CPU 18.373 s |
+| 512 | t1_pairlogs | cand-w53b-v203 | 2685283 (2) | 11.2955 | 30ef2fdd64f8a7d3 | yes | 4.36 | 13.36 | off, CPU 5.8 s |
+| 512 | t1_pairlogs | cand-final-eng | 2685285 (2) | 11.2955 | 30ef2fdd64f8a7d3 | yes | 3.26 | 13.07 | skipped |
+| 512 | t1_pairlogs | cand-final-eng | 2685283 (3) | 11.2955 | 30ef2fdd64f8a7d3 | yes | 2.98 | 4.29 | skipped |
+| 512 | t1_pairlogs | cand-w53b-v203 | 2685285 (3) | 11.2955 | 30ef2fdd64f8a7d3 | yes | 3.94 | 4.28 | off, CPU 5.843 s |
+| 1024 | t1_enwik8 | cand-w53b-v203 | 2685284 (0) | 7.7114 | acb8296944bcdd37 | yes | 24.19 | 18.34 | off, CPU 12.84 s |
+| 1024 | t1_enwik8 | cand-final-eng | 2685286 (0) | 7.7114 | acb8296944bcdd37 | yes | 22.84 | 19.25 | skipped |
+| 1024 | t1_enwik8 | cand-final-eng | 2685284 (1) | 7.7114 | acb8296944bcdd37 | yes | 4.90 | 8.37 | skipped |
+| 1024 | t1_enwik8 | cand-w53b-v203 | 2685286 (1) | 7.7114 | acb8296944bcdd37 | yes | 6.38 | 8.41 | off, CPU 12.836 s |
+| 1024 | t1_pairlogs | cand-w53b-v203 | 2685284 (2) | 12.2160 | 5e038736edcb24eb | yes | 13.33 | 7.87 | off, CPU 3.624 s |
+| 1024 | t1_pairlogs | cand-final-eng | 2685286 (2) | 12.2160 | 5e038736edcb24eb | yes | 12.62 | 7.87 | skipped |
+| 1024 | t1_pairlogs | cand-final-eng | 2685284 (3) | 12.2160 | 5e038736edcb24eb | yes | 2.98 | 4.75 | skipped |
+| 1024 | t1_pairlogs | cand-w53b-v203 | 2685286 (3) | 12.2160 | 5e038736edcb24eb | yes | 3.61 | 4.69 | off, CPU 3.15 s |
+| 8192 | t1_enwik8 | cand-w53b-v203 | 2684863 (0) | 8.0908 | 0f04904e486f79fd | yes | 30.75 | 30.55 | kept, CPU 9.468 s |
+| 8192 | t1_enwik8 | cand-final-eng | 2684863 (1) | 8.0908 | 0f04904e486f79fd | yes | 5.07 | 14.90 | kept, CPU 1.763 s |
+| 8192 | t1_pairlogs | cand-w53b-v203 | 2684863 (2) | 13.7013 | 568ea7a5fc5b19fb | yes | 4.69 | 13.23 | kept, CPU 0.98 s |
+| 8192 | t1_pairlogs | cand-final-eng | 2684863 (3) | 13.7013 | 568ea7a5fc5b19fb | yes | 3.33 | 12.62 | kept, CPU 0.98 s |
+| 16384 | t1_enwik8 | cand-w53b-v203 | 2684864 (0) | 8.1227 | c68fa2804cc845d8 | yes | 30.64 | 37.20 | kept, CPU 6.337 s |
+| 16384 | t1_enwik8 | cand-final-eng | 2684864 (1) | 8.1227 | c68fa2804cc845d8 | yes | 5.06 | 22.24 | kept, CPU 1.35 s |
+| 16384 | t1_pairlogs | cand-w53b-v203 | 2684864 (2) | 13.9549 | 1b866fac02668dfc | yes | 4.60 | 18.93 | kept, CPU 0.661 s |
+| 16384 | t1_pairlogs | cand-final-eng | 2684864 (3) | 13.9549 | 1b866fac02668dfc | yes | 3.35 | 18.53 | kept, CPU 0.762 s |
+
+<!-- fin:end -->

@@ -399,6 +399,27 @@ PAR = os.environ.get("ILOGS_FIELDS_PAR", "1") == "1"  # default on since v19.7  
 
 def extract(texts, kinds=KINDS, _serial=False):
     """(texts with fields replaced by placeholders, side blob). kinds: a tuple of KINDS, or ("auto",)."""
+    post = [k for k in kinds if k in ("wcol", "wcolc", "b64")]
+    if post:  # [last round] table integer columns (gb_wcol), then base64 runs (gb_b64), after every other kind (so restored
+        # first); the rest exactly as without them
+        from . import gb_b64, gb_wcol, gb_xforms
+        texts, side = extract(texts, tuple(k for k in kinds if k not in post), _serial)
+        n, p = _ruv(side, 0)
+        add = []
+        for k in sorted(post, key=lambda k: k == "b64"):
+            if k == "b64":
+                texts, raw = gb_b64.extract(texts)
+            else:
+                texts, raw = gb_wcol.extract(texts, ("\t", " ", ",") if k == "wcolc" else ("\t", " "))
+            if raw:
+                add.append((gb_xforms.CODE0 + gb_xforms.KINDS.index("b64" if k == "b64" else "wcol"), lzma.compress(raw, preset=9 | lzma.PRESET_EXTREME)))
+        if not add:
+            return texts, side
+        head = bytearray(); _uv(n + len(add), head)
+        head += side[p:]
+        for kb, pay in add:
+            head.append(kb); _uv(0, head); _uv(len(pay), head); head += pay
+        return texts, bytes(head)
     if PAR and not _serial:
         from . import fields_par
         return fields_par.extract(texts, kinds)

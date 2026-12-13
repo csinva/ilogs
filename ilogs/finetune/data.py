@@ -23,6 +23,14 @@ TOKONLY_ROOT = TOK_ROOT.parent / "qwen3_min_tokonly"  # catalog.TOKENIZER_ONLY s
 NO_TOOLS_OK = {"rh_swarm", "mast", "societysim", "termgrade", "fineweb_edu",
                "mini_coder_400k", "kwai_minisweplus", "cooperbench_qwen9b"}  # (mix v5: mini-swe-agent runs, bash in markdown and output in user turns, as termgrade) multi-agent conversations, games, unit-test graders and Terminus-2 (commands as assistant JSON, terminal output in user turns) with no tool protocol; fineweb_edu is general text: keep sessions without tool markers
 SESS_ROOT = Path("/data20/chandan.singh/data/agent_logs/sessions")
+DC_SUFFIX = "_dc"  # mix v7 (data/agent_logs/decontam_v7.py build): tokens/qwen3_zip32/<s>_dc = source s after decontamination
+
+
+def sess_dir(s):
+    """sessions/ directory whose shards a token source comes from: <s>_dc shards are built from source s's shards (same names)."""
+    return SESS_ROOT / (s[: -len(DC_SUFFIX)] if s.endswith(DC_SUFFIX) else s)
+
+
 SEG = 8192
 SEG_MAX = 16384  # longest unit of tokens/qwen3_zip (documents prepared with S = 16,384)
 SEG_LONG = 32768  # longest unit of tokens/qwen3_zip32 (prepare_zip --settings long): Qwen3's native context
@@ -145,7 +153,7 @@ class Corpus:
             if min_root != TOK_ROOT and not (sroot / s).is_dir():
                 raise FileNotFoundError(f"{s}: not in {root} nor {sroot} (retokenize it with ilogs/finetune/retok.py)")
             for f in sorted(glob.glob(str(sroot / s / "part-*.docs.npy"))):
-                if not (SESS_ROOT / s / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
+                if not (sess_dir(s) / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
                     continue  # stale token shard of a rebuilt source
                 m = np.load(f, mmap_mode="r")
                 heads.append((len(m), m.dtype)); del m

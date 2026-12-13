@@ -1,0 +1,175 @@
+{
+ "label": "B",
+ "skip": [],
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2684409",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "arms": [
+  "ilogs-gpu-v20.3",
+  "ilogs-gpu-v21-cand-w53b-v203"
+ ],
+ "zip_only": [],
+ "start": "2026-12-13 13:41:20 UTC",
+ "load_s": {
+  "ilogs-gpu-v20.3": [
+   102.2101001739502,
+   1.8507983684539795,
+   1.9991722106933594,
+   2.0457632541656494
+  ],
+  "ilogs-gpu-v21-cand-w53b-v203": [
+   20.152923822402954,
+   1.946671962738037,
+   2.027561902999878,
+   1.8787899017333984
+  ]
+ },
+ "jit_warmup_s": {
+  "ilogs-gpu-v20.3": 88.44474148750305,
+  "ilogs-gpu-v21-cand-w53b-v203": 68.89410376548767
+ },
+ "types": {
+  "agent": {
+   "files": 11,
+   "bytes": 19870014,
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 1276786,
+     "zip_s": 12.330098628997803,
+     "sha_digest": "3cf0c891d90ba429",
+     "unzip_s": 68.20735788345337,
+     "exact": 11,
+     "errors": 0,
+     "J_min_per_gb": 69.62205817456957,
+     "mix_kept": 9,
+     "probed": 11,
+     "geo_vs": {
+      "ilogs-gpu-v21-cand-w53b-v203": 0.002200540175427701
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 1266093,
+     "zip_s": 12.332060813903809,
+     "sha_digest": "da2f4cbc6d33c86a",
+     "unzip_s": 67.32109713554382,
+     "exact": 11,
+     "errors": 0,
+     "J_min_per_gb": 68.88065110927819,
+     "mix_kept": 9,
+     "probed": 11,
+     "geo_vs": {
+      "ilogs-gpu-v20.3": -0.002195708430812071
+     }
+    }
+   },
+   "skipped": []
+  },
+  "syslog": {
+   "files": 2,
+   "bytes": 6291435,
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 617666,
+     "zip_s": 4.703964710235596,
+     "sha_digest": "4017ef607ba03f01",
+     "unzip_s": 22.228262901306152,
+     "exact": 2,
+     "errors": 0,
+     "J_min_per_gb": 73.83853485886993,
+     "mix_kept": 1,
+     "probed": 2,
+     "geo_vs": {
+      "ilogs-gpu-v21-cand-w53b-v203": -0.002497839238702948
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 615119,
+     "zip_s": 4.669058799743652,
+     "sha_digest": "890d7c992901a593",
+     "unzip_s": 21.820837259292603,
+     "exact": 2,
+     "errors": 0,
+     "J_min_per_gb": 72.64825862193332,
+     "mix_kept": 1,
+     "probed": 2,
+     "geo_vs": {
+      "ilogs-gpu-v20.3": 0.0025040940631111397
+     }
+    }
+   },
+   "skipped": []
+  },
+  "synthetic": {
+   "files": 52,
+   "bytes": 122762558,
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 10579575,
+     "zip_s": 70.51700019836426,
+     "sha_digest": "10e7a720e359988e",
+     "unzip_s": 293.7372536659241,
+     "exact": 52,
+     "errors": 0,
+     "J_min_per_gb": 51.367135070608036,
+     "mix_kept": 22,
+     "probed": 52,
+     "geo_vs": {
+      "ilogs-gpu-v21-cand-w53b-v203": 0.0015533163760852453
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 10529536,
+     "zip_s": 61.42045187950134,
+     "sha_digest": "c427630f52b44d41",
+     "unzip_s": 286.84997940063477,
+     "exact": 52,
+     "errors": 0,
+     "J_min_per_gb": 48.95012066790435,
+     "mix_kept": 22,
+     "probed": 52,
+     "geo_vs": {
+      "ilogs-gpu-v20.3": -0.0015509073263374473
+     }
+    }
+   },
+   "skipped": []
+  },
+  "gb_agent": {
+   "files": 1,
+   "bytes": 593615835,
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 48372729,
+     "zip_s": 290.1506588459015,
+     "sha_digest": "1773d0ab8e376004",
+     "unzip_s": 532.106461763382,
+     "exact": 1,
+     "errors": 0,
+     "J_min_per_gb": 24.715402354972102,
+     "mix_kept": 1,
+     "probed": 1,
+     "geo_vs": {
+      "ilogs-gpu-v21-cand-w53b-v203": -0.007580758985088476
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 48006027,
+     "zip_s": 292.28246879577637,
+     "sha_digest": "d62bc440b6d07dcc",
+     "unzip_s": 497.1604995727539,
+     "exact": 1,
+     "errors": 0,
+     "J_min_per_gb": 23.806065924990182,
+     "mix_kept": 1,
+     "probed": 1,
+     "geo_vs": {
+      "ilogs-gpu-v20.3": 0.007638665870016714
+     }
+    }
+   },
+   "skipped": []
+  }
+ },
+ "end": "2026-12-13 14:28:33 UTC"
+}

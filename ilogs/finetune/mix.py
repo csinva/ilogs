@@ -31,6 +31,16 @@ Versions (--version; the default v1 is the mix of the step 2 runs, unchanged):
       syslog 4.72B over 20 (cap 316M, top-5 33.5%), code_python + code_python2 used whole (904M of code's 1,931M), multilingual
       643M from each FineWeb-2 source, no source read more than once. Seed-54 4K-unit cache (il02_prn.sh): 23.46B tokens,
       lp03_ft/data_cache/88beefce6d03bef1.pkl (job 2679803); data/agent_logs/results/mix_v6_summary.json
+  v7  (2026-12-13, user-approved decontamination; run at --tokens 23.6e9 or 11.8e9) v6's shares and sources with four agent sources
+      replaced in place by their decontaminated versions (V7_SUB; tokens/qwen3_zip32/<s>_dc, data/agent_logs/decontam_v7.py build):
+      hcompany_cu_dc = hcompany_cu without the documents sharing any 32-token window with a Loghub file we hold; posttrainbench_dc,
+      swe_chat_dc, naturebench_dc = every window matched in researcharena + the blind cohort cut out with 64 tokens per side
+      (whole lines in documents v6 hoisted), the kept spans joined as the session's text, re-zipped, and documents that still
+      share a window with the target in zip32 tokens dropped. Training tokens v6 -> v7: 170.4M -> 164.6M, 363.8M -> 359.5M,
+      338.2M -> 194.7M, 42.1M -> 30.6M; every window of the four vs the DEV panel (sampled and all) and the target: 0.
+      Water-filled on kept tokens as v6. Counts: data/agent_logs/results/mix_v7_decontam_{build,verify}.json. 4K-unit caches
+      (il02_prn.sh): 11.8e9 seed 60 d4bf3411b65ff3e6 (11.72B tokens), 23.6e9 seed 61 2e27cfe76eba515d (23.46B); long-window
+      (il02_v15_heal.sh, CUTS=logu:512:32768) 11.8e9 seed 62 1d0489bab3632d78 (11.71B)
 """
 import argparse, glob, json, sys
 from pathlib import Path
@@ -53,7 +63,11 @@ VERSION_SHARES["v5"] = VERSION_SHARES["v4"]
 VERSIONS["v6"] = dict(VERSIONS["v5"], agent="AGENT_V6", code=["code_python", "code_python2", "code_permissive"],
                       multilingual=["multiling_fw2", "multiling_fw2b"], syslog="SYSLOG_TRAIN_V6")  # AGENT_V6 = AGENT_V5 + heldout_eval.AGENT_TRAIN_V6
 VERSION_SHARES["v6"] = VERSION_SHARES["v4"]
-KEPT_COUNT = {"v6"}  # versions whose agent sources count only the tokens data.Corpus keeps
+# v7 (2026-12-13): v6 with the decontaminated sources of data/agent_logs/decontam_v7.py build substituted in place (same order)
+V7_SUB = {"hcompany_cu": "hcompany_cu_dc", "posttrainbench": "posttrainbench_dc", "swe_chat": "swe_chat_dc", "naturebench": "naturebench_dc"}
+VERSIONS["v7"] = dict(VERSIONS["v6"], agent="AGENT_V7")
+VERSION_SHARES["v7"] = VERSION_SHARES["v4"]
+KEPT_COUNT = {"v6", "v7"}  # versions whose agent sources count only the tokens data.Corpus keeps
 
 
 def main():
@@ -78,13 +92,14 @@ def main():
         root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root).replace("qwen3", a.tok_prefix, 1)
         srcs = (sorted(catalog.SOURCES) if srcs is None else sorted(catalog.SOURCES) + H.AGENT_TRAIN_V5 if srcs == "AGENT_V5"
                 else sorted(catalog.SOURCES) + H.AGENT_TRAIN_V5 + H.AGENT_TRAIN_V6 if srcs == "AGENT_V6"
+                else [V7_SUB.get(s, s) for s in sorted(catalog.SOURCES) + H.AGENT_TRAIN_V5 + H.AGENT_TRAIN_V6] if srcs == "AGENT_V7"
                 else getattr(H, srcs) if isinstance(srcs, str) else srcs)  # SYSLOG_TRAIN(_V3)
         kept = a.version in KEPT_COUNT and dom == "agent"
         have = {}
         for s in srcs:
             n = 0
             for f in glob.glob(str(root / s / "part-*.docs.npy")):
-                if kept and not (D.SESS_ROOT / s / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
+                if kept and not (D.sess_dir(s) / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
                     continue  # stale shard: data.Corpus skips it
                 d = np.load(f)
                 m = (d["split"] == 0) & ~d["secret"]
@@ -107,7 +122,7 @@ def main():
         general += [] if dom in AGENT_KIND else list(have)
         tokonly += list(have) if "tokonly" in str(root) else []
     print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAP_UNITS=1; CAPS='{json.dumps(caps)}'")
-    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V6}, file=sys.stderr) if a.version in ("v3", "v4", "v5", "v6") else None
+    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V6}, file=sys.stderr) if a.version in ("v3", "v4", "v5", "v6", "v7") else None
     print("# tokens per domain:", {k: f"{v / 1e6:.0f}M ({v / max(1, sum(got.values())):.0%})" for k, v in got.items()}, file=sys.stderr)
 
 

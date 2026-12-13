@@ -1,0 +1,109 @@
+{
+ "type": "docs",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2683534",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 11:57:10 UTC",
+ "arms": [
+  "ilogs-gpu-v20.3",
+  "ilogs-gpu-v20.2"
+ ],
+ "load_s": {
+  "ilogs-gpu-v20.3": 2.022216796875,
+  "ilogs-gpu-v20.2": 1.9100375175476074
+ },
+ "files": {
+  "docs/cpython_doc.rst": {
+   "bytes": 4194277,
+   "sha256": "e6973bbb658ba5502175c80b0c81a9a19504460c77300cd18a43bcc4a7123af8",
+   "source": "cpython",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 350071,
+     "zip_s": 2.787838935852051,
+     "unzip_s": 12.89746904373169,
+     "exact": true,
+     "archive_sha": "a4b2abfb6b469c9e",
+     "nmix_probe": {
+      "segs": 110,
+      "bytes_plain": 350148,
+      "bytes_mixed": 348316,
+      "keep": true,
+      "cpu_s": 0.236,
+      "s": 2.418
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 350071,
+     "zip_s": 2.6636204719543457,
+     "unzip_s": 12.683129072189331,
+     "exact": true,
+     "archive_sha": "02773b371bb399e9"
+    }
+   }
+  },
+  "docs/peps.rst": {
+   "bytes": 4194288,
+   "sha256": "90f3df4e86b969306e52a4e4aa3ee2eb8d61908e7a92bbc9eae2a61165027db3",
+   "source": "peps",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 443043,
+     "zip_s": 2.743067741394043,
+     "unzip_s": 12.520373821258545,
+     "exact": true,
+     "archive_sha": "ac8cd89ea0b3bde9",
+     "nmix_probe": {
+      "segs": 105,
+      "bytes_plain": 441176,
+      "bytes_mixed": 438982,
+      "keep": true,
+      "cpu_s": 0.237,
+      "s": 2.303
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 443043,
+     "zip_s": 2.615699529647827,
+     "unzip_s": 12.292782306671143,
+     "exact": true,
+     "archive_sha": "8e5c576ee5a8dd4a"
+    }
+   }
+  },
+  "docs/rust_book.md": {
+   "bytes": 2763469,
+   "sha256": "ac211a1b443224d97afc2ecd499d4d29eb9ba68af739e88e829e5516315e10c4",
+   "source": "rust_book",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 172926,
+     "zip_s": 1.3416659832000732,
+     "unzip_s": 9.689738512039185,
+     "exact": true,
+     "archive_sha": "431e62390d4e2f78",
+     "nmix_probe": {
+      "segs": 47,
+      "bytes_plain": 166736,
+      "bytes_mixed": 164247,
+      "keep": true,
+      "cpu_s": 0.083,
+      "s": 1.086
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 172926,
+     "zip_s": 1.280564308166504,
+     "unzip_s": 9.44204330444336,
+     "exact": true,
+     "archive_sha": "65b66bc4db17bb87"
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 11:58:44 UTC"
+}

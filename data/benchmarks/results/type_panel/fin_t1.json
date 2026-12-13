@@ -1,0 +1,429 @@
+{
+ "note": "gb_archive_bench.py GB_FMT0=1, 64 MB cap, 48/128/mk, archive level (no API header), one H100 per job; pos = run order in the job (pos 0 pays the JIT warm-up). 512 / 1K: both arm orders (jobs 2685283/84 control first, 2685285/86 final-eng first).",
+ "rows": [
+  {
+   "job": "2684863",
+   "segment": 8192,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 0,
+   "ratio": 8.09076809139638,
+   "zip_s": 30.75356364250183,
+   "unzip_s": 30.549628734588623,
+   "roundtrip": true,
+   "sha": "0f04904e486f79fd",
+   "nmix_probe": {
+    "segs": 236,
+    "bytes_plain": 975630,
+    "bytes_mixed": 970922,
+    "keep": true,
+    "cpu_s": 9.468,
+    "s": 29.551
+   }
+  },
+  {
+   "job": "2684863",
+   "segment": 8192,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 1,
+   "ratio": 8.09076809139638,
+   "zip_s": 5.065105199813843,
+   "unzip_s": 14.903639316558838,
+   "roundtrip": true,
+   "sha": "0f04904e486f79fd",
+   "nmix_probe": {
+    "segs": 236,
+    "bytes_plain": 975630,
+    "bytes_mixed": 970922,
+    "keep": true,
+    "cpu_s": 1.763,
+    "s": 4.105
+   }
+  },
+  {
+   "job": "2684863",
+   "segment": 8192,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 2,
+   "ratio": 13.70131736637992,
+   "zip_s": 4.69221830368042,
+   "unzip_s": 13.233932733535767,
+   "roundtrip": true,
+   "sha": "568ea7a5fc5b19fb",
+   "nmix_probe": {
+    "segs": 130,
+    "bytes_plain": 397381,
+    "bytes_mixed": 386993,
+    "keep": true,
+    "cpu_s": 0.98,
+    "s": 3.738
+   }
+  },
+  {
+   "job": "2684863",
+   "segment": 8192,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 3,
+   "ratio": 13.70131736637992,
+   "zip_s": 3.330357313156128,
+   "unzip_s": 12.617458820343018,
+   "roundtrip": true,
+   "sha": "568ea7a5fc5b19fb",
+   "nmix_probe": {
+    "segs": 130,
+    "bytes_plain": 397381,
+    "bytes_mixed": 386993,
+    "keep": true,
+    "cpu_s": 0.98,
+    "s": 2.312
+   }
+  },
+  {
+   "job": "2684864",
+   "segment": 16384,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 0,
+   "ratio": 8.12271168123058,
+   "zip_s": 30.638051986694336,
+   "unzip_s": 37.204643964767456,
+   "roundtrip": true,
+   "sha": "c68fa2804cc845d8",
+   "nmix_probe": {
+    "segs": 121,
+    "bytes_plain": 974183,
+    "bytes_mixed": 967635,
+    "keep": true,
+    "cpu_s": 6.337,
+    "s": 29.395
+   }
+  },
+  {
+   "job": "2684864",
+   "segment": 16384,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 1,
+   "ratio": 8.12271168123058,
+   "zip_s": 5.063207626342773,
+   "unzip_s": 22.23764204978943,
+   "roundtrip": true,
+   "sha": "c68fa2804cc845d8",
+   "nmix_probe": {
+    "segs": 121,
+    "bytes_plain": 974183,
+    "bytes_mixed": 967635,
+    "keep": true,
+    "cpu_s": 1.35,
+    "s": 4.126
+   }
+  },
+  {
+   "job": "2684864",
+   "segment": 16384,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 2,
+   "ratio": 13.954865152649138,
+   "zip_s": 4.596502780914307,
+   "unzip_s": 18.929564952850342,
+   "roundtrip": true,
+   "sha": "1b866fac02668dfc",
+   "nmix_probe": {
+    "segs": 66,
+    "bytes_plain": 396647,
+    "bytes_mixed": 380172,
+    "keep": true,
+    "cpu_s": 0.661,
+    "s": 3.675
+   }
+  },
+  {
+   "job": "2684864",
+   "segment": 16384,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 3,
+   "ratio": 13.954865152649138,
+   "zip_s": 3.34767746925354,
+   "unzip_s": 18.531228065490723,
+   "roundtrip": true,
+   "sha": "1b866fac02668dfc",
+   "nmix_probe": {
+    "segs": 66,
+    "bytes_plain": 396647,
+    "bytes_mixed": 380172,
+    "keep": true,
+    "cpu_s": 0.762,
+    "s": 2.306
+   }
+  },
+  {
+   "job": "2685283",
+   "segment": 512,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 0,
+   "ratio": 7.3886914727307,
+   "zip_s": 32.45068430900574,
+   "unzip_s": 38.61307978630066,
+   "roundtrip": true,
+   "sha": "3ebc7174fac9f571",
+   "nmix_probe": {
+    "segs": 3706,
+    "bytes_plain": 1050896,
+    "bytes_mixed": 1050941,
+    "keep": false,
+    "cpu_s": 17.14,
+    "s": 31.145
+   }
+  },
+  {
+   "job": "2685283",
+   "segment": 512,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 1,
+   "ratio": 7.3886914727307,
+   "zip_s": 4.868549108505249,
+   "unzip_s": 8.032306671142578,
+   "roundtrip": true,
+   "sha": "3ebc7174fac9f571",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685283",
+   "segment": 512,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 2,
+   "ratio": 11.29549011701349,
+   "zip_s": 4.364649534225464,
+   "unzip_s": 13.359198808670044,
+   "roundtrip": true,
+   "sha": "30ef2fdd64f8a7d3",
+   "nmix_probe": {
+    "segs": 1963,
+    "bytes_plain": 469681,
+    "bytes_mixed": 469683,
+    "keep": false,
+    "cpu_s": 5.8,
+    "s": 3.468
+   }
+  },
+  {
+   "job": "2685283",
+   "segment": 512,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 3,
+   "ratio": 11.29549011701349,
+   "zip_s": 2.9755468368530273,
+   "unzip_s": 4.290349006652832,
+   "roundtrip": true,
+   "sha": "30ef2fdd64f8a7d3",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685284",
+   "segment": 1024,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 0,
+   "ratio": 7.711444460409038,
+   "zip_s": 24.189690351486206,
+   "unzip_s": 18.341176509857178,
+   "roundtrip": true,
+   "sha": "acb8296944bcdd37",
+   "nmix_probe": {
+    "segs": 1856,
+    "bytes_plain": 1013060,
+    "bytes_mixed": 1013253,
+    "keep": false,
+    "cpu_s": 12.84,
+    "s": 22.818
+   }
+  },
+  {
+   "job": "2685284",
+   "segment": 1024,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 1,
+   "ratio": 7.711444460409038,
+   "zip_s": 4.9022417068481445,
+   "unzip_s": 8.368086338043213,
+   "roundtrip": true,
+   "sha": "acb8296944bcdd37",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685284",
+   "segment": 1024,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 2,
+   "ratio": 12.216022999243554,
+   "zip_s": 13.32848334312439,
+   "unzip_s": 7.872244358062744,
+   "roundtrip": true,
+   "sha": "5e038736edcb24eb",
+   "nmix_probe": {
+    "segs": 986,
+    "bytes_plain": 434546,
+    "bytes_mixed": 434591,
+    "keep": false,
+    "cpu_s": 3.624,
+    "s": 12.29
+   }
+  },
+  {
+   "job": "2685284",
+   "segment": 1024,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 3,
+   "ratio": 12.216022999243554,
+   "zip_s": 2.9768357276916504,
+   "unzip_s": 4.751135349273682,
+   "roundtrip": true,
+   "sha": "5e038736edcb24eb",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685285",
+   "segment": 512,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 0,
+   "ratio": 7.3886914727307,
+   "zip_s": 30.414395332336426,
+   "unzip_s": 39.26499843597412,
+   "roundtrip": true,
+   "sha": "3ebc7174fac9f571",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685285",
+   "segment": 512,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 1,
+   "ratio": 7.3886914727307,
+   "zip_s": 7.172563314437866,
+   "unzip_s": 7.7767333984375,
+   "roundtrip": true,
+   "sha": "3ebc7174fac9f571",
+   "nmix_probe": {
+    "segs": 3706,
+    "bytes_plain": 1050896,
+    "bytes_mixed": 1050941,
+    "keep": false,
+    "cpu_s": 18.373,
+    "s": 6.237
+   }
+  },
+  {
+   "job": "2685285",
+   "segment": 512,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 2,
+   "ratio": 11.29549011701349,
+   "zip_s": 3.263972043991089,
+   "unzip_s": 13.069392919540405,
+   "roundtrip": true,
+   "sha": "30ef2fdd64f8a7d3",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685285",
+   "segment": 512,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 3,
+   "ratio": 11.29549011701349,
+   "zip_s": 3.9379420280456543,
+   "unzip_s": 4.282930612564087,
+   "roundtrip": true,
+   "sha": "30ef2fdd64f8a7d3",
+   "nmix_probe": {
+    "segs": 1963,
+    "bytes_plain": 469681,
+    "bytes_mixed": 469683,
+    "keep": false,
+    "cpu_s": 5.843,
+    "s": 3.047
+   }
+  },
+  {
+   "job": "2685286",
+   "segment": 1024,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 0,
+   "ratio": 7.711444460409038,
+   "zip_s": 22.841341018676758,
+   "unzip_s": 19.254968404769897,
+   "roundtrip": true,
+   "sha": "acb8296944bcdd37",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685286",
+   "segment": 1024,
+   "set": "t1_enwik8",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 1,
+   "ratio": 7.711444460409038,
+   "zip_s": 6.37935209274292,
+   "unzip_s": 8.41280746459961,
+   "roundtrip": true,
+   "sha": "acb8296944bcdd37",
+   "nmix_probe": {
+    "segs": 1856,
+    "bytes_plain": 1013060,
+    "bytes_mixed": 1013253,
+    "keep": false,
+    "cpu_s": 12.836,
+    "s": 5.414
+   }
+  },
+  {
+   "job": "2685286",
+   "segment": 1024,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-final-eng",
+   "pos": 2,
+   "ratio": 12.216022999243554,
+   "zip_s": 12.621584415435791,
+   "unzip_s": 7.872790336608887,
+   "roundtrip": true,
+   "sha": "5e038736edcb24eb",
+   "nmix_probe": null
+  },
+  {
+   "job": "2685286",
+   "segment": 1024,
+   "set": "t1_pairlogs",
+   "version": "ilogs-gpu-v21-cand-w53b-v203",
+   "pos": 3,
+   "ratio": 12.216022999243554,
+   "zip_s": 3.609044075012207,
+   "unzip_s": 4.685889482498169,
+   "roundtrip": true,
+   "sha": "5e038736edcb24eb",
+   "nmix_probe": {
+    "segs": 986,
+    "bytes_plain": 434546,
+    "bytes_mixed": 434591,
+    "keep": false,
+    "cpu_s": 3.15,
+    "s": 2.611
+   }
+  }
+ ]
+}

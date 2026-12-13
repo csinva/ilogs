@@ -1,0 +1,171 @@
+{
+ "type": "csv",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2683595",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 12:30:52 UTC",
+ "arms": [
+  "ilogs-gpu-v21-cand-w53b-v203",
+  "ilogs-gpu-v20.3"
+ ],
+ "load_s": {
+  "ilogs-gpu-v21-cand-w53b-v203": 1.9506473541259766,
+  "ilogs-gpu-v20.3": 1.9774844646453857
+ },
+ "files": {
+  "csv/ghcn_2026_6m.csv": {
+   "bytes": 6291428,
+   "sha256": "f0f2f512c4c3a018e86e7f5c03ddc629feb0f7c586fbe167ae3793fbfb821f8b",
+   "source": "ghcn_2026",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 256108,
+     "zip_s": 6.938812017440796,
+     "unzip_s": 22.16577649116516,
+     "exact": true,
+     "archive_sha": "961c64033b59c659",
+     "nmix_probe": {
+      "segs": 199,
+      "bytes_plain": 254423,
+      "bytes_mixed": 265335,
+      "keep": false,
+      "cpu_s": 1.908,
+      "s": 6.037
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 259351,
+     "zip_s": 6.551506519317627,
+     "unzip_s": 21.741180896759033,
+     "exact": true,
+     "archive_sha": "a937e2cab25577b8",
+     "nmix_probe": {
+      "segs": 199,
+      "bytes_plain": 257695,
+      "bytes_mixed": 268009,
+      "keep": false,
+      "cpu_s": 2.018,
+      "s": 5.66
+     }
+    }
+   }
+  },
+  "csv/pageviews_4m.txt": {
+   "bytes": 4194298,
+   "sha256": "929104ab594a8e17b9fced0ac6408e8b71f3e76d5dae11bdaf876a891251412d",
+   "source": "pageviews",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 544866,
+     "zip_s": 4.623263120651245,
+     "unzip_s": 14.386624336242676,
+     "exact": true,
+     "archive_sha": "9ed0023eb6cbe9c0",
+     "nmix_probe": {
+      "segs": 190,
+      "bytes_plain": 547923,
+      "bytes_mixed": 543955,
+      "keep": true,
+      "cpu_s": 1.542,
+      "s": 4.195
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 546446,
+     "zip_s": 4.644948482513428,
+     "unzip_s": 14.42360544204712,
+     "exact": true,
+     "archive_sha": "b6dc10c457f2da84",
+     "nmix_probe": {
+      "segs": 190,
+      "bytes_plain": 549535,
+      "bytes_mixed": 545566,
+      "keep": true,
+      "cpu_s": 1.574,
+      "s": 4.216
+     }
+    }
+   }
+  },
+  "csv/tatoeba_deu_2m.tsv": {
+   "bytes": 2097099,
+   "sha256": "e6700a4ef5750f577b049e569e7449d0c40d3014c72e059d1fdd3f40f631b3aa",
+   "source": "tatoeba",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 294844,
+     "zip_s": 2.168337345123291,
+     "unzip_s": 10.233514308929443,
+     "exact": true,
+     "archive_sha": "0069c4e9d190c0d1",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 288085,
+      "bytes_mixed": 288738,
+      "keep": false,
+      "cpu_s": 0.762,
+      "s": 1.834
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 295690,
+     "zip_s": 2.1414592266082764,
+     "unzip_s": 10.121980905532837,
+     "exact": true,
+     "archive_sha": "327228ce6f2c2d2c",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 288962,
+      "bytes_mixed": 289626,
+      "keep": false,
+      "cpu_s": 0.763,
+      "s": 1.805
+     }
+    }
+   }
+  },
+  "csv/usgs_all_month.csv": {
+   "bytes": 2112181,
+   "sha256": "027767d3f1f3beca503d5da9f2c5ac05ad0668f087d759ccb76653c941f9418c",
+   "source": "usgs_quakes",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 388620,
+     "zip_s": 2.8599259853363037,
+     "unzip_s": 9.697195529937744,
+     "exact": true,
+     "archive_sha": "186d22848280b6c6",
+     "nmix_probe": {
+      "segs": 84,
+      "bytes_plain": 258720,
+      "bytes_mixed": 254361,
+      "keep": true,
+      "cpu_s": 0.78,
+      "s": 1.934
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 389481,
+     "zip_s": 2.9210259914398193,
+     "unzip_s": 9.713112831115723,
+     "exact": true,
+     "archive_sha": "7043d88456eb1876",
+     "nmix_probe": {
+      "segs": 84,
+      "bytes_plain": 259863,
+      "bytes_mixed": 255251,
+      "keep": true,
+      "cpu_s": 0.741,
+      "s": 1.957
+     }
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 12:33:38 UTC"
+}

@@ -1,0 +1,734 @@
+{
+ "part": "enwik8",
+ "set": "rate_enwik8",
+ "size": "1m",
+ "config": "paq8px8",
+ "method": "paq8px -8",
+ "paq8px": "/data20/chandan.singh/tools/paq8px/build/paq8px",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "workers": 8,
+ "cores": 8,
+ "slurm_jobs": [
+  "2684744"
+ ],
+ "files": {
+  "enwik9_000": {
+   "bytes": 1047718,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 201882,
+     "zip_s": 218.9321871199645,
+     "unzip_s": 205.77496969298227,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_001": {
+   "bytes": 1048296,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 213126,
+     "zip_s": 217.3359802380437,
+     "unzip_s": 206.15418931900058,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_002": {
+   "bytes": 1048330,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 216417,
+     "zip_s": 218.40161974699004,
+     "unzip_s": 206.54451944702305,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_003": {
+   "bytes": 1048576,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 212809,
+     "zip_s": 217.75435654597823,
+     "unzip_s": 205.54664738400606,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_004": {
+   "bytes": 1048447,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 210244,
+     "zip_s": 221.1816462019924,
+     "unzip_s": 208.01443506398937,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_005": {
+   "bytes": 1048509,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 215762,
+     "zip_s": 218.73841313598678,
+     "unzip_s": 206.52537159598432,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_006": {
+   "bytes": 1047773,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 219317,
+     "zip_s": 217.75467131502228,
+     "unzip_s": 205.41972396196797,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_007": {
+   "bytes": 1048356,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 210194,
+     "zip_s": 218.94659966399195,
+     "unzip_s": 207.23152051697252,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_008": {
+   "bytes": 1048541,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 209637,
+     "zip_s": 205.69351424096385,
+     "unzip_s": 203.3943412930239,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_009": {
+   "bytes": 1048506,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 214372,
+     "zip_s": 205.64164782804437,
+     "unzip_s": 203.0694831549772,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_010": {
+   "bytes": 1048521,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 219280,
+     "zip_s": 207.33388679800555,
+     "unzip_s": 204.4075417179847,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_011": {
+   "bytes": 1048442,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 214993,
+     "zip_s": 208.85398527799407,
+     "unzip_s": 205.79342024197103,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_012": {
+   "bytes": 1048477,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 219322,
+     "zip_s": 208.47699003701564,
+     "unzip_s": 205.29429875302594,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_013": {
+   "bytes": 1048253,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 213666,
+     "zip_s": 205.7346810150193,
+     "unzip_s": 202.48087840003427,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_014": {
+   "bytes": 1048571,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 215993,
+     "zip_s": 206.440210640023,
+     "unzip_s": 203.11716234497726,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_015": {
+   "bytes": 1048311,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 217531,
+     "zip_s": 207.7364064679714,
+     "unzip_s": 204.70312436198583,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_016": {
+   "bytes": 1048431,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 214653,
+     "zip_s": 202.98509370401734,
+     "unzip_s": 208.45415542996489,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_017": {
+   "bytes": 1048572,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 221322,
+     "zip_s": 203.45581632101675,
+     "unzip_s": 208.69269161403645,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_018": {
+   "bytes": 1047899,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 183038,
+     "zip_s": 203.3790861790185,
+     "unzip_s": 208.25048246298684,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_019": {
+   "bytes": 1048491,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 211165,
+     "zip_s": 204.01916901796358,
+     "unzip_s": 209.01665915397462,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_020": {
+   "bytes": 1048107,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 201135,
+     "zip_s": 203.95276439603185,
+     "unzip_s": 208.49326957104495,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_021": {
+   "bytes": 1047948,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 215957,
+     "zip_s": 204.84190990199568,
+     "unzip_s": 210.17217136797262,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_022": {
+   "bytes": 1047503,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 215880,
+     "zip_s": 205.09072889998788,
+     "unzip_s": 210.01993743900675,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_023": {
+   "bytes": 1047993,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 218704,
+     "zip_s": 205.92989744903753,
+     "unzip_s": 211.4137801550096,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_024": {
+   "bytes": 1048439,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 215336,
+     "zip_s": 221.65571409399854,
+     "unzip_s": 226.74609427299583,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_025": {
+   "bytes": 1048483,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 220773,
+     "zip_s": 220.94725489802659,
+     "unzip_s": 226.56082644296112,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_026": {
+   "bytes": 1047906,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 216568,
+     "zip_s": 221.7089586229995,
+     "unzip_s": 226.8221471090219,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_027": {
+   "bytes": 1048529,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 221255,
+     "zip_s": 221.0239295430365,
+     "unzip_s": 226.57499182299944,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_028": {
+   "bytes": 1048448,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 200120,
+     "zip_s": 220.90027081297012,
+     "unzip_s": 227.2420525579946,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_029": {
+   "bytes": 1048547,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 212326,
+     "zip_s": 221.08338800095953,
+     "unzip_s": 225.4806674940046,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_030": {
+   "bytes": 1048512,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 206862,
+     "zip_s": 221.5977046029875,
+     "unzip_s": 226.24794600601308,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_031": {
+   "bytes": 1048068,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 191686,
+     "zip_s": 221.05362707999302,
+     "unzip_s": 226.16821692400845,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_032": {
+   "bytes": 1048381,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 210047,
+     "zip_s": 222.51191997894784,
+     "unzip_s": 225.90057498705573,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_033": {
+   "bytes": 1048558,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 213135,
+     "zip_s": 222.45608573802747,
+     "unzip_s": 225.42075089900754,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_034": {
+   "bytes": 1048442,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 214225,
+     "zip_s": 225.74183213798096,
+     "unzip_s": 226.71281765197637,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_035": {
+   "bytes": 1048569,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 213885,
+     "zip_s": 224.00585533102276,
+     "unzip_s": 226.8470328259864,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_036": {
+   "bytes": 1048273,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 213411,
+     "zip_s": 223.55455671902746,
+     "unzip_s": 226.4491657029721,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_037": {
+   "bytes": 1048563,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 208085,
+     "zip_s": 224.73652595898602,
+     "unzip_s": 229.11417095095385,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_038": {
+   "bytes": 1048565,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 195527,
+     "zip_s": 224.99471190798795,
+     "unzip_s": 226.55924478400266,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_039": {
+   "bytes": 1048493,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 216871,
+     "zip_s": 225.02377563301707,
+     "unzip_s": 227.61446849198546,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_040": {
+   "bytes": 1048570,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 219064,
+     "zip_s": 223.51595257798908,
+     "unzip_s": 223.46249665896175,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_041": {
+   "bytes": 1048544,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 217850,
+     "zip_s": 224.0891371690086,
+     "unzip_s": 224.0034577770275,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_042": {
+   "bytes": 1048507,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 205110,
+     "zip_s": 222.71129314799327,
+     "unzip_s": 222.8765455139801,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_043": {
+   "bytes": 1048575,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 217233,
+     "zip_s": 223.98215841402998,
+     "unzip_s": 224.22901594400173,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_044": {
+   "bytes": 1048486,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 214885,
+     "zip_s": 223.75024216802558,
+     "unzip_s": 222.73649686999852,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_045": {
+   "bytes": 1048170,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 216424,
+     "zip_s": 223.1088561009965,
+     "unzip_s": 223.18322936503682,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_046": {
+   "bytes": 1048530,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 214047,
+     "zip_s": 224.35777873697225,
+     "unzip_s": 224.01130347000435,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_047": {
+   "bytes": 1048446,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 205200,
+     "zip_s": 223.9694552590372,
+     "unzip_s": 224.75711330596823,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_048": {
+   "bytes": 1048559,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 216044,
+     "zip_s": 231.26637965702685,
+     "unzip_s": 204.75962279195664,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_049": {
+   "bytes": 1048230,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 209658,
+     "zip_s": 231.48416772199562,
+     "unzip_s": 205.97755270800553,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_050": {
+   "bytes": 1048551,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 221971,
+     "zip_s": 229.23028467199765,
+     "unzip_s": 203.69381705101114,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_051": {
+   "bytes": 1048568,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 217371,
+     "zip_s": 231.58859036600916,
+     "unzip_s": 205.4209779209923,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_052": {
+   "bytes": 1047860,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 216593,
+     "zip_s": 232.09407565597212,
+     "unzip_s": 205.92164068302372,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_053": {
+   "bytes": 1048363,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 217606,
+     "zip_s": 228.18959673302015,
+     "unzip_s": 203.01008884998737,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_054": {
+   "bytes": 1048257,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 210440,
+     "zip_s": 227.48612425697502,
+     "unzip_s": 201.90299999900162,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_055": {
+   "bytes": 1048511,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 203496,
+     "zip_s": 227.42295244598063,
+     "unzip_s": 202.57964406599058,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_056": {
+   "bytes": 1048490,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 214589,
+     "zip_s": 206.17114132101415,
+     "unzip_s": 199.94065847503953,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_057": {
+   "bytes": 1048563,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 208067,
+     "zip_s": 205.23339565395145,
+     "unzip_s": 199.30542301398236,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_058": {
+   "bytes": 1048263,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 217607,
+     "zip_s": 206.6405166410259,
+     "unzip_s": 200.78308430395555,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_059": {
+   "bytes": 1048554,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 215471,
+     "zip_s": 205.81791311397683,
+     "unzip_s": 199.68463396898005,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_060": {
+   "bytes": 1047620,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 215166,
+     "zip_s": 204.3843932430027,
+     "unzip_s": 196.46669776400086,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_061": {
+   "bytes": 1048328,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 216682,
+     "zip_s": 205.06173430703348,
+     "unzip_s": 198.26332349400036,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_062": {
+   "bytes": 1048489,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 203485,
+     "zip_s": 206.73600604000967,
+     "unzip_s": 197.7092905610334,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_063": {
+   "bytes": 1048038,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 206064,
+     "zip_s": 205.47563153604278,
+     "unzip_s": 194.495375161001,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik9_064": {
+   "bytes": 1048215,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 217265,
+     "zip_s": 115.54422849899856,
+     "unzip_s": 112.42590366402874,
+     "roundtrip": true
+    }
+   }
+  }
+ },
+ "wall_s": 3656.9692864719545,
+ "done": true
+}

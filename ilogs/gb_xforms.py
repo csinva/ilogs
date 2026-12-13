@@ -29,6 +29,9 @@ Kinds:
   ncol : high-precision decimal numbers (>= 14 significant digits, >= 6 fraction digits) to a numeric-column side stream
          (round 4, ilogs/gb_numcol.py): per number a column key from the left context, repeat / recent-value / delta /
          literal ops and LZMA-coded ASCII digits. Its payload is already LZMA-coded per stream.
+  wcol : integer columns of a tab / space (/ comma) delimited table to an LZMA side stream (last round, ilogs/gb_wcol.py);
+         run last, by gb_fields.extract, for the field options "wcol" (tab, space) and "wcolc" (also comma).
+  b64  : long runs of incompressible base64 to a byte side stream (last round, ilogs/gb_b64.py); run last, by gb_fields.extract.
   wline: wdict on whole lines (>= WL_MINLEN characters, >= WL_MINCNT occurrences; ILOGS_WLINE="MINLEN,MINCNT").
          Falsified the same way (<= 1% fewer steps for 2.5-4.5% ratio loss on PairLogs / agent).
 
@@ -38,7 +41,7 @@ import lzma
 import os
 import re
 
-KINDS = ("lnum", "dline", "lnum2", "jkeys", "wdict", "wline", "ncol")  # ncol: ilogs/gb_numcol.py (round 4)
+KINDS = ("lnum", "dline", "lnum2", "jkeys", "wdict", "wline", "ncol", "wcol", "b64")  # ncol: ilogs/gb_numcol.py (round 4); wcol: gb_wcol.py, b64: gb_b64.py
 CODE0 = 16  # kind byte in the gb_fields side blob = CODE0 + KINDS.index(kind)
 
 MIN_RUN = int(os.environ.get("ILOGS_LNUM_MIN_RUN", "3"))
@@ -546,6 +549,10 @@ _X = {"lnum": (_lnum_extract, _lnum_restore), "dline": (_dline_extract, _dline_r
       "wline": (lambda t: _wdict_extract(t, True), _wdict_restore)}
 from . import gb_numcol  # noqa: E402  [round 4 hook] numeric-column side stream
 _X["ncol"] = (gb_numcol.extract, gb_numcol.restore)
+from . import gb_wcol  # noqa: E402  [last round] table integer columns (field options "wcol" / "wcolc", applied by gb_fields.extract)
+_X["wcol"] = (gb_wcol.extract, gb_wcol.restore)
+from . import gb_b64  # noqa: E402  [last round] base64 runs to a byte side stream (field option "b64", applied by gb_fields.extract)
+_X["b64"] = (gb_b64.extract, gb_b64.restore)
 
 
 def extract(kind, texts):
@@ -561,4 +568,4 @@ def restore(kind, texts, pay):
     return _X[kind][1](list(texts), _unxz(pay))
 
 
-STREAM = {"lnum2": Lnum2Restorer, "ncol": gb_numcol.Restorer}  # kinds with a one-text-at-a-time restorer (raw = the LZMA-decoded payload)
+STREAM = {"lnum2": Lnum2Restorer, "ncol": gb_numcol.Restorer, "wcol": gb_wcol.Restorer, "b64": gb_b64.Restorer}  # kinds with a one-text-at-a-time restorer (raw = the LZMA-decoded payload)

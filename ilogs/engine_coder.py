@@ -62,6 +62,7 @@ CPU_THREAD = os.environ.get("ILOGS_CPU_THREAD", "0") == "1"
 ZIP_STREAM = os.environ.get("ILOGS_ZIP_STREAM", "0") == "1"
 ZIP_STREAM_EVERY = int(os.environ.get("ILOGS_ZIP_STREAM_EVERY", "32"))
 ZIP_UP32 = os.environ.get("ILOGS_ZIP_UP32", "0") == "1"
+NMIX_CHOICE_THREADS = 4  # v20.3 _zip_nmix_choice: CPU threads deriving and range-coding the mixed bounds (same bytes for any count)
 
 
 def _h2d(x, dev):
@@ -490,6 +491,8 @@ class EngineCoder(vc.VllmCoder):
                 if self._mk is not None:
                     m = np.asarray(self._mk[i], dtype=np.int64)
                     segm.append(m[(m >= a) & (m < b)] - a)
+        if getattr(self, "_nmix", None) is not None and getattr(self, "_nmix_probe", False):  # v20.3: mixture chosen per archive
+            return self._zip_nmix_choice(heads, segs, segm, owner, uniform)
         t0 = time.time()
         if self._zip_stream:  # ILOGS_ZIP_STREAM: each segment range-coded in a worker thread as soon as its bounds are on the host
             encs = [None] * len(segs)
@@ -514,6 +517,90 @@ class EngineCoder(vc.VllmCoder):
             lo, hi = lohi[k]
             vc._native.encode_bounds(enc._state, np.ascontiguousarray(lo), np.ascontiguousarray(hi))
             data, padding = enc.finish()
+            out[i] += (b"" if uniform else _varint(len(seg))) + _varint(8 * len(data) + padding) + data
+        return [bytes(b) for b in out]
+
+    def _zip_nmix_choice(self, heads, segs, segm, owner, uniform):
+        """v20.3 per-archive switch for the n-gram mixture (gb_archive.compress_archive nmix_probe), exact over the whole input at
+        no extra GPU pass: the zip pass runs plain, and as each segment's plain (lo, hi) arrive (zip stream sink, worker thread)
+        the mixed bounds are derived from them on the CPU, both range-coded, and the shorter total wins. The mixed bounds are a
+        function of the plain ones: lo = A(x) + 2 x and hi = A(x + 1) + 2 (x + 1) for the token's packed column x, and the mixed
+        CDF is Q'(j) = A(j) - (A(j) L >> 16) + 2 j + [j > d] (Bq L >> 16) (ngram_mix.mixed_bounds_np, the same int64 ops as the
+        GPU kernel _bndm), with the draft column d and weight L from ngram_mix.zip_rows over the segment's rows (markers
+        included, as the mixed pass drafts them). The mixture is kept only if its segments' bytes plus the 2-byte version-7
+        wrapper are fewer; otherwise self._nmix is set to None and gb_archive writes the plain archive (no wrapper)."""
+        from . import ngram_mix as NM
+        self._nmix_probe = False
+        t0 = time.time()
+        lam = np.asarray(self._nmix, np.int64)
+        e = self.eng
+        pk = getattr(e, "pk", None)
+        inv = pk["inv"].cpu().numpy().astype(np.int64) if pk is not None else None
+        okv = pk["ok"].cpu().numpy().astype(bool) if pk is not None else None
+        from . import engine_intv2_coder as C2
+        Bq = int(C2.TOTAL) - 2 * int(getattr(e, "VL", e.V))  # as zip_cdf.ZipCDF / engine_intv3 (P = present columns)
+        V, marker, seglen = int(e.V), self.marker, self.segment
+        enc_p, enc_m = [None] * len(segs), [None] * len(segs)
+        cpu = [0.0]
+
+        def col(ids):
+            if inv is None:
+                return ids, (ids >= 0) & (ids < V)
+            ic = np.clip(ids, 0, len(inv) - 1)
+            return inv[ic], (ids >= 0) & okv[ic]
+
+        def enc(lo, hi):
+            en = vc.Encoder()
+            vc._native.encode_bounds(en._state, np.ascontiguousarray(lo), np.ascontiguousarray(hi))
+            return en.finish()
+
+        from concurrent.futures import ThreadPoolExecutor
+        pool = ThreadPoolExecutor(NMIX_CHOICE_THREADS)  # the mixed derivation off the sink thread (numba / native release the GIL)
+        futs = []
+
+        def sink(k, lo, hi):  # lo, hi are views valid only during the call: copy for the pool
+            enc_p[k] = enc(lo, hi)
+            futs.append(pool.submit(mixed, k, np.array(lo), np.array(hi)))
+
+        def mixed(k, lo, hi):
+            t = time.time()
+            rows = np.asarray(segs[k], np.int64)
+            if self._mk is not None and len(segm[k]):
+                rows = np.insert(rows, np.asarray(segm[k], np.int64), marker)
+            DR, LL = NM.zip_rows([rows], marker, seglen, lam)
+            if self._mk is not None:
+                keep = rows != marker
+                rows, DR, LL = rows[keep], DR[keep], LL[keep]
+            x, _ = col(rows)
+            d, okd = col(DR)
+            okd &= LL > 0
+            d = np.where(okd, d, -1)
+            L = np.where(okd, LL, 0)
+            mlo, mhi = NM.mixed_bounds_np(lo, hi, x, d, L, Bq)
+            enc_m[k] = enc(mlo, mhi)
+            cpu[0] += time.time() - t
+
+        nm, self._nmix = self._nmix, None  # the GPU pass runs plain
+        try:
+            self._zip_bounds(segs, sink=sink) if self._mk is None else self._zip_bounds_mk(segs, segm, sink=sink)
+            for f in futs:
+                f.result()
+        finally:
+            self._nmix = nm
+            pool.shutdown(wait=True)
+        self.stats["zip_gpu_s"] = time.time() - t0
+        for k in range(len(segs)):  # the non-stream path returns the bounds instead of calling the sink
+            assert enc_p[k] is not None, "zip sink missed a segment"
+        bp = sum(len(a) for a, _ in enc_p)
+        bm = sum(len(a) for a, _ in enc_m)
+        keep = bm + 2 < bp
+        self._nmix = nm if keep else None
+        self.stats["nmix_probe"] = dict(segs=len(segs), bytes_plain=bp, bytes_mixed=bm, keep=bool(keep), cpu_s=round(cpu[0], 3),
+                                        s=round(time.time() - t0, 3))
+        encs = enc_m if keep else enc_p
+        out = [bytearray(h) for h in heads]
+        for k, (i, seg) in enumerate(zip(owner, segs)):
+            data, padding = encs[k]
             out[i] += (b"" if uniform else _varint(len(seg))) + _varint(8 * len(data) + padding) + data
         return [bytes(b) for b in out]
 

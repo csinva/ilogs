@@ -26,7 +26,10 @@ reports = ["markdown-it-py>=4.3.0"]
 ilogs = "ilogs.cli:main"
 
 [tool.setuptools]
-packages = ["ilogs", "ilogs.finetune", "ilogs.specx"]
+packages = ["ilogs", "ilogs.finetune", "ilogs.invariant", "ilogs.specx"]
+
+[tool.setuptools.package-data]
+"ilogs.invariant" = ["kernels.c"]  # compiled at first use (ilogs/invariant/build.py)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

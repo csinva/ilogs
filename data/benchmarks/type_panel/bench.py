@@ -3,6 +3,8 @@
     bench.py TYPE [TYPE ...]     # one H100; writes data/benchmarks/results/type_panel/<TYPE>.json per type (skips existing)
     ARMS="ilogs-gpu-v21-cand-s30000 ilogs-gpu-v20.2" CLI_ARMS=0 TP_TAG=_v21 bench.py TYPE ...   # an added arm with a same-job
                                  v20.2 control, into <TYPE>_v21.json
+    ARMS="ilogs-gpu-v20.3 ilogs-gpu-v20.2" CLI_ARMS=0 TP_PREFIX=v203_ TP_TWICE=ilogs-gpu-v20.3 bench.py TYPE ...   # v20.3 (type
+                                 panel fixes), its archives zipped twice (same sha), into v203_<TYPE>.json
 
 Arms, all in this process on the same node:
   ilogs-gpu-v20.2, ilogs-gpu-v20.2-nomix (n-gram mixture off), ilogs-gpu-v19.10: ilogs.api.compress_file / decompress_file
@@ -71,6 +73,14 @@ def model_arm(api, coder, src, n):
     r = dict(archive_bytes=os.path.getsize(arc), zip_s=zs, unzip_s=us, exact=ok, archive_sha=sha_file(arc)[:16])
     if err:
         r["error"] = err
+    cur = getattr(api, "_cur", None)
+    if cur is not None and cur[2].get("nmix_probe"):  # v20.3 mixture switch: the probe's decision (zip side)
+        r["nmix_probe"] = cur[1].stats.get("nmix_probe")
+    if coder in os.environ.get("TP_TWICE", "").split():  # determinism: zip again (untimed), same archive sha
+        arc2 = SCR / "m2.ilog"
+        api.compress_file(src, arc2, coder=coder, force=True)
+        r["same_sha_twice"] = sha_file(arc2)[:16] == r["archive_sha"]
+        arc2.unlink(missing_ok=True)
     return r
 
 
@@ -97,7 +107,7 @@ def main():
     root = Path(man["root"])
     SCR.mkdir(parents=True, exist_ok=True)
     for typ in sys.argv[1:]:
-        outp = RES / f"{typ}{os.environ.get('TP_TAG', '')}.json"  # TP_TAG: a later arm set (e.g. _v21) in its own files
+        outp = RES / f"{os.environ.get('TP_PREFIX', '')}{typ}{os.environ.get('TP_TAG', '')}.json"  # TP_TAG: a later arm set (e.g. _v21) in its own files
         if outp.exists():
             print("skip", typ); continue
         fs = [f for f in man["files"] if f["type"] == typ]
@@ -110,10 +120,14 @@ def main():
             t = time.time()
             api.decompress(api.compress(b"warm up\n" * 4000, coder=coder))  # loads the coder (and its self-test)
             res["load_s"][coder] = time.time() - t
-            if coder not in WARM:  # first use in this process: run every size tier once (2 MB, 6 MB) so no timed file pays JIT
-                t = time.time()
-                for n in (2 << 20, 6 << 20):
+            if coder not in WARM:  # first use in this process: run every size tier once (2 MB, 6 MB; TP_WARM3=1: also 512 KB, the
+                t = time.time()        # <= 1 MiB tier) so no timed file pays JIT
+                for n in ((512 << 10,) if os.environ.get("TP_WARM3") == "1" else ()) + (2 << 20, 6 << 20):
                     api.decompress(api.compress(warm_text(n), coder=coder))
+                    if api._cur[2].get("nmix_probe"):  # v20.3: the probe may pick either decode path, so warm the plain one too
+                        from ilogs import gb_archive
+                        api._model_call(coder, lambda c, o: gb_archive.decompress_archive(
+                            c, gb_archive.compress_archive(c, [warm_text(n).decode()], **dict(o, nmix=None, nmix_probe=False))))
                 WARM[coder] = time.time() - t
                 res["jit_warmup_s"] = dict(res.get("jit_warmup_s", {}), **{coder: WARM[coder]})
             print(f"{typ} {coder} loaded in {res['load_s'][coder]:.1f} s", flush=True)

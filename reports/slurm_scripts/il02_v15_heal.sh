@@ -74,6 +74,7 @@ eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens ${MIX_TOKENS:-4.76e9} --
 export SOURCES GENERAL TOKONLY CAP_UNITS CAPS
 X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41,voyage-gpu-8"
 STEPS=${STEPS:-5000}
+[ "${CACHE_ONLY:-0}" = 1 ] && [ -z "${NAME:-}" ] && NAME=cache_only_${JOB:-il02-v15_heal}   # CACHE_ONLY=1 without NAME (2026-12-13): a fresh OUT dir, not a run's (train.py writes args.json / train.out there)
 NAME=${NAME:-v15_heal}
 # Splice B (ilogs-main, 2026-12-09; ilogs/finetune/splice.py): every eligible long repeat of a training unit is replaced by one input-only
 # marker token (id 151669, label masked), the parse seeing 65,536 tokens of shard context (the GB parse's hole density); the marker's

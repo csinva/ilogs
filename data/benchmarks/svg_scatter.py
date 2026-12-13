@@ -98,7 +98,7 @@ def axis_range(pts, ystep, xfmt=None, xextra=0):
     return lo, hi, ylo, yhi
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False, rect=None):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
@@ -130,6 +130,11 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         grid = [(k * step, xfmt(k * step) if k else "0") for k in range(int(hi // step) + 1)]
     else:
         grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
+        if xfmt and len(grid) < 3:  # a narrow range (zoom panel): evenly stepped round times, at least 3 in view
+            a, b = 10 ** lo, 10 ** hi
+            st = next((st for st in (5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600) if (b - a) / st <= 6), 3600)
+            grid = [(k * st, f"{k * st / 60:g} min" if k * st >= 60 and st % 30 == 0 else f"{k * st:g} s")
+                    for k in range(math.ceil(a / st), math.floor(b / st) + 1) if math.log10(k * st) <= hi - 0.05 * (hi - lo)]  # no label cut at the right edge
     kept = []  # drop gridlines closer than 40 px to the last one kept, so tick labels never overlap
     for v_, lab in grid:
         if not kept or X(v_) - X(kept[-1][0]) >= 40:
@@ -146,6 +151,10 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">{xl}</text>'
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
              f'{E(ylabel)}</text>')
+    if rect:  # rect: (x0, x1, y0, y1) in data units, a light box (e.g. the region a zoom panel shows)
+        rx0, rx1, ry0, ry1 = X(rect[0]), X(rect[1]), Y(rect[3]), Y(rect[2])
+        o.append(f'<rect x="{rx0:.1f}" y="{ry0:.1f}" width="{rx1 - rx0:.1f}" height="{ry1 - ry0:.1f}" fill="var(--text-3)" fill-opacity="0.07" '
+                 f'stroke="var(--text-3)" stroke-opacity="0.6" stroke-dasharray="3 2"/>')
     xy = [(X(p["x"]), Y(p["y"])) for p in pts]
     grouped = any("group" in p for p in pts)
     linepts = []  # points along the drawn lines, which labels avoid

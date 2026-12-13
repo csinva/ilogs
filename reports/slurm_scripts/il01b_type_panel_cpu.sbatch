@@ -19,6 +19,7 @@ case $STEP in
   cand)  $PY -I $LC/data/benchmarks/final_eval_build.py cand ;;
   finalize) $PY -I $LC/data/benchmarks/final_eval_build.py finalize ;;
   leak_sessions) cd $LC; PYTHONPATH=$LC $PY data/benchmarks/type_panel/leak.py --procs $(nproc) --final-sessions ;;
+  final_xz) cd $LC; PYTHONPATH=$LC $PY data/benchmarks/type_panel/final_look.py xz ;;
   leak)  cd $LC; PYTHONPATH=$LC $PY data/benchmarks/type_panel/leak.py --procs $(nproc) ${ARGS:-} ;;
 esac
 echo "end $(TZ=America/New_York date)"

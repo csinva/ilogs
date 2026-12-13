@@ -283,20 +283,36 @@ def _tier_pick(texts, size_tiers):
 _POS = ("m_far", "m_near", "select_thr", "vmask", "keep_len", "marker")  # _compress_archive's positional options, in order
 
 
-def compress_archive(coder, texts, *args, nmix=None, **kw):
+def compress_archive(coder, texts, *args, nmix=None, nmix_probe=False, nmix_skip_seg=0, **kw):
     """nmix (archive option, None = off): id of an n-gram draft mixture table (ilogs/ngram_mix.py TABLES). The archive is then
     wrapped as version byte ngram_mix.NMIX_VERSION + varint id + the archive from its own version byte; without it the bytes
-    are exactly as before."""
+    are exactly as before.
+    nmix_probe (v20.3): decide per archive at zip time; the coder zips plain, derives the mixed bounds from the plain ones on the
+    CPU and keeps the mixture only if the whole archive is shorter with it (EngineCoder._zip_nmix_choice). Off: the plain
+    archive, no wrapper (decodes with any coder of the same weights). Nothing new in the format."""
+    if nmix is not None and nmix_probe and nmix_skip_seg and not kw.get("prep_only"):
+        # nmix_skip_seg (archive option, last round 2026-12-13): with the per-archive choice on, segments of at most this many
+        # tokens skip the probe and code plain, the archive the probe gives when it switches the mixture off (no wrapper); the
+        # probe's CPU pass cost 37-105 s per 64 MB at 512 / 1K segments and switched the mixture off on every set there
+        ov = _tier_pick(texts, kw["size_tiers"]) if kw.get("size_tiers") and kw.get("prepped") is None else None
+        if int((ov or {}).get("segment", coder.segment)) <= nmix_skip_seg:
+            nmix = None
     if nmix is None or kw.get("prep_only"):
         return _compress_archive_t(coder, texts, *args, **kw)
     from . import ngram_mix
     saved = getattr(coder, "_nmix", None)
     coder._nmix = ngram_mix.table(nmix)
+    coder._nmix_probe = bool(nmix_probe)
     coder.stats.pop("nmix", None)
+    coder.stats.pop("nmix_probe", None)
     try:
         b = _compress_archive_t(coder, texts, *args, **kw)
+        off = coder._nmix is None  # the zip-time choice switched it off
     finally:
         coder._nmix = saved
+        coder._nmix_probe = False
+    if off:
+        return b
     return b[:4] + bytes([ngram_mix.NMIX_VERSION]) + _varint(int(nmix)) + b[4:]
 
 

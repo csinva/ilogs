@@ -24,7 +24,7 @@ export PYTHONPATH=$PWD HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_O
        TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton/job_$SLURM_JOB_ID TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor/job_$SLURM_JOB_ID \
        GB_FMT0=1 GB_SEGMENT=$SEG
 B=data/benchmarks/gb_archive_bench.py
-run() { GB_VERSION=$1 $PY $B $2 64 48/128/mk --no-base 2>&1 | grep -E '^\{|Error|error' | cut -c1-300; }
+run() { GB_VERSION=$1 $PY $B $2 64 ${ARM:-48/128/mk} --no-base 2>&1 | grep -E '^\{|Error|error' | cut -c1-300; }
 P13=ilogs-gpu-v20-p13-cand; P12=ilogs-gpu-v20-p12-cand; C=ilogs-gpu-v19.10
 echo "start $(TZ=America/New_York date) on $(hostname) SEG=$SEG MODE=$MODE"
 if [ "$MODE" = smoke ]; then
@@ -46,13 +46,15 @@ elif [ "$MODE" = nmix ]; then
     for v in $C $P13 $P12; do (export GB_VERSION=$v GB_TAG=t128-${v#ilogs-gpu-}; $PY $B rate_pairlogs 128 48/128/mk --no-base 2>&1 | grep -E '^\{|Error' | cut -c1-300); done
   fi
 elif [ "$MODE" = r2 ]; then
-  C=${CTRL:-ilogs-gpu-v19.11}  # CTRL: another control version; HELD: held-out sets run after the bench sets (control, candidates)
+  C=${CTRL:-ilogs-gpu-v19.11}  # CTRL: another control version ("none": no control); HELD: held-out sets after the bench sets;
+  # ARM: copy thresholds (default 48/128/mk; 64/192/mk for the no-pairs long-window model); NOREP=1: no second rate replicate
+  [ "$C" = none ] && C=""
   for v in $CANDS; do
     out=$(run $v t1_pairlogs; run $v t1_pairlogs); echo "$out"
     echo "$out" | $PY -c "import re,sys; L=[l for l in sys.stdin if l.startswith('{')]; s=[re.search(r'\"sha\": \"(\w+)\"',l)[1] for l in L]; print('SMOKE', '$v', 'OK' if len(L)==2 and all('\"roundtrip\": true' in l for l in L) and s[0]==s[1] else 'FAIL', s)"
   done
-  for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run $C $s; for v in $CANDS; do run $v $s; done; done
-  for s in rate_pairlogs rate_enwik8; do for v in $CANDS; do run $v $s; done; run $C $s; done
+  for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do [ -n "$C" ] && run $C $s; for v in $CANDS; do run $v $s; done; done
+  [ -z "${NOREP:-}" ] && for s in rate_pairlogs rate_enwik8; do for v in $CANDS; do run $v $s; done; run $C $s; done
   for s in ${HELD:-}; do run $C $s; for v in $CANDS; do run $v $s; done; done
   if [ "$SEG" = 4096 ]; then
     for v in $C $CANDS $C $CANDS; do (export GB_VERSION=$v GB_TAG=t128-${v#ilogs-gpu-}; $PY $B rate_pairlogs 128 48/128/mk --no-base 2>&1 | grep -E '^\{|Error' | cut -c1-300); done

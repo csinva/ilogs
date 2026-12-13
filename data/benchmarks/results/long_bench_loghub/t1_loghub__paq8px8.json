@@ -1,0 +1,173 @@
+{
+ "part": "loghub",
+ "set": "t1_loghub",
+ "size": "loghub",
+ "config": "paq8px8",
+ "method": "paq8px -8",
+ "paq8px": "/data20/chandan.singh/tools/paq8px/build/paq8px",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "workers": 8,
+ "cores": 8,
+ "slurm_jobs": [
+  "2684743"
+ ],
+ "files": {
+  "Apache.log": {
+   "bytes": 393194,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 4251,
+     "zip_s": 77.5967937890091,
+     "unzip_s": 74.82149297499564,
+     "roundtrip": true
+    }
+   }
+  },
+  "BGL.log": {
+   "bytes": 393128,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 7587,
+     "zip_s": 73.94094051298453,
+     "unzip_s": 71.20574977598153,
+     "roundtrip": true
+    }
+   }
+  },
+  "HDFS.log": {
+   "bytes": 393189,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 10763,
+     "zip_s": 76.30540717201075,
+     "unzip_s": 73.67490760498913,
+     "roundtrip": true
+    }
+   }
+  },
+  "HPC.log": {
+   "bytes": 393214,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 11639,
+     "zip_s": 73.88842257799115,
+     "unzip_s": 71.09040888299933,
+     "roundtrip": true
+    }
+   }
+  },
+  "Hadoop.log": {
+   "bytes": 393107,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 11477,
+     "zip_s": 78.78314280201448,
+     "unzip_s": 76.72195461695082,
+     "roundtrip": true
+    }
+   }
+  },
+  "HealthApp.log": {
+   "bytes": 393169,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 8001,
+     "zip_s": 76.08351674198639,
+     "unzip_s": 73.5569299000199,
+     "roundtrip": true
+    }
+   }
+  },
+  "Linux.log": {
+   "bytes": 393193,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 12434,
+     "zip_s": 80.18337051797425,
+     "unzip_s": 77.26482086098986,
+     "roundtrip": true
+    }
+   }
+  },
+  "Mac.log": {
+   "bytes": 393107,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 8749,
+     "zip_s": 80.00054524902953,
+     "unzip_s": 77.35649329097942,
+     "roundtrip": true
+    }
+   }
+  },
+  "OpenSSH.log": {
+   "bytes": 393170,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 2782,
+     "zip_s": 69.48778657597722,
+     "unzip_s": 58.985368594992906,
+     "roundtrip": true
+    }
+   }
+  },
+  "OpenStack.log": {
+   "bytes": 393206,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 16128,
+     "zip_s": 74.7926411780063,
+     "unzip_s": 61.92334372003097,
+     "roundtrip": true
+    }
+   }
+  },
+  "Proxifier.log": {
+   "bytes": 393170,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 9889,
+     "zip_s": 73.61375460599083,
+     "unzip_s": 47.732845918042585,
+     "roundtrip": true
+    }
+   }
+  },
+  "Spark.log": {
+   "bytes": 393146,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 4305,
+     "zip_s": 67.01042609196156,
+     "unzip_s": 43.199959221994504,
+     "roundtrip": true
+    }
+   }
+  },
+  "Thunderbird.log": {
+   "bytes": 393059,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 10066,
+     "zip_s": 47.78838444896974,
+     "unzip_s": 63.89899582398357,
+     "roundtrip": true
+    }
+   }
+  },
+  "Zookeeper.log": {
+   "bytes": 393202,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 1301,
+     "zip_s": 40.801522797031794,
+     "unzip_s": 58.33653415000299,
+     "roundtrip": true
+    }
+   }
+  }
+ },
+ "wall_s": 281.8880176010425,
+ "done": true
+}

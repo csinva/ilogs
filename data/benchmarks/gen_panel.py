@@ -53,6 +53,7 @@ S, SEG = 4096, 4096
 RA_CAP, LOGHUB_CAP, HADOOP_CAP, ML_CAP, ENWIK_CAP = 3_000_000, 393_216, 1_500_000, 3_000_000, 1_000_000
 DOMAINS = ["agent", "ra_blind", "syslog", "loghub", "enwik8", "multiling", "fineweb_val", "code_py", "code_other", "json"]
 BASE = {"v19": "kvw16_B", "v20": "prn13_lr4", "P12_lr4": "prn12_lr4"}  # v20 = P13_lr4 (13L default); P12_lr4 = 12L variant
+LONG_BASE = {"v18wc_long": "v18wc_long"}  # long-window panel (16K / 32K events) reference: 20 layers, no token pairs
 FLAG_PCT = 0.3
 RULE_PP = 0.2  # checkpoint rule: keep the last merge unless its macro is worse than 22.5K's by more than this (points of %)
 # Sources left out of their domain's bpb in the table (still scored, still in the per-source lines): gen_panel_leak.py
@@ -231,10 +232,11 @@ def cmd_score(a):
     import torch
     import quality_diag as QD
     from ilogs.finetune.splice import MARKER
+    from ilogs.finetune import pairs as PP
     man = json.loads(MAN.read_text())
-    f = OUT / f"{a.name}.json"
-    if f.exists() and not a.force:
-        print(f"{f} exists (--force rescores)"); return
+    segs = [g for g in a.seg if a.force or not out_file(a.name, g).exists()]
+    if not segs:
+        print(f"{a.name}: every --seg result exists (--force rescores)"); return
     t0 = time.time()
     steps = calibrated_steps(a.model)
     kv = dict(source="intfmt.calibrate on this model (as intv3_ref.build)", k_log2=[e for e, _ in steps],
@@ -247,28 +249,51 @@ def cmd_score(a):
         kv["v_channels_differing"] = int(sum(int((v1.long() != v2.long()).sum()) for (_, v1), (_, v2) in zip(steps, fs)))
     print("kv steps", kv, flush=True)
     model, tok, pd, spec, cfg, _ = QD.load_model(SimpleNamespace(model=a.model, qat=None, master=None))
-    assert pd.N and pd.sha256 == man["dict_sha256"]
+    assert pd.N == 0 or pd.sha256 == man["dict_sha256"]
+    grid = PP.PairDict(DICT)
     install_grids(model, steps)
     eos = tok.eos_token_id
-    res = dict(model=a.model, name=a.name, qat=spec, layers=cfg["num_hidden_layers"], kv=kv, manifest_sha256=sha(MAN.read_bytes()),
-               domains={})
-    with torch.no_grad():
-        for dom, srcs in man["domains"].items():
-            dd = res["domains"][dom] = dict(sources={})
-            for src, m in srcs.items():
-                ev = np.load(m["events_file"])
-                assert sha(ev.tobytes()) == m["events_sha256"], f"{dom}/{src}: events differ from the manifest"
-                bits = 0.0
-                for i in range(0, len(ev), SEG):
-                    bits += float(QD.bits_of(model, ev[i:i + SEG], eos).sum())
-                dd["sources"][src] = dict(bits=round(bits, 1), bytes=m["bytes"], bpb=round(bits / m["bytes"], 6),
-                                          events=int((ev != MARKER).sum()))
-            dd["bits"] = round(sum(v["bits"] for v in dd["sources"].values()), 1)
-            dd["bytes"] = sum(v["bytes"] for v in dd["sources"].values())
-            dd["bpb"] = round(dd["bits"] / dd["bytes"], 6)
-            print(dom, dd["bpb"], {s: v["bpb"] for s, v in dd["sources"].items()}, flush=True)
-    res["seconds"] = round(time.time() - t0)
-    f.write_text(json.dumps(res, indent=1) + "\n")
+    for seg in segs:
+        t1 = time.time()
+        res = dict(model=a.model, name=a.name, qat=spec, layers=cfg["num_hidden_layers"], kv=kv, manifest_sha256=sha(MAN.read_bytes()),
+                   seg_events=seg, packed=bool(pd.N), domains={},
+                   cut="segments of seg_events pair events of the manifest; a model without token pairs codes the same segments "
+                       "unpacked (original tokens), as quality_diag --cut ev")
+        with torch.no_grad():
+            for dom, srcs in man["domains"].items():
+                dd = res["domains"][dom] = dict(sources={})
+                for src, m in srcs.items():
+                    ev = np.load(m["events_file"])
+                    assert sha(ev.tobytes()) == m["events_sha256"], f"{dom}/{src}: events differ from the manifest"
+                    bits = 0.0
+                    for i in range(0, len(ev), seg):
+                        e = ev[i:i + seg]
+                        bits += float(QD.bits_of(model, e if pd.N else unpack(grid, e), eos).sum())
+                    dd["sources"][src] = dict(bits=round(bits, 1), bytes=m["bytes"], bpb=round(bits / m["bytes"], 6),
+                                              events=int((ev != MARKER).sum()))
+                dd["bits"] = round(sum(v["bits"] for v in dd["sources"].values()), 1)
+                dd["bytes"] = sum(v["bytes"] for v in dd["sources"].values())
+                dd["bpb"] = round(dd["bits"] / dd["bytes"], 6)
+                print(seg, dom, dd["bpb"], {s: v["bpb"] for s, v in dd["sources"].items()}, flush=True)
+        res["seconds"] = round(time.time() - t1)
+        out_file(a.name, seg).write_text(json.dumps(res, indent=1) + "\n")
+
+
+def out_file(name, seg):
+    """results/gen_panel/<name>.json at the default 4,096 events, <name>_ev<seg>.json otherwise."""
+    return OUT / (f"{name}.json" if seg == SEG else f"{name}_ev{seg}.json")
+
+
+def unpack(grid, e):
+    """original tokens of a segment of pair events (pair id BASE + k -> its two tokens); markers and plain ids unchanged."""
+    from ilogs.finetune import pairs as PP
+    e = np.asarray(e, np.int64)
+    isp = e >= PP.BASE
+    out = np.repeat(e, 1 + isp.astype(np.int64))
+    j = np.flatnonzero(isp) + np.arange(int(isp.sum()))  # output index of each pair's first token
+    pr = grid.pairs[e[isp] - PP.BASE]
+    out[j], out[j + 1] = pr[:, 0], pr[:, 1]
+    return out
 
 
 def pct(x, y):
@@ -276,29 +301,34 @@ def pct(x, y):
 
 
 def cmd_table(a):
-    R = {p.stem: r for p in OUT.glob("*.json") if p.stem not in ("manifest", "table") for r in [json.loads(p.read_text())] if "domains" in r and "model" in r}
+    sfx = "" if a.seg == SEG else f"_ev{a.seg}"
+    R = {p.stem[:len(p.stem) - len(sfx)]: r for p in OUT.glob("*.json") if p.stem not in ("manifest", "table")
+         for r in [json.loads(p.read_text())] if "domains" in r and "model" in r and r.get("seg_events", SEG) == a.seg}
+    REF = a.ref
+    bmap = dict(BASE, **LONG_BASE)
     for r in R.values():  # domain bpb without the SEEN sources
         for d, srcs in SEEN.items():
             dd = r["domains"][d]
             k = [v for s_, v in dd["sources"].items() if s_ not in srcs]
             dd["bpb_all_sources"] = dd["bpb"]
             dd["bpb"] = sum(v["bits"] for v in k) / sum(v["bytes"] for v in k)
-    base = {k: R[v] for k, v in BASE.items() if v in R}
+    base = {k: R[v] for k, v in bmap.items() if v in R}
     la = OUT / "leak_audit_full.json"
     CLEAN = {(d, s_) for d, v in json.loads(la.read_text())["domains"].items() for s_, x in v["per_panel_source"].items()
              if x["share"] > 0.01} if la.exists() else set()
-    tags = a.tags or sorted(t for t in R if t not in BASE.values())
+    tags = a.tags or sorted(t for t in R if t not in bmap.values())
     out = {}
     print("DEV data: this panel picks checkpoints (rule below); the frozen FINAL set is separate and not read here")
-    print(f"Generalization panel (bits per minified byte, % vs reference; negative = fewer bits). FLAG: worse than v20 by > {FLAG_PCT}%")
+    print(f"Generalization panel at {a.seg} events per segment (bits per minified byte, % vs reference; negative = fewer bits). "
+          f"FLAG: worse than {REF} by > {FLAG_PCT}%")
     print(f"domain bpb leaves out (seen in training, gen_panel_leak.py): {SEEN}")
-    print("baselines: " + "  ".join(f"{k}={v}" for k, v in BASE.items()))
+    print("baselines: " + "  ".join(f"{k}={bmap[k]}" for k in base))
     print(f"{'domain':12s} " + " ".join(f"{k:>9s}" for k in base))
     for d in DOMAINS:
         print(f"{d:12s} " + " ".join(f"{b['domains'][d]['bpb']:9.4f}" for b in base.values()))
     for t in tags:
         r = R[t]
-        refs = ["v20", "v19"] + (["P12_lr4"] if r.get("layers") == 12 else [])
+        refs = (["v20", "v19"] + (["P12_lr4"] if r.get("layers") == 12 else [])) if REF == "v20" else [REF] + [k for k in base if k != REF]
         row = dict(layers=r.get("layers"), bpb={d: r["domains"][d]["bpb"] for d in DOMAINS}, vs={}, flags=[])
         print(f"\n== {t} ({r.get('layers')}L) ==")
         print(f"{'domain':12s} {'bpb':>8s} " + " ".join(f"{'vs ' + x:>11s}" for x in refs))
@@ -310,7 +340,7 @@ def cmd_table(a):
                                 worst=round(max(v.values()), 3), worst_domain=max(v, key=v.get),
                                 per_source={d: {s: round(pct(r["domains"][d]["sources"][s]["bpb"], base[x]["domains"][d]["sources"][s]["bpb"]), 3)
                                                 for s in r["domains"][d]["sources"]} for d in DOMAINS})
-        row["flags"] = [d for d in DOMAINS if "v20" in row["vs"] and row["vs"]["v20"]["per_domain"][d] > FLAG_PCT]
+        row["flags"] = [d for d in DOMAINS if REF in row["vs"] and row["vs"][REF]["per_domain"][d] > FLAG_PCT]
         for d in DOMAINS:
             print(f"{d:12s} {row['bpb'][d]:8.4f} " + " ".join(f"{row['vs'][x]['per_domain'][d]:+10.2f}%" for x in refs if x in row["vs"])
                   + ("  FLAG" if d in row["flags"] else ""))
@@ -319,10 +349,10 @@ def cmd_table(a):
                   + (f"  ({', '.join(row['vs'][x]['worst_domain'] for x in refs if x in row['vs'])})" if k == "worst" else ""))
         if a.sources:
             for d in DOMAINS:
-                ps = row["vs"].get("v20", {}).get("per_source", {}).get(d, {})
+                ps = row["vs"].get(REF, {}).get("per_source", {}).get(d, {})
                 if len(ps) > 1:
-                    print(f"  {d} per source vs v20: " + " ".join(f"{s}={y:+.2f}%" for s, y in ps.items()))
-        if CLEAN and "v20" in base:  # leak-clean view: panel sources with > 1% of windows found in training left out
+                    print(f"  {d} per source vs {REF}: " + " ".join(f"{s}={y:+.2f}%" for s, y in ps.items()))
+        if CLEAN and REF in base:  # leak-clean view: panel sources with > 1% of windows found in training left out
             def cb(rr):
                 o = {}
                 for d in DOMAINS:
@@ -330,23 +360,23 @@ def cmd_table(a):
                     if k:
                         o[d] = sum(v["bits"] for v in k) / sum(v["bytes"] for v in k)
                 return o
-            xb, bb = cb(r), cb(base["v20"])
+            xb, bb = cb(r), cb(base[REF])
             v = {d: pct(xb[d], bb[d]) for d in xb}
-            row["clean_vs_v20"] = dict(per_domain={d: round(y, 3) for d, y in v.items()}, macro=round(float(np.mean(list(v.values()))), 3),
+            row["clean_vs_ref"] = row["clean_vs_" + REF] = dict(per_domain={d: round(y, 3) for d, y in v.items()}, macro=round(float(np.mean(list(v.values()))), 3),
                                        worst=round(max(v.values()), 3), domains=len(v))
-            print(f"{'clean macro':12s} {'':8s} {row['clean_vs_v20']['macro']:+10.2f}%  worst {row['clean_vs_v20']['worst']:+.2f}% "
+            print(f"{'clean macro':12s} {'':8s} {row['clean_vs_ref']['macro']:+10.2f}%  worst {row['clean_vs_ref']['worst']:+.2f}% "
                   f"over {len(v)} domains (leak audit: {len(CLEAN)} panel sources with > 1% shared windows left out)")
         out[t] = row
     rule = {}
-    for run in ("v6_13l", "v6_12l"):  # checkpoint rule fixed in advance (ilogs-main, 2026-12-13): the last merge unless its DEV
+    for run in (("v6_13l", "v6_12l") if a.seg == SEG else ()):  # checkpoint rule fixed in advance (ilogs-main, 2026-12-13): the last merge unless its DEV
         # macro (% vs v20) is worse than the 22.5K merge's by more than RULE_PP points; never chosen on Fig. 2a
         last, prev = out.get(run), out.get(f"{run}_step22500")
         if last and prev:
             dl, dp = last["vs"]["v20"]["macro"], prev["vs"]["v20"]["macro"]
             rule[run] = dict(last_macro=dl, step22500_macro=dp, pick=run if dl - dp <= RULE_PP else f"{run}_step22500")
             print(f"\ncheckpoint rule {run}: last macro {dl:+.2f}% vs 22.5K {dp:+.2f}% -> {rule[run]['pick']}")
-    (OUT / "table.json").write_text(json.dumps(dict(label="DEV data", base=BASE, flag_pct=FLAG_PCT, checkpoint_rule=rule, rows=out), indent=1) + "\n")
-    if a.fig2a:  # in-distribution context: Fig. 2a (quality_diag score at 4K events, as v28q_table), below the held-out view
+    (OUT / f"table{sfx}.json").write_text(json.dumps(dict(label="DEV data", seg_events=a.seg, ref=REF, base={k: bmap[k] for k in base}, flag_pct=FLAG_PCT, checkpoint_rule=rule, rows=out), indent=1) + "\n")
+    if a.fig2a and a.seg == SEG:  # in-distribution context: Fig. 2a (quality_diag score at 4K events, as v28q_table), below the held-out view
         print("\nIn-distribution context (quality_diag ev4096, Fig. 2a = geometric 3/4 PairLogs + 1/4 enwik8; % vs v20 = prn13_lr4, v19 = kvw16_B):")
         QS = ROOT / "data/benchmarks/results/quality_diag/score"
         def f2(t):
@@ -371,10 +401,13 @@ def main():
     p.add_argument("--name", required=True)
     p.add_argument("--int-tag", default=None, help="tag of /data20/chandan.singh/models/ilogs-int-v3-<tag> to check the calibrated steps against")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--seg", type=int, nargs="+", default=[SEG], help="pair events per segment (default 4096; the long-window panel: 16384 32768)")
     p = sub.add_parser("table")
     p.add_argument("tags", nargs="*")
     p.add_argument("--sources", action="store_true")
     p.add_argument("--fig2a", action="store_true")
+    p.add_argument("--seg", type=int, default=SEG, help="table of the results at this segment length")
+    p.add_argument("--ref", default="v20", help="reference for %%, FLAGs and the clean macro (long-window panel: v18wc_long)")
     a = ap.parse_args()
     dict(build=cmd_build, score=cmd_score, table=cmd_table)[a.cmd](a)
 
