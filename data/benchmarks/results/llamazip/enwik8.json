@@ -1,0 +1,61 @@
+{
+ "method": "llama-zip (llama.cpp next-token distribution + 64-bit arithmetic coder, sliding window; author's code, one GPU)",
+ "paper": "none (github.com/AlexBuz/llama-zip README)",
+ "code": "github.com/AlexBuz/llama-zip@d682e5e (MIT)",
+ "commit": "fec71f3",
+ "model": "Qwen3.5-35B-A3B-Base Q8_0 GGUF (mradermacher), the README's best model",
+ "config": "n_ctx 32768, window overlap 25% (8191 tokens), n_gpu_layers -1, llama-cpp-python 0.3.29; each file's first 262,144 bytes only (cut at a newline)",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "set": "enwik8",
+ "files": {
+  "enwik8_2.xml": {
+   "mode": "exact",
+   "bytes": 262041,
+   "tokens": 69664,
+   "size": 18884,
+   "ratio": 13.876350349502225,
+   "zip_s": 647.9408454300137,
+   "file_bytes": 999733,
+   "slurm_job": "2680246",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 602.7731760609895,
+   "roundtrip": false
+  },
+  "enwik8_7.xml": {
+   "mode": "exact",
+   "bytes": 261668,
+   "tokens": 69343,
+   "size": 16639,
+   "ratio": 15.726185467876675,
+   "zip_s": 633.5756593459519,
+   "file_bytes": 1000000,
+   "slurm_job": "2680246",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 628.061858756002,
+   "roundtrip": true
+  }
+ },
+ "load_s_jobs": {
+  "2680246": 24.70758608300821
+ },
+ "load_s": 24.70758608300821,
+ "slurm_job": [
+  "2680246"
+ ],
+ "ratio_gm": 14.772341020078951,
+ "ratio_pooled": 14.742814514539875,
+ "n_files": 2,
+ "n_files_set": 8,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 8 files (enwik8_2.xml, enwik8_7.xml); the other files were not run",
+ "ratio_gm_exact": 14.772341020078951,
+ "zip_s_per_MB": 2447.0011108763943,
+ "unzip_s_per_MB": 2350.227005487764,
+ "zip_s_per_GB": 2447025.8184624775,
+ "unzip_s_per_GB": 2350251.7130738473,
+ "roundtrip": false,
+ "tok_per_s_zip": 108.47070598150522,
+ "tok_per_s_unzip": 112.93714922623116,
+ "times_from": "subset: 2 of 8 files zipped and unzipped exactly (enwik8_2.xml, enwik8_7.xml); per-MB / per-GB times extrapolated from them",
+ "done": false
+}
