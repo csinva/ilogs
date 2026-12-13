@@ -123,6 +123,39 @@ def test_malformed(fake):
             ilogs.decompress(b)
 
 
+def test_malformed_format3(fake):
+    """format-3 headers and frame modes 2 (stored) / 3 (raw LZMA2): damage raises FormatError with bounded memory"""
+    import lzma
+    import struct
+    import zlib
+    h0 = api.MAGIC + bytes([3, api.NO_CODER])
+    hid = api._header(api.DEFAULT_CODER)
+    l2bomb = lzma.compress(b"\0" * (50 << 20), format=lzma.FORMAT_RAW, filters=api._L2)
+    fr = lambda mode, n, crc, p: bytes([mode]) + api._varint(n) + struct.pack("<I", crc) + api._varint(len(p)) + p
+    bad = [h0 + fr(3, 1, zlib.crc32(b"\0"), l2bomb),  # raw LZMA2 inflating far past the declared length
+           h0 + fr(3, 5, 0, b"\xff\xff\xff"),  # not LZMA2
+           h0 + fr(2, 5, zlib.crc32(b"abcde"), b"abcd"),  # stored frame shorter than declared
+           h0 + fr(2, 3, 0, b"abc"),  # stored frame with a wrong CRC
+           h0 + fr(0, 3, zlib.crc32(b"abc"), b"abc"),  # model frame without a coder
+           api.MAGIC + bytes([3, 200]) + fr(2, 1, zlib.crc32(b"a"), b"a"),  # unknown coder id
+           api.MAGIC + bytes([3, api.NAMED]),  # named coder, name missing
+           api.MAGIC + bytes([3, api.NAMED, 5]) + b"ab",  # named coder, name truncated
+           api.MAGIC + bytes([4, 1])]  # newer format
+    for b in bad:
+        with pytest.raises(ilogs.FormatError):
+            ilogs.decompress(b)
+    assert ilogs.decompress(hid + fr(2, 3, zlib.crc32(b"abc"), b"abc")) == b"abc"  # stored frame under a coder id
+
+
+def test_coder_ids_registry():
+    """CODER_IDS is append-only: ids 1..7 keep their names (archives store only the id)"""
+    first = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
+             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9"}
+    assert all(api.CODER_IDS[k] == v for k, v in first.items())
+    assert len(set(api.CODER_IDS.values())) == len(api.CODER_IDS) and api.NO_CODER not in api.CODER_IDS
+    assert api.NAMED not in api.CODER_IDS
+
+
 def test_coder_mismatch(fake, monkeypatch):
     blob = ilogs.compress(b"text from another install\n" * 10)
     assert ilogs.info(blob)["written_by"] == ["test env"] and ilogs.info(blob)["weights"] == [(b"W" * 8).hex()]
