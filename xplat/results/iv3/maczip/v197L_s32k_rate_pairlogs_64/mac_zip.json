@@ -1,0 +1,51 @@
+{
+ "version": "ilogs-gpu-v19.7-long-window-model",
+ "segment": 32768,
+ "files_dir": "/Users/home/ilogs-xplat/macinputs/rate_pairlogs_64",
+ "inputs": 266,
+ "bytes": 67403803,
+ "archive_bytes": 3612862,
+ "ratio": 18.6566,
+ "flags": 139,
+ "archive_sha256": "21b5606acf776e8e6ad6179ea61e3fc361f8fd0c7a0646fc56d25de436612417",
+ "gains_from": null,
+ "gains_blob_sha256": null,
+ "model_load_s": 0.84,
+ "zip_s_mac": 1721.08,
+ "zip_gpu_s": 1719.77,
+ "tokens": 17102339,
+ "residual": 13004336,
+ "events": null,
+ "coded_tokens": 13021355,
+ "gpu_log": [
+  {
+   "segments": 560,
+   "tokens": 13021355,
+   "steps": 50967,
+   "rows": 13021355,
+   "s": 1719.74
+  }
+ ],
+ "tokens_per_s": 7571.6,
+ "stages": {
+  "hoist_s": 0.175,
+  "fields_s": 0.548,
+  "tokenize_s": 0.085,
+  "parse_s": 0.163,
+  "prep_s": 0.97,
+  "copies_s": 0.056,
+  "zip_gpu_s": 1719.77
+ },
+ "gains_tuned_on_mac": false,
+ "gains_info": null,
+ "gains_log": [],
+ "slots": 64,
+ "rows_per_step": 4,
+ "ilogs_path": "/Users/home/ilogs-xplat/snap_v197/ilogs",
+ "torch": "2.15.0",
+ "wall_s": 1722.5,
+ "h100_dir": "/Users/home/ilogs-xplat/intv3/h100eval/v197L_s32k_rate_pairlogs_64",
+ "h100_archive_sha256": "21b5606acf776e8e6ad6179ea61e3fc361f8fd0c7a0646fc56d25de436612417",
+ "h100_archive_bytes": 3612862,
+ "zip_identical": true
+}
