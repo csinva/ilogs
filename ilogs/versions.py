@@ -1347,3 +1347,15 @@ VERSIONS["ilogs-gpu-v21-cand-v7l"] = dict(
 # probe at <=1K segments + sampled xz pick). FINAL v1 look #2 (pre-registered 76dcf114) passed every criterion vs v20.2:
 # type-mean ratio +0.67%, order-averaged J +0.8%, exact and deterministic. Full curve: data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json.
 VERSIONS["ilogs-gpu-v21"] = dict(VERSIONS["ilogs-gpu-v21-cand-v7s"])
+# ilogs-gpu-v21.1 (2026-12-13, probe agent) = ilogs-gpu-v21 with the per-archive mixture probe batched (archive nmix_probe=2,
+# engine_coder._NmixBatcher): v21's probe ran one pool task per segment (about 5 ms of mostly fixed CPU cost each, partly under
+# the GIL), so its CPU time grew with the segment count and slowed the thread driving the GPU (zip 9.64 min per GB at 2K vs 8.08
+# at 1K, where the probe is skipped). The batched probe computes the same mixed bounds and code lengths, so it takes the same
+# decision and writes the same bytes as ilogs-gpu-v21 at every segment length.
+VERSIONS["ilogs-gpu-v21.1"] = dict(VERSIONS["ilogs-gpu-v21"], archive=dict(VERSIONS["ilogs-gpu-v21"]["archive"], nmix_probe=2))
+
+# ilogs-gpu-v21-long-window (2026-12-13, final release, long-window line) = ilogs-gpu-v21-cand-v7l: the v7l_lr6 int model (20
+# layers, v18wc_long's windows, healed on the decontaminated mix v7) with the final engine rules. FINAL v1 look #3 (pre-registered
+# 1b8dad10) passed every criterion vs ilogs-gpu-v21-cand-long-window: type-mean ratio +1.25%, J -4.8%, exact and deterministic.
+# Per GB: 8K 14.08, 16K 14.60, 32K 15.04 at the control's J (data/benchmarks/results/v15_gb/prn_gb_table_v21_final_long.json).
+VERSIONS["ilogs-gpu-v21-long-window"] = dict(VERSIONS["ilogs-gpu-v21-cand-v7l"])
