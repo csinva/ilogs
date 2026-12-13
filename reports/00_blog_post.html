@@ -113,7 +113,7 @@ Times are estimates for one H100 GPU for the language models (ilogs also had 8 C
 </figure>
 
 <div class="cta-row"><a class="gh" href="https://github.com/csinva/ilogs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Code</span><span class="repo">csinva/ilogs</span></a>
-<nav class="contents" aria-label="Table of contents"><strong>Contents</strong><ol><li><a href="#sec-1">1. Introduction</a></li><li><a href="#sec-2">2. Results</a></li><li><a href="#sec-3">3. Methods</a></li><li><a href="#sec-4">4. Conclusion</a></li></ol></nav></div>
+<nav class="contents" aria-label="Table of contents"><strong>Contents</strong><ol><li><a href="#sec-1">1. Introduction</a></li><li><a href="#sec-2">2. Results</a></li><li><a href="#sec-3">3. Methods</a></li><li><a href="#sec-4">4. Conclusion</a></li><li><a href="#sec-5">5. Related work</a></li></ol></nav></div>
 </header>
 <h2 id="sec-1">1. Introduction</h2>
 <p>We’re about to be swamped with agent logs. The <a href="https://x.com/sama/status/2103567198690349362">agent logs OpenAI reported</a>
@@ -430,6 +430,58 @@ other domains, such as biological images; small pretrained transformers already 
 standard codecs, even with their own size counted (<a href="https://arxiv.org/abs/2410.05078">Heurtel-Depeiges et al., 2024</a>).
 Check out the code today on
 <a href="https://github.com/csinva/ilogs">GitHub</a>.</p>
+<h2 id="sec-5">5. Related work</h2>
+<p><strong>Language modeling as compression.</strong> <a href="https://doi.org/10.1002/j.1538-7305.1948.tb01338.x">Shannon (1948)</a> showed that
+a source's entropy bounds how short a lossless code can be, and <a href="https://doi.org/10.1002/j.1538-7305.1951.tb01366.x">later estimated</a>
+the entropy of English from people guessing the next letter. <a href="https://doi.org/10.1145/214762.214771">Arithmetic coding</a>
+turns any model's next-symbol probabilities into a code close to that bound, so the model and the coder can be designed
+apart. <a href="https://arxiv.org/abs/2309.10668">Delétang et al. (2023)</a> showed that large language models used this way are
+general compressors, and <a href="https://arxiv.org/abs/2404.09937">Huang et al. (2024)</a> found that how well an LLM compresses
+text tracks its benchmark scores almost linearly. The <a href="http://prize.hutter1.net/">Hutter Prize</a> and the
+<a href="https://mattmahoney.net/dc/text.html">Large Text Compression Benchmark</a> rank compressors on enwik8 and enwik9, the
+Wikipedia data we also test on.</p>
+<p><strong>LLM and neural compressors.</strong> <a href="https://arxiv.org/abs/1811.08162">DeepZip</a> paired an RNN with arithmetic coding and
+<a href="https://arxiv.org/abs/2203.16114">TRACE</a> a single transformer layer. <a href="https://www.byronknoll.com/cmix.html">cmix</a> and
+<a href="https://bellard.org/nncp/">NNCP</a> mix or train models as they read and reach some of the best enwik9 results, at days
+per GB. <a href="https://bellard.org/ts_zip/">ts_zip</a> runs a small RWKV model on a GPU and, like ilogs, keeps its arithmetic
+exact so that a file decodes on another machine. <a href="https://arxiv.org/abs/2306.04050">LLMZip</a>,
+<a href="https://arxiv.org/abs/2409.17141">FineZip</a>, <a href="https://arxiv.org/abs/2409.15046">AlphaZip</a> and
+<a href="https://arxiv.org/abs/2407.07723">LMCompress</a> apply pretrained LLMs, with fine-tuning in FineZip and LMCompress, and
+reach high ratios; speed is what holds them back, as FineZip reports 9.5 days to compress 10 MB with LLMZip and about
+4 h with its own method. Two 2026 studies target speed directly: <a href="https://arxiv.org/abs/2610.17586">Adams et al.</a>
+compare inference engines and reach 181 KB/s on one A100, about 1.5 h per GB, and
+<a href="https://arxiv.org/abs/2611.05871">Yan et al.</a> batch and parallelize the coder for up to 5.8× faster zip and 3.0×
+faster unzip at the same ratio. ilogs adds a smaller model, copies and drafts on top of batching, which brings both
+directions to minutes per GB. <a href="https://arxiv.org/abs/2601.10678">Adler &amp; Tang</a> and
+<a href="https://arxiv.org/abs/2601.17684">Hu &amp; Tang</a> change the coder so it tolerates small differences between the
+probabilities seen at zip and at unzip; we remove the differences instead, with integer kernels that give the same
+result on every machine. <a href="https://arxiv.org/abs/2505.06297">Mao et al. (2025)</a> find that text written by LLMs
+compresses especially well with an LLM (over 20×, against about 3× for gzip), in line with what we see on agent logs.
+Our two language model baselines are <a href="https://github.com/jxmorris12/gptzip">gptzip</a>, a minimal LLM coding loop, and
+<a href="https://github.com/Tufalabs/tufazip">tufazip</a>, a transformer trained online and tuned to enwik9, which takes about a
+week per GB on two B200 GPUs. <a href="https://arxiv.org/abs/2410.05078">Heurtel-Depeiges et al. (2024)</a> carry the idea to
+images and audio.</p>
+<p><strong>Classical compressors.</strong> <a href="https://doi.org/10.1109/TCOM.1984.1096090">PPM</a> predicts each symbol from the longest
+matching context, and <a href="https://mattmahoney.net/dc/">PAQ</a> mixes the predictions of many such models with a small neural
+network; <a href="https://github.com/hxim/paq8px">paq8px</a>, our strongest classical baseline, descends from it. The LZ family,
+<a href="https://tukaani.org/xz/">xz</a>, <a href="https://www.rfc-editor.org/rfc/rfc8878">zstd</a> and
+<a href="https://www.rfc-editor.org/rfc/rfc7932">brotli</a>, replaces repeats with references to earlier text and runs at hundreds
+of MB per second, which is why it remains the default for logs.</p>
+<p><strong>Log compression.</strong> <a href="https://arxiv.org/abs/2008.06448">Loghub</a> collects the system logs used across log research.
+<a href="https://arxiv.org/abs/1910.00409">Logzip</a>, <a href="https://www.usenix.org/conference/fast21/presentation/wei">LogReducer</a>,
+<a href="https://arxiv.org/abs/2309.09479">LogShrink</a>, <a href="https://arxiv.org/abs/2408.05760">Denum</a> and
+<a href="https://arxiv.org/abs/2507.10337">LogLite</a> split log lines into templates and variables, store timestamps and numbers
+apart (for example as deltas), and pass the pieces to classical coders. Our side streams for timestamps, hex values
+and IDs follow the same idea, but find the structure automatically rather than with rules for each log format, and the
+remaining text goes to a learned model. We found no LLM-based compressor built for logs.</p>
+<p><strong>Inference techniques we build on.</strong> <a href="https://arxiv.org/abs/2211.17192">Speculative decoding</a> lets a cheap draft
+propose tokens that the model checks in one step (<a href="https://arxiv.org/abs/2302.01318">Chen et al., 2023</a>); unzip uses it
+with drafts that cost almost nothing to make. Sliding-window attention (<a href="https://arxiv.org/abs/2004.05150">Longformer</a>,
+<a href="https://arxiv.org/abs/2310.06825">Mistral 7B</a>) keeps each segment's cache the same size at any length.
+<a href="https://arxiv.org/abs/1712.05877">Integer-only inference</a> and the finding that floating-point results depend on batch
+size (<a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">He, 2025</a>) led to our integer
+kernels. ilogs-v0.5 ran on <a href="https://arxiv.org/abs/2309.06180">vLLM</a>, and we shrank Qwen3 by pruning and distillation,
+as in <a href="https://arxiv.org/abs/2310.06694">Sheared LLaMA</a> and <a href="https://arxiv.org/abs/2407.14679">Minitron</a>.</p>
 <details class="more fail"><summary>What we tried &amp; left out</summary>
 <ul>
 <li><strong>Tuning on each archive.</strong> Tuning normalization gains at zip time saved 0.3% of bits out of sample, made zip 6×
