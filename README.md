@@ -66,12 +66,12 @@ The CLI draws a progress bar on stderr when it is a terminal (`-q` turns it off)
   `ILOGS_RESEARCH=1`. Several processes can share one GPU (each needs about 8 GB; `multiprocessing` workers take a
   smaller share by default); `ILOGS_GPU_GB` caps one process's KV cache (same bytes). Zipping 1 GB uses about 33 GB of host
   memory, unzipping about 40 GB.
-- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v20.2`, `ilogs/versions.py`), and
+- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v21`, `ilogs/versions.py`), and
   decompress loads that coder.
 - **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
-  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v20.2 DIR` writes one, and archives
+  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v21 DIR` writes one, and archives
   are byte-identical with either. The weights are not published yet.
-- **Speed.** On one H100, 1.2 x zip time + unzip time is about 22 min per GB at ratio 12.59; a 1 MB file zips in under
+- **Speed.** On one H100, 1.2 x zip time + unzip time is about 23 min per GB at ratio 12.75; a 1 MB file zips in under
   1 s and unzips in about 3 s, a 40 MB file in 17 s and 42 s ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
 
 **CPU coder** (in the package): `ilogs.ArithmeticCoder(lm, tok, parallel_zip=True)` codes text with any Hugging Face causal
@@ -116,7 +116,7 @@ Please cite ilogs if you use it in an academic work :)
 ```r
 @software{
 	singh2026ilogs,
-	title        = {ilogs: way faster lossless compression with LLMs},
+	title        = {ilogs: A package for interpreting enormous AI logs},
 	year         = {2026},
 	author       = {Singh, Chandan and Verma, Sahil},
 	organization = {Voyage AI},

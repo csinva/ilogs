@@ -261,6 +261,7 @@ BOLD.add("v20gb")
 # v20.2 and the v21 candidate (2026-12-13): same-job per-GB rows of prn_gb_table.py --v21 (prn_gb_table_v21.json); v20.2's line is
 # its control in the w53b jobs (control_for "v21w53b"); the other three candidates are in the candidate line's hover (V21_NOTE)
 V21GB = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21.json")
+V21FINAL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json")  # prn_gb_table.py --final --r128: ilogs-gpu-v21 (model v21v7s), 512-32K
 V21FULL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_full.json")  # prn_gb_table.py --full: w53b on v20.3 rules at 512-2K and 32K, the long-window model
 V21_NAME = {"v21s22500": "v21-cand-s22500", "v21s30000": "v21-cand-s30000", "v21w53": "v21-cand-w53", "v21w53b": "v21-cand-w53b"}
 
@@ -281,8 +282,12 @@ def _v21_note():
 
 NEWGB += [("v202gb", "ilogs-gpu-v20.2", "v20.2 (the default): v20&rsquo;s bytes with pipelined zip edges, the same-job control of the w53b candidate jobs, 4K-16K", "#e64980", [])]
 NEWGB += [("v21w53bgb", "ilogs-gpu-v21-cand-w53b", "candidate, not promoted (failed its pre-registered FINAL look: type-mean ratio +0.16% against the +0.3% bar): v20.2 / v20.3 on the mix-v6 13-layer model (stored layer 7 dropped, window 53, 9K heal steps), 512-32K, dashed", "#f59f00", [])]
+NEWGB += [("v21gb", "ilogs-gpu-v21", "v21 (the final release, short-window line): v21-cand-v7s, the v7 short-window model with the final-eng + xz_pick rules, 512-32K (prn_gb_table_v21_final.json); bold", "#2b8a3e", [])]
+BOLD.add("v21gb")
+FINAL_MB10 = {}  # (slot kind, label) -> {part: 10 MB row}: the release's 10 MB rows under Fig. 1's slots (report 00's 10 MB view)
+FINAL_RUNS = {"v21gb": dict(ver="ilogs-gpu-v21-cand-v7s", file=V21FINAL, model="v21v7s")}  # FIG1_FINAL kinds: their bench.jsonl version (Loghub rows) and 10 MB rows
 CAND_GB = {"v21w53bgb"}
-ZOOM_KINDS = {"v20gb", "v202gb", "v21w53bgb", "v199sgb", "v1911sgb"}  # Fig. 2a zoom panels frame these lines at 4K-16K  # candidates: dashed lines in Fig. 2a
+ZOOM_KINDS = {"v21gb", "v20gb", "v202gb", "v21w53bgb", "v199sgb", "v1911sgb"}  # Fig. 2a zoom panels frame these lines at 4K-16K  # candidates: dashed lines in Fig. 2a
 NEWGB += [("v1911sgb", "ilogs-gpu-v19.11", "v19.11: v19.10 + exact n-gram draft mixture in the coding CDF (own-segment draft tables, integer mixture), 4K and 8K", "#0f766e", ["ilogs-gpu-v20.0-cand"])]
 NEWGB += [("v195lgb", "ilogs-gpu-v19.5-long-window-model", "v19.5 long-window model (v18wc_long with v19.5's settings), 8K-32K", "#0c8599", ["ilogs-gpu-v19.5-long-window-model"])]
 NEWGB += [("v196sgb", "ilogs-gpu-v19.6", "v19.6: v19.5 bytes on a faster engine (native zip tokenizer, gate build / select, int32 norms), 2K-16K; bold", "#1c7ed6", ["ilogs-gpu-v19.6"])]
@@ -323,7 +328,7 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
               "v176gb",       # v17.6 13.11 > v17.1 13.02 > v17.4p 12.57
               "v185sgb", "v185lgb",  # v18.5 (user, 2026-12-12)
               "v1811ngsgb",   # v18: the no-gains ablation
-              "v20gb", "v202gb", "v21w53bgb", "v1911sgb", "v199sgb", "v199lgb", "v197sgb", "v197lgb", "v196sgb", "smol"}  # v19: the newest few (v19.9 and v19.7 with their long-window models, v19.6; user, 2026-12-12)
+              "v21gb", "v20gb", "v202gb", "v21w53bgb", "v1911sgb", "v199sgb", "v199lgb", "v197sgb", "v197lgb", "v196sgb", "smol"}  # v19: the newest few (v19.9 and v19.7 with their long-window models, v19.6; user, 2026-12-12)
 HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
 FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
@@ -641,6 +646,13 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
                 for key in [key for key in per if key[0] == slot]:
                     del per[key]
                 per.update({(slot, lab): d for lab, d in rows.items()})
+                fr = FINAL_RUNS.get(src)
+                m10 = json.load(open(fr["file"])).get("mb10", {}) if fr and fr["file"].exists() else {}
+                for lab in rows:  # the 10 MB view: the release's own 10 MB rows under the slot's labels
+                    sl = lab.split()[-1]  # "8K" or "512"; the file keys segments in tokens ("v21v7s 8192")
+                    q = m10.get(f"{fr['model']} {int(sl[:-1]) * 1024 if sl.endswith('K') else sl}") if fr else None
+                    if q and "parts" in q:
+                        FINAL_MB10[(slot, lab)] = {k: tuple(v) for k, v in q["parts"].items()}  # not MB10: Fig. 2a keeps v19.7's
     pts = []
     for (kind, label), d in per.items():
         if gpu_only and kind in ("classical", "cpu", "cmix") + NEURAL_KINDS:
@@ -855,7 +867,7 @@ def figure(S, gpu_only=False):
         return ('<figure id=fig-2a><figcaption>Fig. 2a. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex), for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 and v14 on faster integer engines with healed integer models, the 14-layer fast line ilogs-gpu-v15-l14, then one GB-archive star line each for v16.8-l18, v17.6, v18.5 (short-window stars and long-window diamonds, joined by a dotted line), the v18.11 no-gains ablation, v19.6 (v19.5&rsquo;s archives byte for byte with a native C zip tokenizer, gate build and select on the GPU and int32 norms), v19.7 (with its long-window model as diamonds: v19.6 plus faster zip prep) and v19.9 (bold, with its long-window model as diamonds: v19.7&rsquo;s archives on faster kernels: one-pass short-window attention, GPU CDF bounds, overlapped prep and split long-layer launches for zip, a short-window decode tile kernel, pinned CPU-draft staging and finer row buckets for unzip); the three v19 versions write the same archives, so at each segment length their stars share a ratio and differ only in time; SmolLM2-135M in bf16 and FP8). Shown: v20 (bold red: a 13-layer model healed at LR 1.2e-4 with v19.11&rsquo;s mixture, 512 to 32K tokens; 16K is its default), v20.2 (pink, the default: v20&rsquo;s bytes with pipelined zip edges, 4K to 16K; drawn from its control runs in the w53b candidate&rsquo;s jobs, so its ratios equal v20&rsquo;s and only its times differ), ilogs-gpu-v21-cand-w53b (amber, dashed: candidate, not promoted: it failed its pre-registered FINAL look, type-mean ratio +0.16% against a +0.3% bar, <a href=\"01b_plan.html#tab-0-now\">report 01b, Table 0d</a>; v20.2&rsquo;s coder on the mix-v6 13-layer model, 512 to 32K, its 4K to 16K points timed in the same jobs as that v20.2 control and 512 to 2K and 32K on v20.3&rsquo;s rules, which write v20.2&rsquo;s bytes on these sets; three other candidates, s22500, s30000 and w53, are in its hover title and in <a href="01b_plan.html#tab-1-gb-v21">report 01b, Table 1b</a>), v19.11 (v19.10, which has v19.9&rsquo;s bytes above 1 MiB, plus an exact n-gram draft mixture in the coding CDF, at 4K and 8K: teal), v19.9, v19.7, v19.6, v18.5, and of each earlier version only its best series, the one whose points dominate the largest area of these panels (ratio from 6x up against log time per GB, zip and unzip panels added; v14 over v14.1, v15-l14 over v15.3 and v15.4, v16.8-l18 over v16.8, v17.6 over v17.1); for v18, besides v18.5, the v18.11 no-gains ablation. The other versions are in <a href="01b_plan.html#tab-1">report 01b, Table 1</a>. The long-window model on v20.3&rsquo;s rules (ilogs-gpu-v21-cand-long-window) writes byte-identical archives to v19.9&rsquo;s long-window model at the same speed (the mixture check turns the mixture off on that model), so its points are v19.9&rsquo;s long-window line. The second row (x labels marked zoomed) enlarges the dashed box of the panel above it: the newest, fastest lines (v19.9, v19.11, v20, v20.2, v21-cand-w53b) at 4K to 16K segments, with every other point that falls inside the box. Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 and v14 on faster integer engines with healed integer models, the 14-layer fast line ilogs-gpu-v15-l14, then one GB-archive star line each for v16.8-l18, v17.6, v18.5 (short-window stars and long-window diamonds, joined by a dotted line), the v18.11 no-gains ablation, v19.6 (v19.5&rsquo;s archives byte for byte with a native C zip tokenizer, gate build and select on the GPU and int32 norms), v19.7 (with its long-window model as diamonds: v19.6 plus faster zip prep) and v19.9 (bold, with its long-window model as diamonds: v19.7&rsquo;s archives on faster kernels: one-pass short-window attention, GPU CDF bounds, overlapped prep and split long-layer launches for zip, a short-window decode tile kernel, pinned CPU-draft staging and finer row buckets for unzip); the three v19 versions write the same archives, so at each segment length their stars share a ratio and differ only in time; SmolLM2-135M in bf16 and FP8). Shown: ilogs-gpu-v21 (bold green: the final release&rsquo;s short-window line, v21-cand-v7s, the v7 short-window model with the final-eng + xz_pick rules, 512 to 32K), v20 (bold red: a 13-layer model healed at LR 1.2e-4 with v19.11&rsquo;s mixture, 512 to 32K tokens; 16K is its default), v20.2 (pink, the default: v20&rsquo;s bytes with pipelined zip edges, 4K to 16K; drawn from its control runs in the w53b candidate&rsquo;s jobs, so its ratios equal v20&rsquo;s and only its times differ), ilogs-gpu-v21-cand-w53b (amber, dashed: candidate, not promoted: it failed its pre-registered FINAL look, type-mean ratio +0.16% against a +0.3% bar, <a href=\"01b_plan.html#tab-0-now\">report 01b, Table 0d</a>; v20.2&rsquo;s coder on the mix-v6 13-layer model, 512 to 32K, its 4K to 16K points timed in the same jobs as that v20.2 control and 512 to 2K and 32K on v20.3&rsquo;s rules, which write v20.2&rsquo;s bytes on these sets; three other candidates, s22500, s30000 and w53, are in its hover title and in <a href="01b_plan.html#tab-1-gb-v21">report 01b, Table 1b</a>), v19.11 (v19.10, which has v19.9&rsquo;s bytes above 1 MiB, plus an exact n-gram draft mixture in the coding CDF, at 4K and 8K: teal), v19.9, v19.7, v19.6, v18.5, and of each earlier version only its best series, the one whose points dominate the largest area of these panels (ratio from 6x up against log time per GB, zip and unzip panels added; v14 over v14.1, v15-l14 over v15.3 and v15.4, v16.8-l18 over v16.8, v17.6 over v17.1); for v18, besides v18.5, the v18.11 no-gains ablation. The other versions are in <a href="01b_plan.html#tab-1">report 01b, Table 1</a>. The long-window model on v20.3&rsquo;s rules (ilogs-gpu-v21-cand-long-window) writes byte-identical archives to v19.9&rsquo;s long-window model at the same speed (the mixture check turns the mixture off on that model), so its points are v19.9&rsquo;s long-window line. The second row (x labels marked zoomed) enlarges the dashed box of the panel above it: the newest, fastest lines (v19.9, v19.11, v20, v20.2, v21-cand-w53b) at 4K to 16K segments, with every other point that falls inside the box. Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub><b>Hardware:</b> each GPU point is timed in one slurm job; the jobs behind ilogs-gpu-v1, SmolLM2-135M and the GB-archive versions (stars) '
                 'each had one NVIDIA H100 80GB HBM3, 16 logical CPUs (8 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, and 96 GB of memory '
                 '(v1, SmolLM2) or 240 GB (stars) requested; the nodes (176 logical CPUs, 8 H100s, about 945 GB of memory each) were shared with other jobs. '
@@ -1922,6 +1934,11 @@ def gb_points(V15):
             if r["model"] == "v21w53b" and r["segment"] not in (4096, 8192, 16384):
                 sl = f"{r['segment'] // 1024}K" if r["segment"] >= 1024 else str(r["segment"])
                 out[("v21w53bgb", f"v21-cand-w53b {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
+    if V21FINAL.exists():  # ilogs-gpu-v21, the final release's short-window line (FIG1_FINAL: "v21gb")
+        for r in json.load(open(V21FINAL))["rows"]:
+            if r["model"] == "v21v7s":
+                sl = f"{r['segment'] // 1024}K" if r["segment"] >= 1024 else str(r["segment"])
+                out[("v21gb", f"v21 {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
     return out
 
 
@@ -2102,6 +2119,8 @@ def loghub_points():
     R = [json.loads(l) for l in open(GBRES)]
     out = {}
     for kind, ver, _, _ in LOGHUB_SER:
+        fin = dict(zip(("v197sgb", "v197lgb"), FIG1_FINAL or ())).get(kind)
+        ver = FINAL_RUNS[fin]["ver"] if fin in FINAL_RUNS else ver  # FIG1_FINAL: the release's own Loghub rows in the slot
         for sg in sorted({r.get("segment") for r in R if r["set"] == "t1_loghub" and r.get("version") == ver}):
             if not JOIN[kind][2][0] <= (sg or 0) <= JOIN[kind][2][1]:  # Fig. 2a's segment range (the long-window 4K run only lends its steady rate)
                 continue

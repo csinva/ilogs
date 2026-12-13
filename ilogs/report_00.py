@@ -141,7 +141,7 @@ def ten_mb(overview):
     for p in overview:
         kind, label = p["src"]
         if kind in bench.MB10_KINDS:
-            d = bench.MB10.get((kind, label))
+            d = bench.FINAL_MB10.get((kind, label)) or bench.MB10.get((kind, label))  # FIG1_FINAL: the release's own 10 MB rows
             if not d or len(d) < len(bench.PARTS):
                 continue
         elif kind == "gpu":
@@ -213,7 +213,7 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
     "yan": ("Yan et al.", "https://arxiv.org/abs/2611.05871", (
         "Speeds up LLM coding with batching & arithmetic coding on the GPU", "Authors' code: arithmetic coding on the GPU",
         "Qwen2.5-0.5B-Instruct at batch 1,024 & 256 (the paper's setting), & Qwen2.5-7B at 256")),
-    "ilogs": ("ilogs-v1 (ours)", f"https://github.com/{REPO}", (
+    "ilogs": ("ilogs (ours)", f"https://github.com/{REPO}", (
         "Qwen3-0.6B-Base pruned & healed on logs & prose, with copies for long repeats & drafts for short ones, in our own integer GPU kernels",
         "Two models: the main model (lower line) & a model whose attention looks further back (upper line), which is slower & compresses more",
         "Each point is one segment length (2K to 16K events for the main model, 8K to 32K for the other): longer segments give "
@@ -257,8 +257,8 @@ def trim_labels(points):
             out.append(dict(p, note=None))
         elif p["src"][0] == "llamazip" and p.get("group"):  # llama-zip as a line over three models: one label for the line, the card names the model
             out.append({**{k: v for k, v in p.items() if k not in ("lpos", "lnear", "gany")}, "gkeep": False, "label": None, "glabel": "llama-zip"})
-        elif p["src"][0] == "cmix":  # below and right of its square, leaving room for Yan et al.'s label
-            out.append({**{k: v for k, v in p.items() if k not in ("lpos", "lnear", "gany")}, "lpos": "belowright"})
+        elif p["src"][0] == "cmix":  # directly right of its square, no leader line (user, 2026-12-13)
+            out.append({**{k: v for k, v in p.items() if k not in ("lpos", "lnear", "gany")}, "lpos": "right", "noleader": True, "label": "cmix"})  # short label: fits between it & Nacrith's square
         elif p["src"][0] == "gpu":  # ilogs-v0.5: right of its line's top, away from the end of ilogs-v1's line
             out.append(dict(p, lpos="right"))
         elif p["src"][0] in ours:
@@ -302,7 +302,8 @@ document.addEventListener("pointerover",e=>{const g=e.target.closest&&e.target.c
 document.addEventListener("pointerout",e=>{const g=e.target.closest&&e.target.closest("[data-card]");if(g||c.contains(e.target))hide()});
 document.addEventListener("click",e=>{const g=e.target.closest&&e.target.closest("[data-card]");if(g){show(g);e.stopPropagation()}else if(!c.contains(e.target)){c.hidden=true;cur=null}});
 })()</script>"""
-CARD_CSS = """:root{--accent:#1864ab}  /* one blue across the page: links, buttons, the ilogs-v1 line (user, 2026-12-13) */
+CARD_CSS = """:not(pre) > code{background:none;border:0;padding:0;border-radius:0;color:inherit;font-family:'Courier New',Courier,monospace;font-size:1em}  /* inline code as LaTeX \\texttt: typewriter face only (user, 2026-12-13) */
+:root{--accent:#1864ab}  /* one blue across the page: links, buttons, the ilogs-v1 line (user, 2026-12-13) */
 #cite ~ pre code{background:none;border:0;padding:0;font-size:inherit}
 #cite + p + pre{font-size:12.5px;background:#f3f5f7;border:1px solid #e1e5ea;border-radius:6px;padding:10px 12px;overflow-x:auto}
 sup.fn{font-size:.72em;line-height:0;margin-left:1px}sup.fn a{font-weight:700}
@@ -359,6 +360,8 @@ def benchmark_charts(overview, ablations):
     def panel(points, title, xlabel, width, height, *, zoom=False):
         points = [p for p in points if p.get("src", ("",))[0] not in ("gpu", "gptzip")]  # no ilogs-v0.5 and no unbatched gptzip in the blog's figures (user, 2026-12-13)
         points = [dict(p, **{k: "gptzip" for k in ("glabel", "label") if p.get(k) and "batched" in p[k]}) for p in points]  # batched gptzip is the only gptzip: plain name
+        points = [dict(p, **{k: p[k].replace("ilogs-v1", "ilogs") for k in ("glabel", "label", "tip") if isinstance(p.get(k), str) and "ilogs-v1" in p[k]}) for p in points]  # "ilogs", no version (user, 2026-12-13)
+        points = [dict(p, gord=p["y"]) if p.get("src", ("",))[0] == "llamazip" else p for p in points]  # llama-zip's line bottom to top, by ratio (no fold in any view)
         desktop = scatter(points, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                           W=width, H=height, xfmt=fmt, left=58 if zoom else 46,
                           notes=() if zoom else notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
@@ -393,7 +396,7 @@ def benchmark_charts(overview, ablations):
             k = p["src"][0]
             if k in P:
                 v = P[k].get(int(p["src"][1].split()[-1][:-1]) * 1024)
-                name = "ilogs-v1 (ours)" + (", long-window model" if k == "v197lgb" else "")
+                name = "ilogs (ours)" + (", long-window model" if k == "v197lgb" else "")
             elif k == "classical":
                 v = C.get(p["src"][1]); name = p["src"][1]
                 p = dict(p, note=None)  # each classical point is labelled here; the group heading sat on the log compressors
@@ -531,7 +534,7 @@ def ablation_chart(overview):
     import math
     import sec3_overview as S3
     overview = ABL_OVERVIEW or overview
-    OURS = "ilogs-v19.7 (ours)" if ABL_OVERVIEW else "ilogs-v1 (ours)"  # Fig. 3 stays on v19.7, named as such, once Fig. 1 moves on
+    OURS = "ilogs-v19.7 (ours)" if ABL_OVERVIEW else "ilogs (ours)"  # Fig. 3 stays on v19.7, named as such, once Fig. 1 moves on
     import long_bench_table as bench
     from svg_scatter import scatter
     from long_bench_table import fmt, tick
@@ -732,6 +735,10 @@ def values(series=None, segment_k=8):
         return q["y"], (q["zip"] + q["unzip"]) / 3600
     pq = next(p for p in overview if p["src"] == ("classical", "paq8px -8"))
     nums.update(paq_ratio=pq["y"], paq_h=(pq["zip"] + pq["unzip"]) / 3600, ilogs_h=nums["round_trip_min"] / 60)
+    v1 = [p for p in overview if p["src"][0] in ("v197sgb", "v197lgb")]  # every ilogs-v1 point (both models, all segment lengths)
+    pq_t = pq["zip"] + pq["unzip"]
+    nums.update(gain_lo=100 * (min(p["y"] for p in v1) / pq["y"] - 1), gain_hi=100 * (max(p["y"] for p in v1) / pq["y"] - 1),
+                speed_lo=pq_t / max(p["zip"] + p["unzip"] for p in v1), speed_hi=pq_t / min(p["zip"] + p["unzip"] for p in v1))  # abstract: against paq8px -8
     lg = next(p for p in overview if p["src"][0] == "v197lgb" and p["src"][1].endswith(" 8K"))  # as long_logs / long_wiki
     beat = min((p for p in overview if p["src"][0] in __import__("long_bench_table").NEURAL_KINDS + ("yan",) and p["y"] > pq["y"]), key=lambda p: p["zip"] + p["unzip"])
     nums.update(beat_paq_h=(beat["zip"] + beat["unzip"]) / 3600, beat_paq_name=CARDS.get(card_key(beat), (beat["src"][1],))[0])  # the fastest LM baseline above paq8px -8
