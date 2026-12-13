@@ -1,12 +1,12 @@
 from setuptools import Extension, setup
 from setuptools.command.build_py import build_py
 
-# The wheel leaves out research code that stays in the repo: finetuning (except the two integer-model reference modules the
-# engine imports), report generators, old engine experiments and speculation studies. It ships the GPU engine and the CPU
+# The wheel leaves out research code that stays in the repo: finetuning (except the modules the engine and pairs.py import),
+# report generators, old engine experiments and speculation studies. It ships the GPU engine and the CPU
 # arithmetic coder (ilogs.ArithmeticCoder: ilogs/codec.py and its modules, ilogs/invariant). A denylist,
 # so modules the runtime path adds later are shipped by default.
 SKIP_PACKAGES = ("ilogs.finetune.spec", "ilogs.native")
-KEEP_FINETUNE = ("__init__", "intv2_ref", "intv3_ref")
+KEEP_FINETUNE = ("__init__", "intv2_ref", "intv3_ref", "pairs")
 KEEP_SPECX = ("__init__", "cpu_draft")
 SKIP = set("""
 float_coding_demo engine_gkv engine_stride gb_multi vocab_prune

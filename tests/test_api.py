@@ -258,6 +258,51 @@ def test_cli(fake, tmp_path, capsys):
     assert cli.main([str(tmp_path / "missing")]) == 1
 
 
+def test_wheel_has_every_imported_module():
+    """setup.py's wheel filter keeps every ilogs module that a shipped module imports (lazily included): a gap would break
+    pip installs only on the code path that needs it (e.g. reading an archive that used a newer side stream)"""
+    import ast
+    import sys
+    import types
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    fake = types.ModuleType("setuptools")
+    fake.setup, fake.Extension = (lambda **k: None), (lambda *a, **k: None)
+    cmd = types.ModuleType("setuptools.command")
+    bp = types.ModuleType("setuptools.command.build_py")
+    bp.build_py = type("build_py", (), {})
+    saved = {k: sys.modules.get(k) for k in ("setuptools", "setuptools.command", "setuptools.command.build_py")}
+    sys.modules.update({"setuptools": fake, "setuptools.command": cmd, "setuptools.command.build_py": bp})
+    try:
+        ns = {}
+        exec(compile((root / "setup.py").read_text(), "setup.py", "exec"), ns)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    shipped = {}
+    for f in (root / "ilogs").rglob("*.py"):
+        rel = f.relative_to(root).with_suffix("")
+        pkg, mod = ".".join(rel.parts[:-1]), rel.parts[-1]
+        if "__pycache__" not in rel.parts and not ns["_skip"](pkg, mod):
+            shipped[".".join(rel.parts) if mod != "__init__" else pkg] = f
+    missing = []
+    for name, f in shipped.items():
+        base = name.split(".") if f.name == "__init__.py" else name.split(".")[:-1]
+        for node in ast.walk(ast.parse(f.read_text())):
+            if isinstance(node, ast.ImportFrom) and node.level:
+                parts = base[:len(base) - node.level + 1] + (node.module.split(".") if node.module else [])
+                targets = [".".join(parts)] if node.module else [".".join(parts + [a.name]) for a in node.names]
+                for t in targets:
+                    src = root / Path(*t.split("."))
+                    native = not src.with_suffix(".py").exists() and not (src / "__init__.py").exists()  # a C extension
+                    if t not in shipped and not native and t.split(".")[-1] != "__version__":
+                        missing.append((name, t))
+    assert not missing, f"wheel filter drops modules that shipped code imports: {sorted(set(missing))}"
+
+
 def test_import_is_light():
     import subprocess
     import sys
