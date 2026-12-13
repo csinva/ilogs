@@ -136,6 +136,17 @@ inline long tgi_sum(int v, threadgroup long* red, uint sg, uint ln) {
 
 // GEMM output element: the kc fp32 chunk partials (integers < 2^24) summed exactly, requant(p rs m, sh - rs0)
 inline long gemm_out(device const float* acc, long kc, long RN, long idx, long rs, long rs0, long m, long sh) {
+#if defined(GO32)
+    // IV_GO32 (same integers): static norms (rs = 1) and |m| < 2^31: p = sum of int8 x int8 GEMM partials, |p| < 127^2 * 3072 < 2^26,
+    // so p * m is one native 32 x 32 -> 64 multiply (mul + mulhi) instead of two emulated 64-bit multiplies
+    if (rs == 1 && m == (long)(int)m) {
+        int pi = 0;
+        for (long j = 0; j < kc; j++) pi += (int)acc[j * RN + idx];
+        const int mi = (int)m;
+        const long prod = (long)(((ulong)(uint)mulhi(pi, mi) << 32) | (ulong)((uint)pi * (uint)mi));
+        return requant(prod, sh - rs0);
+    }
+#endif
     long p = 0;
     for (long j = 0; j < kc; j++) p += (long)acc[j * RN + idx];
     return requant(p * rs * m, sh - rs0);
@@ -2867,6 +2878,8 @@ def lib(hk=8, shape=SHAPE0, dblk=0, mpp8=False):
             pre += "#define HSKIP 1\n"
         if HTHR:
             pre += "#define HTHR 1\n"
+        if GO32:
+            pre += "#define GO32 1\n"
         if QKVI:
             pre += "#define QKVI 1\n"
         if ATTI:
@@ -2932,6 +2945,7 @@ WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per k
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
 FUSEDOWN = int(os.environ.get("IV_FUSEDOWN", "1"))     # MPP8 + block-scaled D8: down GEMM and block sum fused (mpp_i8b -> int64 P)
+GO32 = int(os.environ.get("IV_GO32", "0"))            # gemm_out: native 32 x 32 -> 64 multiply under static norms when m fits int32 (same integers; experiment)
 PRMB = int(os.environ.get("IV_PRMB", "0"))            # kernel parameter blocks as Python int lists (bytes at dispatch) instead of cached int64 device tensors: no upload for new tuples (same values)
 MFAST = int(os.environ.get("IV_MFAST", "0"))          # MPP GEMMs: row tiles fastest in the grid, so consecutive threadgroups share one weight slice in cache (same integers; experiment)
 
