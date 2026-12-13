@@ -518,6 +518,10 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
             # persistent per (rows, width): step graphs point into them
             lg16 = eng.__dict__.setdefault("_lg16", {}).setdefault((Rt, lg.shape[1]), torch.zeros(Rt, lg.shape[1], dtype=torch.uint16, device=dev))
             lg16_bn, lg16_cap = HEAD8_CFG[1], eng.exp_cdf32.numel() - 1
+    nm = getattr(c, "_nm", None)  # ngram-mix (ilogs/ngram_mix.py): per logits row draft column and weight, mixed CDF kernels
+    if nm is not None:
+        from . import ngram_mix as NM
+        assert cdf is not None and lg16 is None, "ngram-mix needs the fused int CDF (ILOGS_FUSE_CDF=1, ILOGS_LG16=0)"
     c.stats["fuse_gate"] = dict(cdf=cdf is not None, lg16=lg16 is not None, agree=os.environ.get("ILOGS_GATE_AGREE", "0") == "1" and c._ct is not None and c._ix is None)  # which parts ran fused (read by the A/B scripts)
     from .engine_coder import _clook
     dummy_f = torch.zeros(1, dtype=torch.float32, device=dev)
@@ -601,8 +605,14 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
         else:
             _build[(1,)](d, mkl, lim, row_slot, posr, tokr, cand, x, rpos, rslot, hd, dn, dnc, st0, tiles, R, maxp, eng.V,
                          DM=Dm, BLOCK=BLOCK, num_warps=8)
+        if nm is not None:
+            drm, lmm = nm.rows(R, Rt, s, ok, nb, st0, mkl, d, row_slot, x, g, Dm)
         h = fwd(x, rslot, rpos, tiles, qt=c.qt)
-        if lg16 is not None:
+        if nm is not None:
+            eng.logits(h, out=lg)
+            lgc = lg
+            blo, bhi = NM.cdf_bounds(cdf, lg, dnc, drm, lmm)
+        elif lg16 is not None:
             lgc, tm16 = eng.head_logits(h, out=lg16, tmax=True, u16=lg16_cap)
             blo, bhi = cdf.bounds(lgc, dnc, tm16=tm16, bnt=lg16_bn)
         elif cdf is not None:
@@ -616,7 +626,9 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
         gpu_range._accept[(R,)](st0, sc, ok, hd, blo, bhi, acc, g.bits, g.pos, g.end, g.trail, g.low, g.high, g.code, g.n,
                                 g.count, g.err)
         _mid[(nb_,)](ok, sc, acc, st0, g.n, g.count, g.low, g.high, g.code, ok2, w, p, sel, cnt, R, BR=BR)
-        if cdf is not None:
+        if nm is not None:
+            tokens, lo, hi = NM.cdf_decode(cdf, lgc, sel, w, p, drm, lmm)
+        elif cdf is not None:
             tokens, lo, hi = cdf.decode(lgc, sel, w, p)
         else:
             tokens, lo, hi = sel_(lg, sel, w, p) if sel_ is not None else vc.decode_rows_block(lg[sel], w, p)

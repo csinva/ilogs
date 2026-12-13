@@ -16,6 +16,8 @@ def fake(monkeypatch):
     from ilogs import gb_archive
     calls = []
     monkeypatch.setattr(api, "_coder", lambda name: (None, {}))
+    monkeypatch.setattr(api, "_ids", lambda name: (b"W" * 8, b"T" * 8))
+    monkeypatch.setattr(api, "_env_text", lambda: "test env")
     monkeypatch.setattr(gb_archive, "compress_archive", lambda c, texts, **o: calls.append(texts) or texts[0].encode("utf-8"))
     monkeypatch.setattr(gb_archive, "decompress_archive", lambda c, b: [bytes(b).decode("utf-8")])
     monkeypatch.setattr(api, "SMALL", 0)  # keep the model frame even when xz is smaller
@@ -73,6 +75,87 @@ def test_corruption(fake):
     newer[4] = api.FORMAT + 1
     with pytest.raises(ilogs.FormatError, match="upgrade"):
         ilogs.info(bytes(newer))
+
+
+def test_malformed(fake):
+    """every damaged archive raises FormatError (never IndexError, LZMAError, UnicodeDecodeError), with bounded memory"""
+    import lzma
+    import struct
+    import zlib
+    good = ilogs.compress(b"line one\nline two\n" * 20)
+    hdr = api._header(api.DEFAULT_CODER)
+    bomb = lzma.compress(b"\0" * (50 << 20))
+    bad = [b"", b"ILGZ", good[:7], good[:-1], api.MAGIC + bytes([api.FORMAT, 3]) + b"\xff\xfe\xfd",
+           hdr + b"\x01\x05" + struct.pack("<I", 0) + b"\x03abc",  # xz frame that is not xz
+           hdr + b"\x01\x01" + struct.pack("<I", zlib.crc32(b"\0")) + api._varint(len(bomb)) + bomb,  # bomb
+           hdr + b"\x07\x01" + struct.pack("<I", 0) + b"\x00",  # unknown mode
+           hdr + b"\x01" + b"\xff" * 12,  # endless varint
+           hdr + b"\x01" + api._varint(api.FRAME + 1) + struct.pack("<I", 0) + b"\x00"]
+    for b in bad:
+        with pytest.raises(ilogs.FormatError):
+            ilogs.decompress(b)
+
+
+def test_coder_mismatch(fake, monkeypatch):
+    blob = ilogs.compress(b"text from another install\n" * 10)
+    assert ilogs.info(blob)["written_by"] == ["test env"] and ilogs.info(blob)["weights"] == [(b"W" * 8).hex()]
+    monkeypatch.setattr(api, "_ids", lambda name: (b"X" * 8, b"T" * 8))
+    with pytest.raises(ilogs.CoderMismatch, match="weights"):
+        ilogs.decompress(blob)
+
+
+def test_verify_catches_engine_fault(fake, monkeypatch):
+    from ilogs import gb_archive
+    monkeypatch.setattr(gb_archive, "decompress_archive", lambda c, b: [bytes(b).decode("utf-8")[:-1]])
+    with pytest.raises(RuntimeError, match="did not decode"):
+        ilogs.compress(b"hello world\n" * 10, verify=True)
+    ilogs.compress(b"hello world\n" * 10)  # default: no decode, the archive is returned
+
+
+def test_research_flags(monkeypatch):
+    monkeypatch.setenv("ILOGS_HEAD_WINDOWS", "1")
+    monkeypatch.delenv("ILOGS_RESEARCH", raising=False)
+    with pytest.raises(RuntimeError, match="research flags"):
+        api._check_env()
+    monkeypatch.setenv("ILOGS_RESEARCH", "1")
+    api._check_env()
+
+
+def test_fork_guard(monkeypatch):
+    monkeypatch.setattr(api, "_cur", ("c", None, {}, -1))  # loaded by another pid
+    with pytest.raises(RuntimeError, match="fork"):
+        api._coder("c")
+    assert api._cur is None
+
+
+def test_short_reads(fake, monkeypatch):
+    class Trickle(io.RawIOBase):
+        def __init__(self, b):
+            self.b = io.BytesIO(b)
+
+        def read(self, n=-1):
+            return self.b.read(min(n, 7) if n and n > 0 else 7)
+    monkeypatch.setattr(api, "FRAME", 100)
+    data = b"".join(b"row %d\n" % i for i in range(200))
+    assert b"".join(api._chunks(Trickle(data))) == data
+
+
+def test_split_join_fuzz():
+    import random
+    rng = random.Random(0)
+    pieces = [b"a", b"\n", "\u00e9".encode(), "\u65e5".encode(), "\U0001f680".encode(), b"\xff", b"\xc3", b"\xe2\x82",
+              b"\x00", b"\xed\xa0\x80"]
+    for _ in range(2000):
+        d = b"".join(rng.choice(pieces) for _ in range(rng.randint(0, 40))) + b"x" * rng.choice([0, 500])
+        sp = api._split(d)
+        if sp is not None:
+            assert api._join(*sp) == d
+            sp[0].encode("utf-8")  # no surrogates left: valid UTF-8 text
+
+
+def test_selftest_text_fixed():
+    t = api._selftest_text()
+    assert len(t) > 15000 and t == api._selftest_text() and "\u65e5" in t
 
 
 def test_files(fake, tmp_path):

@@ -104,6 +104,15 @@ SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/
 SMALL_REUSE = os.environ.get("ILOGS_SMALL_REUSE", "1") == "1"  # small archives (small_max_tokens): reuse captured larger row buckets
 INIT_PAR = os.environ.get("ILOGS_INIT_PAR", "1") == "1"  # EngineCoder init: tokenizer and weights sha in threads (same coder)
 POOL_RENEW = os.environ.get("ILOGS_POOL_RENEW", "1") == "1"  # _gpool: a fresh graph pool per decode (several archives per process)
+# _decode_spec: test for a new graph capture with the key of the graph the step uses (("gate", R, small) under gate_k); 0: the old
+# ("spec", R, D) test, which never matches a gate graph, so every gate chunk ran two host syncs and counted them as capture time
+FRESH_KEY = os.environ.get("ILOGS_FRESH_KEY", "0") == "1"
+# CPU drafter (cpu_draft): one set of forked workers per coder, reused by every decode of at most CPU_REUSE_MAX_L tokens (bigger
+# ones get their own, closed after the decode); 0: a new drafter per decode, closed after it. Decodes of fewer than
+# ILOGS_CPU_DRAFT_MIN coded positions run without CPU drafts (read per call). Drafts never change the bytes.
+CPU_REUSE = os.environ.get("ILOGS_CPU_REUSE", "1") == "1"
+CPU_REUSE_MAX_L = 16 << 20
+CPU_DRAFT_MIN = 50_000  # job 2679247 (v19.10, 1 H100): drafts cost 0.02-0.1 s up to 29K positions, gain from 82K up
 BUCKET_STEP = int(os.environ.get("ILOGS_BUCKET_STEP", "256"))  # unzip row buckets above N: multiples of N, not powers of 2 (0 = off; fewer idle rows when slots empty)
 STEP_LOG = os.environ.get("ILOGS_STEP_LOG")  # set (a dir): per-chunk unzip trace (live slots, rows, accepted, time; one sync per chunk)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
@@ -497,6 +506,10 @@ class EngineCoder(vc.VllmCoder):
         else:
             pre = _zip_call_arrays(calls, offs, S, self.eng.qzip, dev, slot_of) if ZIP_PREP else None
         fz = self._zip_fcdf(dev) if ZIP_FCDF else None  # ILOGS_ZIP_FCDF: a zip_cdf.ZipCDF or None
+        nmr = None  # ngram-mix (ilogs/ngram_mix.py): per row the packed draft column and weight, from the segment's own events
+        if getattr(self, "_nmix", None) is not None:
+            from . import ngram_mix as _NM
+            nmr = _NM.ZipLazy(self, segs, calls, dev) if _NM.LAZY else _NM.zip_prepare(self, segs, fz, ZIP_GRAPH, dev)
         for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
             if ZIP_PREP and ZIP_PREP_CHUNK > 1 and ci % ZIP_PREP_CHUNK == 1:  # call ci - 1 is queued: build the next batch now
@@ -506,7 +519,9 @@ class EngineCoder(vc.VllmCoder):
             else:
                 rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev, qt=self.eng.qzip)
                 idx = torch.from_numpy(np.concatenate([np.arange(offs[k] + a, offs[k] + a + t) for k, a, t in call])).to(dev)
-            if ZIP_GRAPH and M >= 2048:
+            if nmr is not None and _NM.LAZY:
+                nmr.ready(ci)
+            if ZIP_GRAPH and M >= 2048 and nmr is None:
                 zr = self._zip_graph_call(zg, tin[idx], rs, rp, tl_, ttg[idx])
                 if zr is not None:
                     lo_all[idx] = zr[0]; hi_all[idx] = zr[1]
@@ -521,7 +536,7 @@ class EngineCoder(vc.VllmCoder):
             if fz is not None:
                 for c in range(0, M, ZIP_HCHUNK):
                     ix = idx[c:c + ZIP_HCHUNK]
-                    lo, hi = fz.bounds(h[c:c + ZIP_HCHUNK], ttg[ix])
+                    lo, hi = fz.bounds(h[c:c + ZIP_HCHUNK], ttg[ix]) if nmr is None else _NM.zip_bounds(fz, h[c:c + ZIP_HCHUNK], ttg[ix], *(nmr.rows(ix) if _NM.LAZY else (nmr[0][ix], nmr[1][ix])))
                     lo_all[ix] = lo; hi_all[ix] = hi
                 r0 += M
                 continue
@@ -530,6 +545,8 @@ class EngineCoder(vc.VllmCoder):
                 lo, hi = vc.bounds_rows_block(lg, ttg[idx[c:c + 2048]])
                 lo_all[idx[c:c + 2048]] = lo; hi_all[idx[c:c + 2048]] = hi
             r0 += M
+        if nmr is not None and _NM.LAZY:
+            nmr.close()
         lo_h, hi_h = lo_all.cpu().numpy(), hi_all.cpu().numpy()
         if zg["g"]:
             self.stats["zip_graph"] = dict(graphs=len(zg["g"]), replays=sum(e["n"] for e in zg["g"].values()), calls=len(calls))
@@ -716,11 +733,12 @@ class EngineCoder(vc.VllmCoder):
         reuse = SMALL_REUSE and bool(self.gate_k) and sum(counts) <= self.small_max_tokens
         cpu, off_np, n_host, pend, pulled, host_s = None, None, None, None, 0, 0.0
         self._ct = None
-        if self.gate_k and self.cpu_draft:  # CPU drafter (ilogs-finetune specx): workers build context-hash -> chain tables
+        if self.gate_k and self.cpu_draft and sum(counts) >= int(os.environ.get("ILOGS_CPU_DRAFT_MIN", CPU_DRAFT_MIN)):
+            # CPU drafter (ilogs-finetune specx): workers build context-hash -> chain tables
             from .specx import cpu_draft as CD
             assert self.spec == CD.DM, f"cpu_draft needs spec = {CD.DM}"
             off_np = g.off.cpu().numpy()
-            cpu = CD.CpuDrafter(len(g.tok), len(counts), np.r_[off_np, len(g.tok) - 1], W=self.cpu_draft, tbits=19, DEPTH=CD.DM)
+            cpu = self._cpu_drafter(len(g.tok), len(counts), np.r_[off_np, len(g.tok) - 1], CD)
             O, T = len(CD.ORDERS), 1 << 19
             self._ct = dict(key=torch.zeros(O * T, dtype=torch.int64, device=dev), dtok=torch.full((O * T, CD.DM), -1, dtype=torch.int32, device=dev),
                             dsc=torch.zeros(O * T, CD.DM, dtype=torch.float32, device=dev), ord=torch.tensor(CD.ORDERS, dtype=torch.int64, device=dev), T=T, CD=CD)
@@ -731,6 +749,11 @@ class EngineCoder(vc.VllmCoder):
             self._ix = NG.IxMix(self.ngram_index, self.spec, dev=dev)
             self._ix.bind(g)
         self._mkt = None
+        self._nm = None  # ngram-mix: the slot tables of this decode (gate_fused.make_step reads them)
+        if getattr(self, "_nmix", None) is not None:
+            from . import ngram_mix as _NM
+            assert self.gate_k, "ngram-mix decodes with the gated step only"
+            self._nm = _NM.Unzip(self, self._nmix, 0)
         if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
             # with a draft head, marker steps leave its memory slightly misaligned: drafts get worse there, bytes never change
             flat, ptr, done = [], [], {}
@@ -787,7 +810,7 @@ class EngineCoder(vc.VllmCoder):
                 R = min(have) if have else R
             rows = act + [S] * (R - len(act))
             D = ad.pick(R) if ad else self.spec
-            fresh = ("spec", R, D) not in self._graphs
+            fresh = (("gate", R, self._small) if self.gate_k and FRESH_KEY else ("spec", R, D)) not in self._graphs
             if fresh:
                 torch.cuda.synchronize(); tc = time.time()
             gr = self._graph_gate(R, g, st, dr) if self.gate_k else self._graph_spec(R, g, st, dr, D)
@@ -911,11 +934,13 @@ class EngineCoder(vc.VllmCoder):
             self.stats["unzip_idle"] = dict(chunks=len(busy), chunk=chunk, busy_ms_per_step=round(sum(busy) / max(len(busy), 1) / chunk, 3),
                                             gap_ms_per_step=round(sum(gap) / max(len(gap), 1) / chunk, 3),
                                             **{k + "_ms_per_chunk": round(1e3 * v / max(idl["chunks"], 1), 2) for k, v in idl.items() if k != "chunks"})
-            cpu.close()
+        if cpu is not None and (not CPU_REUSE or cpu.L > CPU_REUSE_MAX_L):
+            cpu.close(); self._cpud = None
         if self._ix is not None:
             self.stats["ngram_index"] = self._ix.summary()
             self._ix = None
         cn = st["cnt"].tolist(); st["cnt"].zero_()
+        self._nm = None
         if "drain_on" in st:
             st["drain_on"].zero_()
         if "gate_agr" in st:  # ILOGS_GATE_AGREE: accepted / expected per (chain used, chains agree, depth), cumulative
@@ -950,6 +975,23 @@ class EngineCoder(vc.VllmCoder):
             out.setdefault(i, []).append(logged[j])
         self._graphs.clear()
         return out
+
+    def _cpu_drafter(self, L, S, off, CD):
+        """The coder's CPU drafter, reset for this decode (L tokens, S streams), or a new one when there is none, it is too
+        small, or it is not healthy (a dead worker, or no acknowledgement within reset's timeout)."""
+        d = getattr(self, "_cpud", None)
+        if d is not None and CPU_REUSE and d.reset(L, S, off):
+            self.stats["cpu_draft_reused"] = True
+            return d
+        if d is not None:
+            d.close()
+        self._cpud = None
+        small = CPU_REUSE and L <= CPU_REUSE_MAX_L
+        d = CD.CpuDrafter(min(max(L, 2 << 20), CPU_REUSE_MAX_L) if small else L, max(S, 8192) if small else S, off,
+                          W=self.cpu_draft, tbits=19, DEPTH=CD.DM)
+        self._cpud = d
+        self.stats["cpu_draft_reused"] = False
+        return d
 
     def _cpu_rows_h2d(self, rws, ca, ct, DM, dev):
         """ILOGS_CPU_FAST: the rewritten CPU-draft rows into the GPU table through two reused pinned buffers (alternating; a buffer

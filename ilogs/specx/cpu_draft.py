@@ -15,6 +15,7 @@ old entry against that continuation (online calibration, buckets of order x dept
 then rebuilds the entry from the window's NOCC most recent occurrences (a trie of their continuations, best child per
 level). The GPU reads entries by the hash of its fresh context (ilogs/specx/engine.py), so the table may lag.
 Torn entries (main copying while a worker writes) only give drafts that fail verification; they never change bits.
+Workers are forked once and reused across decodes (reset); they inherit the segments' mappings, so nothing attaches by name.
 """
 import os, time
 from multiprocessing import get_context, shared_memory
@@ -172,40 +173,41 @@ def work_epoch(w, W, tok, off, n, seen, key, dtok, dsc, dirty, pub, lkey, lpos, 
     return built
 
 
-def _shm(name, shape, dtype):
-    sh = shared_memory.SharedMemory(name=name)
-    try:  # the creator owns the segment: a worker must not let its resource tracker unlink it at exit (py3.12 has no track=False)
-        from multiprocessing import resource_tracker
-        resource_tracker.unregister(sh._name, "shared_memory")
-    except Exception:  # noqa: BLE001
-        pass
-    return sh, np.ndarray(shape, dtype=dtype, buffer=sh.buf)
-
-
-def worker(w, W, names, shapes, tbits, NOCC, DEPTH):
+def worker(w, W, ar, tbits, NOCC, DEPTH):
+    """Worker w (a forked child): ar are the parent's numpy views of the shared segments (MAP_SHARED mappings are inherited by
+    fork, so no attach by name: no race with an unlink and no resource-tracker traffic). ctl[2] is the generation: on a new one
+    (CpuDrafter.reset, the next decode) the worker drops its occurrence state and acknowledges in ack[w]. It exits on ctl[1]
+    or when its parent is gone."""
     import signal
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    hs, ar = [], {}
-    for k, nm in names.items():
-        shape, dt = shapes[k]
-        h, a = _shm(nm, shape, dt)
-        hs.append(h); ar[k] = a
+    ppid = os.getppid()
     L = ar["tok"].shape[0]; S = ar["n"].shape[0]; O = len(ORDERS)
     T = 1 << tbits
     lkey = np.zeros((O, T), np.int64); lpos = np.full((O, T), -1, np.int64)
-    prev = np.full((O, L), -1, np.int64)
+    prev = np.full((O, L), -1, np.int64)  # read only along chains from lpos, so it needs no reset between generations
     seen = np.zeros(S, np.int64)
     NB = NOB * DEPB * FRB * CNB
     hits = np.ones(NB); trials = np.full(NB, 2.0)
     MX = NOCC * DM + 2
     tt = np.zeros(MX, np.int32); tp, tc, tf, tn = (np.zeros(MX, np.int64) for _ in range(4))
     path = np.zeros(DM, np.int64)
-    ctl, pub = ar["ctl"], ar["pub"]
-    ep = 0
+    ctl, pub, ack = ar["ctl"], ar["pub"], ar["ack"]
+    gen = int(ctl[2]); ack[w] = gen
+    ep = 0; idle = time.perf_counter()
     while not ctl[1]:
+        g = int(ctl[2])
+        if g != gen:  # a new decode: fresh occurrence state and calibration
+            lkey[...] = 0; lpos[...] = -1; seen[...] = 0; hits[...] = 1.0; trials[...] = 2.0
+            gen = g; ep = int(ctl[0]); pub[w, 1] = ep; ack[w] = g
+            continue
         e = int(ctl[0])
         if e == ep:
-            time.sleep(0.0002)
+            if time.perf_counter() - idle > 0.5:  # between decodes: poll less, and leave if the parent died
+                if os.getppid() != ppid:
+                    return
+                time.sleep(0.002)
+            else:
+                time.sleep(0.0002)
             continue
         t0 = time.perf_counter_ns()
         nloc = ar["n"].copy()
@@ -214,34 +216,86 @@ def worker(w, W, names, shapes, tbits, NOCC, DEPTH):
         pub[w, 2] += time.perf_counter_ns() - t0
         pub[w, 3] += b
         pub[w, 1] = e
-        ep = e
-    for h in hs:
-        h.close()
+        ep = e; idle = time.perf_counter()
+
+
+def _shutdown(ctl, procs, shm):
+    """Stop the workers and free the segments (CpuDrafter.close, also run by weakref.finalize at GC or interpreter exit)."""
+    try:
+        ctl[1] = 1
+    except Exception:  # noqa: BLE001
+        pass
+    for p in procs:
+        p.join(timeout=2)
+        if p.is_alive():
+            p.terminate(); p.join(timeout=1)
+    for h in shm:
+        try:
+            h.close()
+        except Exception:  # noqa: BLE001  (a view still exported: the mapping goes with the process)
+            pass
+        try:
+            h.unlink()
+        except FileNotFoundError:
+            pass
 
 
 class CpuDrafter:
-    """Main-process side: shared arrays, W worker processes, publish() / pull()."""
+    """Main-process side: shared arrays, W worker processes, publish() / pull(). Capacity L tokens, S streams; reset() reuses
+    the workers for another decode of at most that size (one fork of W workers per coder instead of one per decode)."""
 
     def __init__(self, L, S, off, W=8, tbits=19, NOCC=16, DEPTH=8, DR=1 << 20):
-        self.W, self.T, self.DR = W, 1 << tbits, DR
+        import weakref
+        self.W, self.T, self.DR, self.L, self.S, self.tbits = W, 1 << tbits, DR, L, S, tbits
         O = len(ORDERS)
         spec = dict(tok=((L,), np.int32), off=((S + 1,), np.int64), n=((S,), np.int64), ctl=((8,), np.int64),
                     key=((O, self.T), np.int64), dtok=((O, self.T, DM), np.int32), dsc=((O, self.T, DM), np.float32),
-                    dirty=((W, DR), np.int64), pub=((W, 4), np.int64))
-        self.shm, self.a, names = [], {}, {}
+                    dirty=((W, DR), np.int64), pub=((W, 4), np.int64), ack=((W,), np.int64))
+        self.shm, self.a = [], {}
         for k, (shape, dt) in spec.items():
             sz = int(np.prod(shape)) * np.dtype(dt).itemsize
             h = shared_memory.SharedMemory(create=True, size=max(sz, 8))
             a = np.ndarray(shape, dtype=dt, buffer=h.buf)
             a[...] = 0
-            self.shm.append(h); self.a[k] = a; names[k] = h.name
-        self.a["off"][:] = off
+            self.shm.append(h); self.a[k] = a
+        self.a["ack"][:] = -1
+        self._set_off(off)
         self.a["dtok"][...] = -1
         self.taken = np.zeros(W, np.int64)
         ctx = get_context("fork")
-        self.procs = [ctx.Process(target=worker, args=(w, W, names, spec, tbits, NOCC, DEPTH), daemon=True) for w in range(W)]
+        self.procs = [ctx.Process(target=worker, args=(w, W, self.a, tbits, NOCC, DEPTH), daemon=True) for w in range(W)]
         for p in self.procs:
             p.start()
+        self._fin = weakref.finalize(self, _shutdown, self.a["ctl"], self.procs, self.shm)
+
+    def _set_off(self, off):
+        o = self.a["off"]
+        o[:len(off)] = off
+        o[len(off):] = off[-1]  # unused streams: empty, past the end
+
+    def reset(self, L, S, off, timeout=2.0):
+        """Reuse for a new decode (L tokens, S streams, offsets off [S + 1]). False (the caller makes a new drafter) when it
+        is too small, a worker died, or the workers do not go idle and acknowledge within timeout: never blocks longer."""
+        a = self.a
+        if L > self.L or S > self.S or not self._fin.alive or not all(p.is_alive() for p in self.procs):
+            return False
+        t_end = time.time() + timeout
+        while (a["pub"][:, 1] != a["ctl"][0]).any():  # the last epoch of the previous decode
+            if time.time() > t_end or not all(p.is_alive() for p in self.procs):
+                return False
+            time.sleep(0.0002)
+        a["n"][:] = 0
+        a["key"][...] = 0  # dtok / dsc rows are read only after a rewrite (pull) in this decode; tok only below n
+        a["pub"][:, 0] = 0; a["pub"][:, 2:] = 0
+        self._set_off(off)
+        self.taken[:] = 0
+        a["ctl"][2] += 1
+        g = a["ctl"][2]
+        while (a["ack"] != g).any():
+            if time.time() > t_end or not all(p.is_alive() for p in self.procs):
+                return False
+            time.sleep(0.0002)
+        return True
 
     def publish(self, streams, n_new, toks):
         """streams: int64 [k]; n_new: their decoded counts; toks: the concatenated new tokens of each (from the old count)."""
@@ -277,14 +331,4 @@ class CpuDrafter:
                     epochs_done=[int(x) for x in p[:, 1]], epochs=int(self.a["ctl"][0]))
 
     def close(self):
-        self.a["ctl"][1] = 1
-        for p in self.procs:
-            p.join(timeout=5)
-            if p.is_alive():
-                p.terminate()
-        for h in self.shm:
-            h.close()
-            try:
-                h.unlink()
-            except FileNotFoundError:
-                pass
+        self._fin()

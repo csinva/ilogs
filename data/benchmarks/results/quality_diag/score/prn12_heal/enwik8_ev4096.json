@@ -1,0 +1,53 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/prn12_heal/merged",
+ "name": "prn12_heal",
+ "set": "enwik8",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 2012,
+ "bytes": 34593884,
+ "orig_tokens": 9265386,
+ "events": 8240105,
+ "bits": 35291009.9,
+ "bpb": 1.020152,
+ "by_position": {
+  "0-64": {
+   "events": 128754,
+   "bits_per_event": 5.86342
+  },
+  "64-256": {
+   "events": 386271,
+   "bits_per_event": 4.48689
+  },
+  "256-1024": {
+   "events": 1545066,
+   "bits_per_event": 4.25758
+  },
+  "1024-2048": {
+   "events": 2060057,
+   "bits_per_event": 4.2464
+  },
+  "2048-4096": {
+   "events": 4119957,
+   "bits_per_event": 4.242
+  }
+ },
+ "seconds": 129
+}

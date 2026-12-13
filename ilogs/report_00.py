@@ -239,7 +239,8 @@ GROUPS = (  # the ablation figure: each group reverted to ilogs-v0.5's version (
      ("archive format", "speculation", "CPU"), "#7048e8", "sec-3-2"),
     ("kernels", "No custom kernels", "with vLLM and floating point in place of our GPU kernels", ("engine kernels",), "#0c8599", "sec-3-3"))
 
-MEASURED = {"engine": "abl-noengine"}  # group -> bench tag of its measured ablation (reports/slurm_scripts/il00_ablate.sh)
+MEASURED = {"engine": "abl-noengine", "model": "abl-basemodel"}  # group -> bench tag of its measured ablation (reports/slurm_scripts/il00_ablate.sh)
+KERNELS_VIA = "abl-basemodel-noengine"  # kernels: ilogs-v0.5 (vLLM) over the base model in our engine with no compression engine
 
 
 def measured_factors(tag):
@@ -288,6 +289,19 @@ def ablation_chart(overview):
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
         meas = measured_factors(MEASURED[key]) if key in MEASURED else {}
+        if key == "kernels":  # vLLM over our kernels, both on the base model with ilogs-v0.5's archive: v0.5's measured per-GB times
+            ab = measured_factors(KERNELS_VIA)  # over (ours x the base-model-no-engine factors) at the same nominal segment length;
+            v05k = {int(q["src"][1].split()[0].replace(",", "")) // 1024: q for q in v05}  # the ratio is kept (a float model would
+            meas = {}  # not pay the untrained base model's integer cost that this pair includes)
+            for q in ours:
+                k = int(q["src"][1].split()[-1][:-1])
+                if k in ab and k in v05k:
+                    v = v05k[k]
+                    meas[k] = (1.0, v["zip"] / (q["zip"] * ab[k][1]), v["unzip"] / (q["unzip"] * ab[k][2]))
+            for q in ours:  # no ilogs-v0.5 run at this length (16K): the 8K factor
+                k = int(q["src"][1].split()[-1][:-1])
+                if k not in meas and 8 in meas:
+                    meas[k] = meas[8]
         fac = {int(p["src"][1].split()[-1][:-1]): ((1 / meas[k][0], meas[k][1], meas[k][2]) if (k := int(p["src"][1].split()[-1][:-1])) in meas
                                                    else (math.exp(lr), math.exp(-lz), math.exp(-lu))) for p in ours}
         f8 = fac[8]  # the text's numbers: 8K
@@ -302,7 +316,7 @@ def ablation_chart(overview):
                             tip=f'{"Measured" if m else "Estimate"}, {what}, {seg} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
     for p in v05:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three reverted, measured)", marker="circle", mr=5))
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three reverted, measured)", marker="circle", mr=5, gany=True, lpos="right"))
     pts = [{k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # no dotted joins between curves (Fig. 1's)
     chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")
