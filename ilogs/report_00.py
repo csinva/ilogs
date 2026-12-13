@@ -23,10 +23,11 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
                '3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
 _LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
-MORE_LOGHUB = (("cmix", "loghub"), ("nncp", "loghub"), ("trace", "loghub"), ("ts_zip", "loghub_cpu100k"), ("statesmix", "t1_loghub"),
-               ("lstmcompress", "t1_loghub"))  # Fig. 2 Loghub view
+MORE_LOGHUB = (("cmix", "loghub_28proc"), ("nncp", "loghub_lstm"), ("trace", "loghub_b128mp"), ("ts_zip", "loghub_cpu1m_64p"),
+               ("statesmix", "t1_loghub"), ("lstmcompress", "t1_loghub"))  # the audited runs (authors' best settings for 1 MB inputs)  # Fig. 2 Loghub view
 LOGTOOL_COLOR = "#a08a5c"  # the log compressors (Fig. 2's Loghub view)
-LOG_TOOLS = (("logreducer", "LogReducer"), ("logshrink", "LogShrink"), ("denum", "Denum"), ("loglite", "LogLite"))
+LOG_TOOLS = (("logreducer", "LogReducer", "loghub_fix"), ("logshrink", "LogShrink", "loghub_fix"), ("denum", "Denum", "loghub"),
+             ("loglite", "LogLite", "loghub"))  # _fix: lossless patches to bugs in the tools' own code (data/benchmarks/results/baseline_audit.md)
 LOGO = (f'<svg class="leafmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 -0.5 17 39" aria-hidden="true">{_LEAF}</svg>'
         '<span class="affil-name">Voyage AI</span>')  # the leaf, then the name set in the page's Lato (the wordmark's own lettering looked off)
 
@@ -159,7 +160,7 @@ def benchmark_charts(overview, ablations):
     # The shared plots supply ratio values in their tooltip text at higher precision.
     overview = [dict(p, tip=re.sub(r"(ratio )([0-9]+[.][0-9]+)",
                                    lambda m: f"{m[1]}{float(m[2]):.1f}", p["tip"])) for p in overview]
-    LPOS = {"ts_zip": "above", "statesmix": "above", "lstmcompress": "below"}  # labels by their own squares (ts_zip: not FineZip's line end;
+    LPOS = {}  # labels by their own squares (ts_zip: not FineZip's line end;
     overview = [dict(p, lpos=LPOS[p["src"][0]]) if p["src"][0] in LPOS else p for p in overview]  # StateSMix and lstm-compress nearly coincide)
     total = [dict(p, x=p["zip"] + p["unzip"],
                   tip=f'{p["tip"]} · zip + unzip {duration(p["zip"] + p["unzip"])} per GB') for p in overview]
@@ -220,13 +221,13 @@ def benchmark_charts(overview, ablations):
             out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None if kind != "cmix" else tmpl.get("note"),  # own labels (the
                             **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
                             tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
-        for tool, name in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
-            f = ROOT / "data/benchmarks/results" / tool / "loghub.json"  # per-GB times over 8 workers as for the classical ones
+        for tool, name, fn in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
+            f = ROOT / "data/benchmarks/results" / tool / f"{fn}.json"  # per-GB times over 8 workers as for the classical ones
             r = json.loads(f.read_text()) if f.exists() else {}
             fs = list(r.get("files", {}).values())
             if not fs or r.get("zip_s_per_GB") is None or r.get("unzip_s_per_GB") is None:  # Logzip: no decompressor
                 continue
-            y = sum(x["bytes"] for x in fs) / sum(x["size"] for x in fs)
+            y = r.get("ratio_pooled") or sum(x["bytes"] for x in fs) / sum(x["size"] for x in fs)
             z, u = r["zip_s_per_GB"] / 8, r["unzip_s_per_GB"] / 8
             ok = sum(bool(x["roundtrip"]) for x in fs)
             out.append(dict(label=name, y=y, zip=z, unzip=u, x=z + u, color=LOGTOOL_COLOR, tcolor=darken(LOGTOOL_COLOR), marker="square",
@@ -497,7 +498,7 @@ def values(series=None, segment_k=8):
         raise ValueError(f"no 10 MB estimate for {version}")
     ratio, zip_s, unzip_s = rows[f"ilogs {version}"]
     _, v1_zip, v1_unzip = rows["ilogs v1"]
-    neural = [p for p in overview if p.get("key") in ("gptzip", "tufazip")]
+    neural = [p for p in overview if p.get("key") in ("gptzip", "gptzipb", "tufazip")]  # gptzip's naive loop and batched mode, tufazip
     best_neural_ratio = max(p["y"] for p in neural)
     fastest_neural_seconds = min(p["zip"] + p["unzip"] for p in neural)
     hero, ablation, toggle = benchmark_charts(overview, ablations)
@@ -512,7 +513,15 @@ def values(series=None, segment_k=8):
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
-                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress")}  # baselines named in the text
+                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress")}
+    lm = [p for p in overview if p["src"][0] in ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "nncp", "ts_zip", "trace", "statesmix",
+                                                   "lstmcompress")]  # every language model baseline in Fig. 1
+    best_lm, fast_lm = max(lm, key=lambda p: (round(p["y"], 2), -(p["zip"] + p["unzip"]))), min(lm, key=lambda p: p["zip"] + p["unzip"])
+    nums.update(best_lm_ratio=best_lm["y"], best_lm_h=(best_lm["zip"] + best_lm["unzip"]) / 3600, fast_lm_ratio=fast_lm["y"],
+                fast_lm_h=(fast_lm["zip"] + fast_lm["unzip"]) / 3600, fast_lm_name=fast_lm["src"][1].split(",")[0])
+    nums["finezip"] = {int(re.search(r"([\d,]+)-token", p["src"][1])[1].replace(",", "")): (p["y"], p["zip"] / 3600, p["unzip"] / 3600)
+                       for p in overview if p["src"][0] == "finezip"}  # by chunk length (tokens)
+    nums["gptzipb"] = {p["src"][1].split(", ")[-1]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600) for p in overview if p["src"][0] == "gptzipb"}  # baselines named in the text
     ablate, factors = ablation_chart(overview)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
     nums.update({f'{k}_{m}': v for k, f in factors.items() for m, v in zip(('ratio', 'zip', 'unzip'), f)})
