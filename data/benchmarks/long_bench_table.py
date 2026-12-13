@@ -574,8 +574,8 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
             if kind == "finezip":  # one gray line over its chunk lengths, labelled once (FIG1_GLABEL)
                 ctx = int(re.findall(r"\d[\d,]*", label)[0].replace(",", ""))
                 pt.update(label=None, gord=ctx, group=("finezip",), glabel=None, gcolor=NEURAL_GRAY, gdash=False)
-            if kind == "tufazip":  # its label goes right of gptzip's GPT-2 point, the spot the gptzip label used to take
-                pt["lnear"] = ("gptzip", "GPT-2")
+            if kind == "tufazip":  # its label above its own square (to its left it reads as FineZip's, whose line ends there)
+                pt["lpos"] = "above"
             if kind in ("v197sgb", "v197lgb"):  # one "ilogs" label for both window models; hovering it highlights both
                 pt["key"] = "ilogs"
             pt["marker"] = "square"  # Fig. 1: other compressors squares, the ilogs versions circles
