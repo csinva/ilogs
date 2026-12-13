@@ -2,18 +2,59 @@
  "method": "AlphaZip (GPT-2 rank of the true token, 100-character context, ranks + Brotli-11; authors' encoder, OUR mirror decoder; one GPU)",
  "paper": "arXiv 2409.15046",
  "code": "github.com/BaristaBandits/AlphaZip@303cd6e (MIT); decoder written by us (their repo has none)",
- "commit": "f848e4a",
+ "commit": "cfa9a42",
  "model": "openai-community/gpt2-xl (1.5B), TensorFlow + XLA",
  "config": "context_size 100 characters (the paper's setting), rank string compressed with Brotli quality 11 (the paper's best compressor; it beat gzip by about 20%); each file's first 65,536 bytes (cut at a newline)",
  "prefix_bytes": 65536,
- "files_per_part": 1,
- "subset": "each file's first 65,536 bytes (cut at a newline), 1 of 14 files (Mac.log)",
- "extrapolation": "per GB = load_s + (seconds / bytes coded) x 1e9 over the exact records",
+ "files_per_part": 2,
+ "subset": "2 of 14 Loghub files (Mac, HPC; the LLMZip baseline's pair), each file's first 65,536 bytes (cut at a newline)",
+ "extrapolation": "ratio over the 2 prefixes only; per GB = load_s + (seconds / bytes) x 1e9 over the 2 prefixes (130,641 bytes), both zipped and unzipped exactly by our mirror decoder (decode with clean_up_tokenization_spaces off); times include XLA retraces",
  "hardware": "NVIDIA H100 80GB HBM3",
  "tensorflow": "2.17.1",
  "transformers": "4.44.2",
  "set": "t1_loghub",
+ "load_s_jobs": {
+  "2681463": 126.91556480695726
+ },
+ "load_s": 126.91556480695726,
+ "slurm_job": [
+  "2681463"
+ ],
+ "ratio_gm": 4.260899231796177,
+ "ratio_pooled": 4.256655045453065,
+ "n_files": 2,
+ "n_files_set": 14,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 14 files (HPC.log, Mac.log); the other files were not run",
+ "ratio_gm_exact": 4.260899231796177,
+ "zip_s_per_MB": 9200.335479198538,
+ "unzip_s_per_MB": 8937.503337383001,
+ "zip_s_per_GB": 9200462.394763347,
+ "unzip_s_per_GB": 8937630.25294781,
+ "roundtrip": true,
+ "tok_per_s_zip": 37.59751849064133,
+ "tok_per_s_unzip": 38.7031780846928,
+ "times_from": "subset: 2 of 14 files zipped and unzipped exactly (HPC.log, Mac.log); per-MB / per-GB times extrapolated from them",
+ "done": false,
+ "subset_complete": true,
  "files": {
+  "HPC.log": {
+   "mode": "exact",
+   "bytes": 65529,
+   "tokens": 21178,
+   "size": 16032,
+   "ratio": 4.087387724550898,
+   "zip_s": 520.7909768910031,
+   "unzip_s": 512.2742436210392,
+   "roundtrip": true,
+   "file_bytes": 393214,
+   "first_diff_byte": null,
+   "decoded_bytes": 65529,
+   "rank_string_bytes": 58146,
+   "gzip_size": 18701,
+   "slurm_job": "2681463",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
   "Mac.log": {
    "mode": "exact",
    "bytes": 65112,
@@ -31,28 +72,5 @@
    "slurm_job": "2681463",
    "gpu": "NVIDIA H100 80GB HBM3"
   }
- },
- "load_s_jobs": {
-  "2681463": 126.73769633000484
- },
- "load_s": 126.73769633000484,
- "slurm_job": [
-  "2681463"
- ],
- "ratio_gm": 4.441776383109352,
- "ratio_pooled": 4.441776383109352,
- "n_files": 1,
- "n_files_set": 14,
- "n_exact": 1,
- "ratio_from": "subset: 1 of 14 files (Mac.log); the other files were not run",
- "ratio_gm_exact": 4.441776383109352,
- "zip_s_per_MB": 10461.206082549656,
- "unzip_s_per_MB": 10064.659815057337,
- "zip_s_per_GB": 10461332.820245985,
- "unzip_s_per_GB": 10064786.552753666,
- "roundtrip": true,
- "tok_per_s_zip": 35.25214449333629,
- "tok_per_s_unzip": 36.64107433068844,
- "times_from": "subset: 1 of 14 files zipped and unzipped exactly (Mac.log); per-MB / per-GB times extrapolated from them",
- "done": false
+ }
 }

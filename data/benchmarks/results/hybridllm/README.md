@@ -18,13 +18,13 @@
 
   | Set (file) | Ratio | Zip / unzip per GB | Exact | LLM blocks | Job |
   |---|---|---|---|---|---|
-  | enwik8 (`enwik8.json`) | 11.39 (slices 0, 1: 12.8) | 906 / 899 GPU-h | n (7 of 8; see below) | 124 of 128 | 2680103 |
+  | enwik8 (`enwik8.json`) | 11.39 (slices 0, 1: 12.8) | 909 / 893 GPU-h | y (enwik8_4 after the decode fix) | 124 of 128 | 2680103, 2682583 |
   | PairLogs (`pairlogs.json`) | 8.50 | 873 / 861 GPU-h | y | 72 of 87 | 2680104 |
   | Loghub (`t1_loghub.json`) | 9.95 | 519 s / 71 s | y | 0 of 224 (all zstd-19) | 2680181 |
   | Loghub, code-default 2 KB blocks (`t1_loghub_b2k.json`) | 5.80 | 58 / 53 GPU-h | n (3 of 14 failed, tokenizer cleanup on) | 45 of 896 | 2680079 |
 
   - **enwik8 may be memorized**: enwik8 is the start of English Wikipedia (2006 dump), and Llama-3.1 was trained on Wikipedia, so the enwik8 ratio (about 12.8 on the cleanest slices, 11.4 mean) may be inflated by memorization. PairLogs (8.50, LLM on most blocks) is the fairer LLM number; on Loghub no block reaches the LLM at 8 KB, so its 9.95 is zstd-19 on independent 8 KB blocks.
-  - **enwik8_4 round trip**: their `decompress()` decoded 4 bytes too many at byte 122,879. Blocks 14 and 15 of that prefix are cut inside a UTF-8 character, so zip sent them to zstd-19 (the code's fallback), and `decompress()` decodes zstd blocks to text with `errors='replace'`, which writes U+FFFD. The archive is complete: the 14 LLM blocks before it decoded exactly and zstd is lossless, so joining the blocks as bytes restores the input (CPU check: their decoder's output length, 130,837 bytes, matches the job's). The wrapper now decodes this way (`decompress_bytes`, same archive and calls); the result is not rerun on GPU, so `roundtrip` stays false with `roundtrip_note` and `roundtrip_bytes_join_decode: true`.
+  - **enwik8_4 round trip**: in job 2680103 their `decompress()` decoded 4 bytes too many at byte 122,879. Blocks 14 and 15 of that prefix are cut inside a UTF-8 character, so zip sent them to zstd-19 (the code's fallback), and `decompress()` decodes zstd blocks to text with `errors='replace'`, which writes U+FFFD. The wrapper now joins the decoded blocks as bytes (`decompress_bytes`, same archive and calls); enwik8_4 rerun with it in job 2682583 is exact with the same archive size, so all 8 enwik8 files are exact.
   - About 76-77 tokens/s on both sides (batch 1, one forward per token).
 - **Hardware / timing**: one H100 80GB per job. Wall clock per file (zip includes torch.compile recompiles for new cache sizes, as in their code). Single run.
 - **Smoke** (job 2680049, 2 KB blocks): enwik8_2 first 11 KB ratio 10.8, about 9.5 ms/token unzip; exact.

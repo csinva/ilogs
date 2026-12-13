@@ -220,7 +220,7 @@ def bench(part, exact_chunks, exact_files, max_bytes, size):
                              "integrated over the 2,048 decode steps of a chunk + parameter reload + arithmetic coding; excludes the "
                              "per-length compiles of their eager code); roundtrip not checked in this run")
     res["subset"] = "all files of the set, whole files, every 2,048-byte chunk"
-    res["exact_files"], res["exact_chunks_per_file"] = exact_files, exact_chunks
+    res["exact_files"], res["exact_chunks_per_file"] = exact_files, (exact_chunks if exact_files else 0)
     res["extrapolation"] = ("per GB = load_s + (seconds / bytes) x 1e9; zip over every chunk; unzip " +
                             ("from the exact chunks" if enb else "estimated (unzip_estimate)" if est else "not available"))
     out = LB.RESULTS / METHOD / f"{part}.json"
