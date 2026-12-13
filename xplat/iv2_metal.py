@@ -2944,8 +2944,8 @@ MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as in
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
 QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
 NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
-HPLUMB = int(os.environ.get("IV_HPLUMB", "0"))        # decode_spec: head_cdf_np (one upload per head call, host-side maps; same integers; experiment)
-HTHR = int(os.environ.get("IV_HTHR", "0"))            # head_cdf: logit max / far-below-max weights from t = a hm with one threshold per row (same integers; experiment)
+HPLUMB = int(os.environ.get("IV_HPLUMB", "1"))        # decode_spec: head_cdf_np (one upload per head call, host-side maps; same integers; v20 Mac: -2.5% alone)
+HTHR = int(os.environ.get("IV_HTHR", "1"))            # head_cdf: logit max / far-below-max weights from t = a hm with one threshold per row (same integers; v20 Mac: with FUSEDOWN + HPLUMB -7.9%)
 HSKIP = int(os.environ.get("IV_HSKIP", "1"))          # head_cdf: count / found loops only where the monotone test can change (same integers)
 REGN = int(os.environ.get("IV_REGN", "0"))            # register-resident res_norm8 / res_norm8b norms (same arithmetic), 0 = the device-memory loops
 PROF = int(os.environ.get("IV_PROF", "0"))            # profile every PROF-th step: sync + wall time per phase (self.prof), 0 = off
