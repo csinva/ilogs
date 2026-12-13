@@ -42,6 +42,13 @@ CFGS = {
     # f = the J pick at both (512 at 1 MB)
     "v1910n": ([(1 << 20, {"segment": 2048, "vfull_max_tokens": BIG}), (16 << 20, {"segment": 4096})], {}),
     "v1910f": ([(1 << 20, {"segment": 512}), (16 << 20, {"segment": 4096})], {}),
+    "s16k": ({"segment": 16384}, {}), "s8k_vf": ({"segment": 8192, "vfull_max_tokens": BIG}, {}),
+    "s16k_vf": ({"segment": 16384, "vfull_max_tokens": BIG}, {}),
+    # v20 middle tiers (2026-12-13): n = ratio-neutral (8K + full vocabulary up to 4 MiB), f = J pick (2K + full vocab to 4 MiB,
+    # 4K to 32 MiB); both keep v20's <= 1 MiB tier (2K + full vocabulary)
+    "v201n": ([(1 << 20, {"segment": 2048, "vfull_max_tokens": BIG}), (4 << 20, {"segment": 8192, "vfull_max_tokens": BIG})], {}),
+    "v201f": ([(1 << 20, {"segment": 2048, "vfull_max_tokens": BIG}), (4 << 20, {"segment": 2048, "vfull_max_tokens": BIG}),
+               (32 << 20, {"segment": 4096})], {}),
     "s4k_vf": ({"segment": 4096, "vfull_max_tokens": BIG}, {}), "s1k_vf": ({"segment": 1024, "vfull_max_tokens": BIG}, {}),
     "s512_vf": ({"segment": 512, "vfull_max_tokens": BIG}, {}),
     "s2k_vf_nopairs": ({"segment": 2048, "vfull_max_tokens": BIG, "pairs": None}, {}),
@@ -50,7 +57,7 @@ CFGS = {
     "s2k_vf_nocopies": ({"segment": 2048, "vfull_max_tokens": BIG, "m_far": 1 << 20, "m_near": 1 << 20}, {}),
 }
 AR_KEYS = ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "m_far", "m_near", "marker", "vmask",
-           "vfull_max_tokens", "compact_max_bytes", "fmt", "size_tiers")
+           "vfull_max_tokens", "compact_max_bytes", "fmt", "size_tiers", "nmix")
 
 
 def archive_opts(cfg):
@@ -70,7 +77,8 @@ def texts(name):
     1,000,000 / 10,000,000 bytes of rate_pairlogs / rate_enwik8 as one input (cut back to a UTF-8 character boundary, then
     newlines up to the exact size)"""
     import small_hdr_probe as SH
-    if name[2:] in ("1e6", "1e7"):
+    import re
+    if re.fullmatch(r"\d+e\d", name[2:]):  # e.g. pl2e6 = 2,000,000 bytes, e832e6 = 32,000,000
         import gb_header_probe as GH
         n = int(float(name[2:]))
         b = b"".join(GH.docs(f"rate_{SH.PART[name[:2]]}", n + (1 << 20)))[:n]
