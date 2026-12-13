@@ -17,7 +17,7 @@ Syntax, on top of ordinary markdown (raw HTML is allowed too):
 Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (the coding diagram, Fig. A1), ablation (unzip ablations, unused). ablate (Fig. 3, ablations).
 Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, round_trip_min,
   zip_time, unzip_time, zip_vs_v1, unzip_vs_v1, small_zip_s, small_unzip_s, pairlogs_ratio, enwik8_ratio,
-  zstd_space_pct, segment_k, n_steps.
+  zstd_space_pct, segment_k, n_steps; base[kind] = (ratio, zip h, unzip h, agent-log ratio) for cmix, nncp, ts_zip, trace, nacrith.
   Fig. 2 caption paragraphs starting "{view k1 k2}" show only while one of those views is selected.
 -->
 
@@ -38,8 +38,9 @@ Higher points mean smaller archives. Farther left means faster on the log time s
 Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and
 8K to 32K for a model whose attention looks further back, upper, joined into one line); for ilogs-v0.5, the segment
 length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and
-2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, Nacrith and tufazip v2 are single settings.
-Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors.
+2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, cmix, Nacrith, tufazip v2, NNCP, ts_zip and TRACE are single settings.
+Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors;
+cmix and ts_zip ran on CPUs (8 and 64 cores).
 :::
 
 ## 1. Introduction {#sec-1}
@@ -69,11 +70,14 @@ We evaluate on agent logs and Wikipedia: six long coding sessions from
 slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each. We report the
 compression ratio, the size of the input divided by the size of the archive: higher is better, and at 10× the archive
 takes a tenth of the space. We compare ilogs with
-classical compressors and with four language model compressors, [gptzip], [FineZip], [Nacrith] and [tufazip v2][tufazip]. gptzip is a minimal implementation that pairs a pretrained
+classical compressors, with [cmix], and with seven neural compressors: [gptzip], [FineZip], [Nacrith], [tufazip v2][tufazip],
+[NNCP], [ts_zip] and [TRACE]. gptzip is a minimal implementation that pairs a pretrained
 language model with an arithmetic coder, one model pass per token. FineZip codes each token's rank under the model and
 compresses the ranks with bzip2. Nacrith mixes a small language model (SmolLM2-135M) with simple online predictors
 before arithmetic coding. tufazip v2 was built for the 1 GB Wikipedia file of
-the Large Text Compression Benchmark and trains its model as it compresses. Times are estimates
+the Large Text Compression Benchmark and trains its model as it compresses, as do NNCP (a transformer) and TRACE (a
+single transformer layer). ts_zip runs a small pretrained RWKV model. cmix mixes thousands of models bit by bit on the CPU;
+we draw it with the classical compressors. Times are estimates
 per GB on one H100 GPU, or on 4 CPU cores for the classical compressors.
 [Fig. 2](#fig-2) is interactive: the buttons below it switch between nine views of the results, and hovering over a
 line, point or label highlights that compressor.
@@ -82,17 +86,17 @@ line, point or label highlights that compressor.
 **Fig. 2.** Compression ratio against estimated time for every compressor; the buttons below the plot switch between views.
 
 {view total} Zip + unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU
-cores for the classical compressors. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+cores for the classical compressors (cmix and ts_zip: 8 and 64 cores). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view zip} Zip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores for
-the classical compressors. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+the classical compressors (cmix and ts_zip: 8 and 64 cores). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view unzip} Unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores
-for the classical compressors. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+for the classical compressors (cmix and ts_zip: 8 and 64 cores). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view maczip macunzip} Zip or unzip time per GB on an Apple M5 Max laptop with 48 GB. ilogs reads and writes the same
-archives as on the H100; ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU; tufazip cannot run there, and FineZip
-and Nacrith have no Mac runs.
+archives as on the H100; ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU; tufazip cannot run there, and FineZip,
+Nacrith, cmix, NNCP, ts_zip and TRACE have no Mac runs.
 
 {view mb10} Zip + unzip time for one 10 MB archive. ilogs-v1 from small runs and 64 MB runs, counting one model load;
 ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB divided by 100.
@@ -103,8 +107,8 @@ ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors
 sessions.
 
 {view loghub} Compression ratio and zip + unzip time per GB on [Loghub](https://arxiv.org/abs/2008.06448), system logs
-from 14 systems that no model here was trained on: 384 KB from each system for the ratio and 64 MB for the time. Only
-ilogs-v1, the classical compressors and four log compressors were run on it. The log compressors (brown) are their
+from 14 systems that no model here was trained on: 384 KB from each system for the ratio and 64 MB for the time. ilogs-v0.5,
+gptzip, FineZip, Nacrith and tufazip v2 were not run on it; ratios are pooled over the 14 systems. The log compressors (brown) are their
 published code, timed on one CPU stream and divided over 8 logical CPUs as for the classical compressors; only LogLite
 restored every file exactly. Logzip is left out because its code has no decompressor.
 
@@ -112,8 +116,8 @@ Higher points mean smaller archives; farther left means faster, on a log scale. 
 ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks
 further back, upper, joined into one line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the
 model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments
-give the model more context and cost time. Classical compressors, Nacrith, tufazip v2 and the log compressors are single
-settings.
+give the model more context and cost time. Classical compressors, cmix, Nacrith, tufazip v2, NNCP, ts_zip, TRACE and the log compressors
+are single settings.
 :::
 
 **Speed & ratio.** Per GB on one H100, ilogs sits about three orders of magnitude to the left of the other language
@@ -156,7 +160,11 @@ inputs of up to a GB in one archive and calibrate the estimates against full-GB 
 segments to fill the GPU, we take its steady decoding rate from the 4K run. The original gptzip loop runs one model pass
 per token without batching. For FineZip we reimplemented the published method on Qwen3-0.6B-Base, since its code has no licence, with the
 paper's 512-token chunks; its optional fine-tuning on the input is left out, because the adapter it trains would have
-to be stored in each archive. For Nacrith we ran its published code with its default settings on one H100. For tufazip v2 we used its published implementation with online training.
+to be stored in each archive. For Nacrith we ran its published code with its default settings on one H100, and likewise for NNCP (v3.3, its enwik8
+settings) and TRACE. TRACE's decoder turns newlines into spaces, so we fixed that one step to restore files exactly; NNCP's
+word preprocessor never finished on two inputs, which we coded without it. ts_zip's GPU build stored our files
+uncompressed on the H100, so we ran its CPU build (64 cores) on exact 100 KB slices. cmix v21 ran on the 1 MB files as 8
+single-thread processes. For tufazip v2 we used its published implementation with online training.
 
 **10 MB.** For ilogs we interpolate between small-archive runs and runs of about 64 MB, counting the model load once.
 :::
@@ -354,7 +362,10 @@ Wikipedia data we also test on.
 [TRACE](https://arxiv.org/abs/2203.16114) a single transformer layer. [cmix](https://www.byronknoll.com/cmix.html) and
 [NNCP](https://bellard.org/nncp/) mix or train models as they read and reach some of the best enwik9 results, at days
 per GB. [ts_zip](https://bellard.org/ts_zip/) runs a small RWKV model on a GPU and, like ilogs, keeps its arithmetic
-exact so that a file decodes on another machine. [LLMZip](https://arxiv.org/abs/2306.04050),
+exact so that a file decodes on another machine. In our runs cmix reaches {{base['cmix'][0]:.1f}}× ({{base['cmix'][3]:.1f}}× on the agent logs) at
+about {{base['cmix'][1]:.0f}} h to zip and {{base['cmix'][2]:.0f}} h to unzip per GB on 8 CPU cores, the highest ratio of any baseline; NNCP reaches
+{{base['nncp'][0]:.1f}}× at about {{base['nncp'][1]/24:.0f}} days per GB each way, since its settings are tuned for 100 MB inputs; ts_zip reaches
+{{base['ts_zip'][0]:.1f}}× at about {{base['ts_zip'][1]/24:.0f}} days on the CPU; and TRACE {{base['trace'][0]:.1f}}× at {{base['trace'][1]:.1f}} h to zip and {{base['trace'][2]:.0f}} h to unzip. [LLMZip](https://arxiv.org/abs/2306.04050),
 [FineZip](https://arxiv.org/abs/2409.17141), [AlphaZip](https://arxiv.org/abs/2409.15046) and
 [LMCompress](https://arxiv.org/abs/2407.07723) apply pretrained LLMs, with fine-tuning in FineZip and LMCompress, and
 reach high ratios. In our runs FineZip on Qwen3-0.6B-Base reaches 5.7× at about 12 h per GB each way, below gptzip with
@@ -407,3 +418,7 @@ as in [Sheared LLaMA](https://arxiv.org/abs/2310.06694) and [Minitron](https://a
 [tufazip]: https://tufalabs.ai/research/tufazip/
 [FineZip]: https://arxiv.org/abs/2409.17141
 [Nacrith]: https://arxiv.org/abs/2602.19626
+[cmix]: https://www.byronknoll.com/cmix.html
+[NNCP]: https://bellard.org/nncp/
+[ts_zip]: https://bellard.org/ts_zip/
+[TRACE]: https://arxiv.org/abs/2203.16114

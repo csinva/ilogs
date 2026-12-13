@@ -23,6 +23,7 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
                '3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
 _LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
+MORE_LOGHUB = (("cmix", "loghub"), ("nncp", "loghub"), ("trace", "loghub"), ("ts_zip", "loghub_cpu100k"))  # Fig. 2 Loghub view
 LOGTOOL_COLOR = "#a08a5c"  # the log compressors (Fig. 2's Loghub view)
 LOG_TOOLS = (("logreducer", "LogReducer"), ("logshrink", "LogShrink"), ("denum", "Denum"), ("loglite", "LogLite"))
 LOGO = (f'<svg class="leafmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 -0.5 17 39" aria-hidden="true">{_LEAF}</svg>'
@@ -157,6 +158,7 @@ def benchmark_charts(overview, ablations):
     # The shared plots supply ratio values in their tooltip text at higher precision.
     overview = [dict(p, tip=re.sub(r"(ratio )([0-9]+[.][0-9]+)",
                                    lambda m: f"{m[1]}{float(m[2]):.1f}", p["tip"])) for p in overview]
+    overview = [dict(p, lpos="above") if p["src"][0] == "ts_zip" else p for p in overview]  # its label by its own square, not FineZip's line end
     total = [dict(p, x=p["zip"] + p["unzip"],
                   tip=f'{p["tip"]} · zip + unzip {duration(p["zip"] + p["unzip"])} per GB') for p in overview]
     unzip = [dict(p, x=p["unzip"]) for p in overview]
@@ -204,6 +206,17 @@ def benchmark_charts(overview, ablations):
                 out.append(dict(p, y=v["ratio"], zip=v["zip"], unzip=v["unzip"], x=v["zip"] + v["unzip"], parts=None,
                                 tip=f'{name}, Loghub · ratio {v["ratio"]:.1f}× · zip {duration(v["zip"])} · unzip {duration(v["unzip"])} · '
                                     f'zip + unzip {duration(v["zip"] + v["unzip"])} per GB'))
+        for kind, fn in MORE_LOGHUB:  # cmix, NNCP, ts_zip, TRACE: their Fig. 1 point's style, Loghub's pooled ratio and per-GB times
+            f = ROOT / "data/benchmarks/results" / kind / f"{fn}.json"
+            tmpl = next((p for p in overview if p["src"][0] == kind), None)
+            if not f.exists() or tmpl is None:
+                continue
+            r = json.loads(f.read_text())
+            y, z, u = r["ratio_pooled"], r["zip_s_per_GB"], r["unzip_s_per_GB"]
+            name = tmpl.get("label") or tmpl["src"][1]
+            out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None if kind != "cmix" else tmpl.get("note"),  # own labels (the
+                            **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
+                            tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
         for tool, name in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
             f = ROOT / "data/benchmarks/results" / tool / "loghub.json"  # per-GB times over 8 workers as for the classical ones
             r = json.loads(f.read_text()) if f.exists() else {}
@@ -495,6 +508,8 @@ def values(series=None, segment_k=8):
         pairlogs_ratio=parts["pairlogs"][0], enwik8_ratio=parts["enwik8"][0],
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
+    nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
+                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith")}  # baselines named in the text
     ablate, factors = ablation_chart(overview)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
     nums.update({f'{k}_{m}': v for k, f in factors.items() for m, v in zip(('ratio', 'zip', 'unzip'), f)})

@@ -271,10 +271,10 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
-        if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first
-            cands.insert(0, (x - w / 2, y - 11))
-        if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first
-            cands.insert(0, (x - w / 2, y + 19))
+        if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first, then a little higher (with a leader)
+            cands[:0] = [(x - w / 2, y - 11), (x - w / 2, y - 23), (x + 2, y - 23), (x - w - 2, y - 23), (x - w / 2, y - 35)]
+        if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first, then a little lower (with a leader)
+            cands[:0] = [(x - w / 2, y + 19), (x - w / 2, y + 31), (x + 2, y + 31), (x - w - 2, y + 31), (x - w / 2, y + 43)]
         if pts[i].get("lpos") == "left":  # lpos="left": try left of the dot first (level, then lower, then higher)
             cands[:0] = [(x - 9 - w, y + 4), (x - 9 - w, y + 16), (x - 9 - w, y - 9)]
         if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)
