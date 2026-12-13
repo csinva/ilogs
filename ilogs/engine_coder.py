@@ -615,10 +615,11 @@ class EngineCoder(vc.VllmCoder):
         zp = _ZipStream(sink, offs, lo_all, hi_all, dev) if sink is not None else None
         for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
-            if zp is not None:  # ILOGS_ZIP_STREAM: segments whose last rows are in this call; ship the batch every ZIP_STREAM_EVERY calls
-                zp.done.extend(k for k, a, t in call if a + t == lens[k])
+            if zp is not None:  # ILOGS_ZIP_STREAM: every ZIP_STREAM_EVERY calls ship the segments finished by the calls already queued,
+                # then note the segments whose last rows are in this call
                 if ci % ZIP_STREAM_EVERY == 0 and ci:
                     zp.ship()
+                zp.done.extend(k for k, a, t in call if a + t == lens[k])
             if ZIP_PREP and ZIP_PREP_CHUNK > 1 and ci % ZIP_PREP_CHUNK == 1:  # call ci - 1 is queued: build the next batch now
                 _pb(ci // ZIP_PREP_CHUNK + 1)
             if pre is not None:  # ILOGS_ZIP_PREP: every call's rows and tiles built at once and uploaded once (no host sync per call)

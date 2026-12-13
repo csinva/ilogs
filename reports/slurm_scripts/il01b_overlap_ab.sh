@@ -1,7 +1,7 @@
 #!/bin/bash
 # Overlap levers A/B (report 01b, 2026-12-13; plan data/benchmarks/results/fable_linux_overlap_plan.md): ilogs-gpu-v20 (GB_VERSION) with
 # env-flag arms in ONE job on one H100, from a snapshot of git HEAD's ilogs/ (C extensions built in the snapshot).
-# ARMS="off=;fast2=ILOGS_CPU_FAST=2;..." (tag=VAR=val,VAR=val; the first arm is the reference). Per segment in SEGS:
+# ARMS="off=;fast2=ILOGS_CPU_FAST=2;..." (tag=VAR=val+VAR=val; not commas: sbatch --export splits on them; the first arm is the reference). Per segment in SEGS:
 #   warm-up t1_pairlogs per arm (first one cold JIT; sha), t1_enwik8 and xcode (held-out code, 28 MB) per arm,
 #   the 64 MB rate sets in order A B .. then reversed (warm replicate), at 4K also rate_pairlogs 128 (98 MiB, tagged t128-ov-<tag>).
 # Rows: data/benchmarks/results/v15_gb/bench.jsonl with arm "gb48/128/marker [ov-<tag>]"; table: data/benchmarks/overlap_ab_table.py JOB.
@@ -25,7 +25,7 @@ B=data/benchmarks/gb_archive_bench.py
 IFS=';' read -ra AR <<< "$ARMS"
 TAGS=(); for a in "${AR[@]}"; do TAGS+=("${a%%=*}"); done
 REV=(); for ((i=${#TAGS[@]}-1; i>=0; i--)); do REV+=("${TAGS[$i]}"); done
-envof() { for a in "${AR[@]}"; do [ "${a%%=*}" = "$1" ] && echo "${a#*=}" | tr ',' ' '; done; }
+envof() { for a in "${AR[@]}"; do [ "${a%%=*}" = "$1" ] && echo "${a#*=}" | tr '+' ' '; done; }
 # run TAG SET MB [TAGPREFIX]
 mkdir -p runlogs; echo "full run logs: $PWD/runlogs"
 run() { ( export GB_TAG=${4:-}ov-$1; for kv in $(envof $1); do export "$kv"; done
