@@ -1,0 +1,74 @@
+{
+ "method": "Logzip (ASE '19), level 3, bz2",
+ "code": "github.com/logpai/logzip@e366352",
+ "licence": "MIT",
+ "commit": "ad8aa5a",
+ "set": "pairlogs",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679580"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included); zip includes Drain template extraction",
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "zip_s": 71.83963415498147,
+   "size": 1235049,
+   "size_archive": 1235049,
+   "unzip_s": null,
+   "unzip_note": "the official code has no decompressor",
+   "bytes": 997450,
+   "ratio": 0.8076197786484585,
+   "ratio_archive": 0.8076197786484585,
+   "roundtrip": null,
+   "roundtrip_nows": null,
+   "slurm_job": "2679580"
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "zip_s": 64.14761427900521,
+   "size": 1178405,
+   "size_archive": 1178405,
+   "unzip_s": null,
+   "unzip_note": "the official code has no decompressor",
+   "bytes": 995311,
+   "ratio": 0.844625574399294,
+   "ratio_archive": 0.844625574399294,
+   "roundtrip": null,
+   "roundtrip_nows": null,
+   "slurm_job": "2679580"
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "error": "cancelled: still running after over 20 minutes (Drain / template matching on long lines); job stopped"
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "error": "not run: job stopped after the previous input exceeded 20 minutes"
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "error": "not run: job stopped after the previous input exceeded 20 minutes"
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "error": "not run: job stopped after the previous input exceeded 20 minutes"
+  }
+ },
+ "n_files": 2,
+ "n_errors": 4,
+ "bytes": 1992761,
+ "size": 2413454,
+ "ratio_gm": 0.8259154432732112,
+ "ratio_pooled": 0.8256884117120111,
+ "ratio_archive_pooled": 0.8256884117120111,
+ "roundtrip": null,
+ "roundtrip_nows": null,
+ "zip_s_per_MB": 68.2406211452285,
+ "unzip_s_per_MB": null,
+ "zip_s_per_GB": 68240.62114522849,
+ "unzip_s_per_GB": null,
+ "per_GB_formula": "partial set, no rate run: total zip time / bytes x 1e9 (start-up included, an upper bound)",
+ "cpu_s": 135.98724843398668,
+ "done": false
+}

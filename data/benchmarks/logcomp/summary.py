@@ -15,6 +15,9 @@ CLASSICAL = {"loghub": R / "long_bench_loghub/t1_loghub__classical.json", "pairl
 # reasons that need reading the code; status.json gets them when a set has no usable result or no round trip
 REASON = {
     ("logzip", "*", "unzip"): "official code has no decompressor: ratio and zip time only",
+    ("logzip", "pairlogs", "note"): "partial: 2 of 6 sessions (ratio 0.81 and 0.84, the archive is larger than the input; 64 to 72 s "
+                                     "each); the third ran over 20 minutes and the job was stopped",
+    ("logzip", "enwik8", "note"): "partial: 3 of 8 slices (43 to 325 s each); the fourth ran over 20 minutes and the job was stopped",
     ("denum", "pairlogs", "run"): "denum_compress accepts only the 16 Loghub log names ('Unknown logname'): not applicable to generic text",
     ("denum", "enwik8", "run"): "denum_compress accepts only the 16 Loghub log names ('Unknown logname'): not applicable to generic text",
     ("denum", "loghub", "unzip"): "the only decoder (Denum_python_package/decompress.py, written for Apache per the README) does not restore "
