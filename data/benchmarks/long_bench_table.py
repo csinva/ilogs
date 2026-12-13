@@ -286,6 +286,7 @@ MOREBASE = [("cmix", "cmix v21", "cmix", "", "cmix v21 (official code, g++ -Ofas
             ("nncp", "NNCP", "nncp", "", "NNCP v3.3 (Bellard), one H100, its enwik8 profile with the word preprocessor (2 inputs where it never ends coded without it)"),
             ("ts_zip", "ts_zip", "ts_zip", "_cpu100k", "ts_zip 2024-03-02 (Bellard, RWKV 169M) on CPU, exact 100 KB slices (its CUDA build stores raw on our H100s), 16 threads x 4 processes"),
             ("trace", "TRACE", "trace", "", "TRACE (official code, one H100; decoder fixed to keep newlines)")]
+LOGC_COL = "#9a6b3f"  # Fig. 2d: log compressors
 MB_KINDS = tuple(k for k, *_ in MOREBASE)
 COL.update({"cmix": "#8a8a8a", "nncp": "#5c6b7a", "ts_zip": "#7a5c6b", "trace": "#6b5c7a"})
 NEURAL_KINDS = ("gptzip", "tufazip", "nacrith", "finezip", "nncp", "ts_zip", "trace")  # Fig. 1: dark gray under "Language model baselines"
@@ -1984,13 +1985,29 @@ def fig_loghub():
         pts.append(dict(label=m, zip=v["zip"], unzip=v["unzip"], y=v["ratio"], color=CLASSIC_GRAY, tcolor=darken(CLASSIC_GRAY), marker="square", key="classical",
                         tip=f"{m}, Loghub t1 files (one input per system, 8 workers): ratio {v['ratio']:.2f}, zip about {fmt(v['zip'])} and unzip about {fmt(v['unzip'])} per GB"
                             + ("" if v["ok"] else "; ROUND TRIP FAILED")))
+    # other baselines on the same t1_loghub files (pooled ratio, as the classical points): cmix with the classical gray; NNCP, ts_zip, TRACE in dark
+    # gray; the log compressors in a third shade, hollow where their decoder does not restore every byte (Logzip has no decompressor: zip panel only)
+    LOGC = [("logzip", "Logzip"), ("logreducer", "LogReducer"), ("logshrink", "LogShrink"), ("denum", "Denum"), ("loglite", "LogLite-BL")]
+    for d, m, col, key in ([(d, lab, CLASSIC_GRAY if k == "cmix" else NEURAL_GRAY, "classical" if k == "cmix" else "neural") for k, lab, d, _, _ in MOREBASE]
+                           + [(d, m, LOGC_COL, "logc") for d, m in LOGC]):
+        f = next((g for g in (Path(f"data/benchmarks/results/{d}/loghub.json"), Path(f"data/benchmarks/results/{d}/loghub_cpu100k.json")) if g.exists()), None)
+        if not f:
+            continue
+        g = json.load(open(f))
+        r, ok = g.get("ratio_pooled") or g["ratio_gm"], bool(g.get("roundtrip"))
+        pts.append(dict(label=m, zip=g["zip_s_per_GB"], unzip=g.get("unzip_s_per_GB"), y=r, color=col, tcolor=darken(col), marker="square", key=key,
+                        tip=f"{m}, t1_loghub (pooled ratio {r:.2f}): zip about {fmt(g['zip_s_per_GB'])}"
+                            + (f", unzip about {fmt(g['unzip_s_per_GB'])}" if g.get("unzip_s_per_GB") else ", no decompressor") + " per GB"
+                            + ("" if ok else ("; decoder does not restore every byte" if g.get("unzip_s_per_GB") else "")) + f"; {g.get('hardware', '')[:80]}"))
     lo_y = min(p["y"] for p in pts)
-    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (estimated)", "compression ratio (higher is better)",
+    panels = [scatter([dict(p, x=p[k]) for p in pts if p.get(k)], k.capitalize(), f"{k.capitalize()} time per GB (estimated)", "compression ratio (higher is better)",
                       tick, 5 if max(p["y"] for p in pts) - lo_y > 20 else 2, xfmt=fmt, bold_first=True) for k in ("zip", "unzip")]
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">{legend_icon(c, mk, key)}{t}</span>'
                   for c, mk, key, t in ((ILOGS_BLUE["v197sgb"], "star", "v197sgb", "ilogs-gpu-v19.7, short-window model: one star per segment length (2K to 16K)"),
                                         (ILOGS_BLUE["v197lgb"], "diamond", "v197lgb", "long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model"),
-                                        (CLASSIC_GRAY, "square", "classical", "classical compressors, 8 logical CPUs (4 physical cores)")))
+                                        (CLASSIC_GRAY, "square", "classical", "classical compressors, 8 logical CPUs (4 physical cores), and cmix v21"),
+                                        (NEURAL_GRAY, "square", "neural", "language model baselines: NNCP, TRACE (one H100), ts_zip (CPU)"),
+                                        (LOGC_COL, "square", "logc", "log compressors (official code; only LogLite-BL restores every byte, Logzip has no decompressor)")))
     # summary: v19.7 per segment on Loghub against the Table 1 mix
     s = P["v197sgb"]; best = 8192 if 8192 in s else max(s)
     lm, ll = s[best], mix.get("v197sgb", {}).get(best)
@@ -2020,7 +2037,7 @@ def fig_loghub():
     jobs = sorted({j for d in P.values() for v in d.values() for j in v["jobs"]}) + sorted({v["job"] for v in C.values()})
     return ('<figure id=fig-2d><figcaption>Fig. 2d. Loghub, never fine-tuned on: compression ratio against estimated zip time (left) and unzip time (right) per GB on one H100, '
             f'for ilogs-gpu-v19.7 (dark blue: short-window model, stars, joined over 2K-16K segments; long-window model, diamonds, 8K-32K, dotted line to the short-window model) '
-            f'and the classical compressors of <a href="#fig-1">Fig. 1</a> (gray). {summ}.</figcaption>'
+            f'and the classical compressors of <a href="#fig-1">Fig. 1</a> with cmix (light gray), the language model baselines NNCP, TRACE and ts_zip (dark gray) and five log compressors on their official code (brown: Logzip, LogReducer, LogShrink, Denum, LogLite-BL; only LogLite-BL&rsquo;s decoder restores every byte, LogReducer, LogShrink and Denum do not, and Logzip, which has no decompressor, is only in the zip panel); all ratios pooled over the 14 files. {summ}.</figcaption>'
             '<div class=sub><b>Data:</b> the 14 systems of <a href="https://github.com/logpai/loghub">Loghub</a> 2.0 (' + systems + '), raw logs from the unofficial upload '
             '<a href="https://huggingface.co/datasets/bolu61/loghub_2">bolu61/loghub_2</a> (the first 8 MB of each, data/loghub/make_sets.py): t1_loghub, 384 KiB per system '
             f'(5.5 MB, one input each; the analogue of Table 1&rsquo;s files) and rate_loghub, 64 MiB of other text of the same systems (1 MiB inputs; Linux, Proxifier and Apache give all they have, 1.7-4.6 MB, the other 11 5.3 MB each). '
