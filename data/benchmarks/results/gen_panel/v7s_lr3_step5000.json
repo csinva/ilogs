@@ -1,0 +1,581 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v7s_lr3/merged_step5000",
+ "name": "v7s_lr3_step5000",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "layers": 13,
+ "kv": {
+  "source": "intfmt.calibrate on this model (as intv3_ref.build)",
+  "k_log2": [
+   -4,
+   -4,
+   -4,
+   -3,
+   -4,
+   -3,
+   -3,
+   -3,
+   -3,
+   -3,
+   -3,
+   -3,
+   -4
+  ],
+  "v_log2_range": [
+   [
+    -7,
+    -5
+   ],
+   [
+    -7,
+    -6
+   ],
+   [
+    -7,
+    -5
+   ],
+   [
+    -6,
+    -4
+   ],
+   [
+    -5,
+    -3
+   ],
+   [
+    -5,
+    -2
+   ],
+   [
+    -4,
+    -2
+   ],
+   [
+    -3,
+    -1
+   ],
+   [
+    -3,
+    -1
+   ],
+   [
+    -2,
+    0
+   ],
+   [
+    -2,
+    0
+   ],
+   [
+    -1,
+    2
+   ],
+   [
+    -1,
+    1
+   ]
+  ]
+ },
+ "manifest_sha256": "2ba6c06bd2c84fc7f0fa00a2cb1694bfac4c37cfe75a08e32b7d467b7739d6bf",
+ "seg_events": 4096,
+ "packed": true,
+ "domains": {
+  "agent": {
+   "sources": {
+    "betterwright": {
+     "bits": 295731.7,
+     "bytes": 602066,
+     "bpb": 0.491195,
+     "events": 107153
+    },
+    "distdebug": {
+     "bits": 175947.6,
+     "bytes": 706141,
+     "bpb": 0.249168,
+     "events": 97972
+    },
+    "harvey_glm": {
+     "bits": 530491.6,
+     "bytes": 703701,
+     "bpb": 0.753859,
+     "events": 125215
+    },
+    "openhands_feedback": {
+     "bits": 163456.9,
+     "bytes": 733183,
+     "bpb": 0.222941,
+     "events": 122473
+    },
+    "ranga_codex": {
+     "bits": 885305.7,
+     "bytes": 256000,
+     "bpb": 3.458226,
+     "events": 121647
+    },
+    "researcharena": {
+     "bits": 195942.0,
+     "bytes": 427263,
+     "bpb": 0.458598,
+     "events": 88239
+    },
+    "swarmworld": {
+     "bits": 5806.5,
+     "bytes": 9930,
+     "bpb": 0.584748,
+     "events": 1330
+    },
+    "swe_smith": {
+     "bits": 183581.3,
+     "bytes": 662744,
+     "bpb": 0.277002,
+     "events": 122888
+    },
+    "tales_cc": {
+     "bits": 225049.4,
+     "bytes": 572731,
+     "bpb": 0.392941,
+     "events": 112245
+    },
+    "tau2_results": {
+     "bits": 42953.4,
+     "bytes": 770397,
+     "bpb": 0.055755,
+     "events": 15509
+    },
+    "toucan": {
+     "bits": 245669.3,
+     "bytes": 599295,
+     "bpb": 0.409931,
+     "events": 79853
+    },
+    "yasha_cc": {
+     "bits": 155198.7,
+     "bytes": 538685,
+     "bpb": 0.288107,
+     "events": 98408
+    }
+   },
+   "bits": 3105134.1,
+   "bytes": 6582136,
+   "bpb": 0.471752
+  },
+  "ra_blind": {
+   "sources": {
+    "claudecode": {
+     "bits": 1143908.9,
+     "bytes": 2999977,
+     "bpb": 0.381306,
+     "events": 386842
+    },
+    "codex": {
+     "bits": 630148.5,
+     "bytes": 3000000,
+     "bpb": 0.210049,
+     "events": 454977
+    },
+    "opencode": {
+     "bits": 2583797.0,
+     "bytes": 3000000,
+     "bpb": 0.861266,
+     "events": 606852
+    }
+   },
+   "bits": 4357854.4,
+   "bytes": 8999977,
+   "bpb": 0.484207
+  },
+  "syslog": {
+   "sources": {
+    "attackmate_robotdog": {
+     "bits": 60213.9,
+     "bytes": 511638,
+     "bpb": 0.117689,
+     "events": 48879
+    },
+    "clp_hive": {
+     "bits": 121656.5,
+     "bytes": 555245,
+     "bpb": 0.219104,
+     "events": 107999
+    },
+    "clp_postgresql": {
+     "bits": 110591.3,
+     "bytes": 767115,
+     "bpb": 0.144165,
+     "events": 121602
+    },
+    "cowrie_honeypot": {
+     "bits": 715187.1,
+     "bytes": 597013,
+     "bpb": 1.197942,
+     "events": 168876
+    },
+    "elastic_examples_logs": {
+     "bits": 360257.9,
+     "bytes": 912597,
+     "bpb": 0.394761,
+     "events": 234925
+    },
+    "logdx_ci": {
+     "bits": 294437.6,
+     "bytes": 625978,
+     "bpb": 0.470364,
+     "events": 213740
+    },
+    "nezha_rca": {
+     "bits": 749310.1,
+     "bytes": 763881,
+     "bpb": 0.980925,
+     "events": 281111
+    },
+    "otrf_security": {
+     "bits": 166879.9,
+     "bytes": 716094,
+     "bpb": 0.233042,
+     "events": 91900
+    }
+   },
+   "bits": 2578534.3,
+   "bytes": 5449561,
+   "bpb": 0.473164
+  },
+  "loghub": {
+   "sources": {
+    "Apache": {
+     "bits": 101992.9,
+     "bytes": 393146,
+     "bpb": 0.259428,
+     "events": 87162
+    },
+    "BGL": {
+     "bits": 70572.1,
+     "bytes": 393114,
+     "bpb": 0.179521,
+     "events": 150898
+    },
+    "Hadoop": {
+     "bits": 114488.9,
+     "bytes": 393062,
+     "bpb": 0.291274,
+     "events": 94796
+    },
+    "HDFS": {
+     "bits": 219350.9,
+     "bytes": 393160,
+     "bpb": 0.557918,
+     "events": 139954
+    },
+    "HealthApp": {
+     "bits": 130733.3,
+     "bytes": 393213,
+     "bpb": 0.332475,
+     "events": 154453
+    },
+    "HPC": {
+     "bits": 95770.7,
+     "bytes": 393164,
+     "bpb": 0.24359,
+     "events": 128450
+    },
+    "Linux": {
+     "bits": 117779.5,
+     "bytes": 393119,
+     "bpb": 0.299603,
+     "events": 125709
+    },
+    "Mac": {
+     "bits": 259274.6,
+     "bytes": 393113,
+     "bpb": 0.659542,
+     "events": 95826
+    },
+    "OpenSSH": {
+     "bits": 47141.7,
+     "bytes": 393209,
+     "bpb": 0.11989,
+     "events": 111608
+    },
+    "OpenStack": {
+     "bits": 171817.7,
+     "bytes": 393031,
+     "bpb": 0.437161,
+     "events": 73438
+    },
+    "Proxifier": {
+     "bits": 67038.5,
+     "bytes": 393107,
+     "bpb": 0.170535,
+     "events": 65712
+    },
+    "Spark": {
+     "bits": 79051.9,
+     "bytes": 393096,
+     "bpb": 0.201101,
+     "events": 103638
+    },
+    "Thunderbird": {
+     "bits": 157451.7,
+     "bytes": 393077,
+     "bpb": 0.400562,
+     "events": 134592
+    },
+    "Zookeeper": {
+     "bits": 41522.2,
+     "bytes": 393203,
+     "bpb": 0.1056,
+     "events": 100408
+    },
+    "clp_hadoop_part1": {
+     "bits": 129512.3,
+     "bytes": 1534951,
+     "bpb": 0.084376,
+     "events": 242330
+    }
+   },
+   "bits": 1803498.9,
+   "bytes": 7038765,
+   "bpb": 0.256224
+  },
+  "enwik8": {
+   "sources": {
+    "enwik8": {
+     "bits": 3946563.8,
+     "bytes": 3998850,
+     "bpb": 0.986925,
+     "events": 939749
+    }
+   },
+   "bits": 3946563.8,
+   "bytes": 3998850,
+   "bpb": 0.986925
+  },
+  "multiling": {
+   "sources": {
+    "fw2b_val": {
+     "bits": 2876744.2,
+     "bytes": 3009190,
+     "bpb": 0.955986,
+     "events": 897457
+    }
+   },
+   "bits": 2876744.2,
+   "bytes": 3009190,
+   "bpb": 0.955986
+  },
+  "fineweb_val": {
+   "sources": {
+    "fineweb_val": {
+     "bits": 4389365.5,
+     "bytes": 4639429,
+     "bpb": 0.9461,
+     "events": 864041
+    }
+   },
+   "bits": 4389365.5,
+   "bytes": 4639429,
+   "bpb": 0.9461
+  },
+  "code_py": {
+   "sources": {
+    "code_networkx": {
+     "bits": 150353.6,
+     "bytes": 255968,
+     "bpb": 0.587392,
+     "events": 55317
+    },
+    "code_numpy": {
+     "bits": 152699.2,
+     "bytes": 255934,
+     "bpb": 0.596635,
+     "events": 56370
+    },
+    "code_pandas": {
+     "bits": 126618.1,
+     "bytes": 255992,
+     "bpb": 0.494617,
+     "events": 53712
+    },
+    "code_sympy": {
+     "bits": 121261.1,
+     "bytes": 255952,
+     "bpb": 0.473765,
+     "events": 56374
+    }
+   },
+   "bits": 550932.0,
+   "bytes": 1023846,
+   "bpb": 0.5381
+  },
+  "code_other": {
+   "sources": {
+    "code2_c": {
+     "bits": 151416.1,
+     "bytes": 255986,
+     "bpb": 0.591502,
+     "events": 65705
+    },
+    "code2_cpp": {
+     "bits": 154002.5,
+     "bytes": 255968,
+     "bpb": 0.601647,
+     "events": 64739
+    },
+    "code2_go": {
+     "bits": 144381.5,
+     "bytes": 256000,
+     "bpb": 0.56399,
+     "events": 67217
+    },
+    "code2_java": {
+     "bits": 100737.9,
+     "bytes": 255911,
+     "bpb": 0.393644,
+     "events": 50624
+    },
+    "code2_javascript": {
+     "bits": 126098.4,
+     "bytes": 255981,
+     "bpb": 0.492608,
+     "events": 56678
+    },
+    "code2_typescript": {
+     "bits": 125449.6,
+     "bytes": 255986,
+     "bpb": 0.490064,
+     "events": 54799
+    }
+   },
+   "bits": 802086.0,
+   "bytes": 1535832,
+   "bpb": 0.522249
+  },
+  "json": {
+   "sources": {
+    "sample_airbnb.listingsAndReviews": {
+     "bits": 198280.1,
+     "bytes": 217038,
+     "bpb": 0.913573,
+     "events": 51404
+    },
+    "sample_analytics.accounts": {
+     "bits": 64037.5,
+     "bytes": 243329,
+     "bpb": 0.263172,
+     "events": 75069
+    },
+    "sample_analytics.customers": {
+     "bits": 223687.0,
+     "bytes": 213027,
+     "bpb": 1.050041,
+     "events": 69718
+    },
+    "sample_analytics.transactions": {
+     "bits": 374419.9,
+     "bytes": 252725,
+     "bpb": 1.481531,
+     "events": 93911
+    },
+    "sample_geospatial.shipwrecks": {
+     "bits": 73526.1,
+     "bytes": 255917,
+     "bpb": 0.287304,
+     "events": 81297
+    },
+    "sample_mflix.comments": {
+     "bits": 201520.2,
+     "bytes": 255683,
+     "bpb": 0.788164,
+     "events": 83025
+    },
+    "sample_mflix.embedded_movies": {
+     "bits": 1391623.8,
+     "bytes": 255410,
+     "bpb": 5.448588,
+     "events": 159191
+    },
+    "sample_mflix.movies": {
+     "bits": 236243.4,
+     "bytes": 254850,
+     "bpb": 0.92699,
+     "events": 69292
+    },
+    "sample_mflix.theaters": {
+     "bits": 150708.4,
+     "bytes": 255879,
+     "bpb": 0.588983,
+     "events": 79950
+    },
+    "sample_restaurants.neighborhoods": {
+     "bits": 469743.5,
+     "bytes": 251283,
+     "bpb": 1.86938,
+     "events": 120297
+    },
+    "sample_restaurants.restaurants": {
+     "bits": 112708.4,
+     "bytes": 255715,
+     "bpb": 0.440758,
+     "events": 82930
+    },
+    "sample_supplies.sales": {
+     "bits": 89315.0,
+     "bytes": 255541,
+     "bpb": 0.349513,
+     "events": 63227
+    },
+    "sample_training.companies": {
+     "bits": 129699.6,
+     "bytes": 224406,
+     "bpb": 0.577968,
+     "events": 54057
+    },
+    "sample_training.grades": {
+     "bits": 233400.1,
+     "bytes": 255744,
+     "bpb": 0.912632,
+     "events": 86687
+    },
+    "sample_training.inspections": {
+     "bits": 133755.0,
+     "bytes": 255820,
+     "bpb": 0.522848,
+     "events": 71554
+    },
+    "sample_training.posts": {
+     "bits": 62504.7,
+     "bytes": 243918,
+     "bpb": 0.256253,
+     "events": 14155
+    },
+    "sample_training.routes": {
+     "bits": 41959.5,
+     "bytes": 255950,
+     "bpb": 0.163936,
+     "events": 85443
+    },
+    "sample_training.trips": {
+     "bits": 110900.9,
+     "bytes": 255748,
+     "bpb": 0.433633,
+     "events": 72988
+    },
+    "sample_training.zips": {
+     "bits": 162632.9,
+     "bytes": 255883,
+     "bpb": 0.635575,
+     "events": 101023
+    },
+    "sample_weatherdata.data": {
+     "bits": 55507.7,
+     "bytes": 255489,
+     "bpb": 0.21726,
+     "events": 36078
+    }
+   },
+   "bits": 4516173.7,
+   "bytes": 4969355,
+   "bpb": 0.908805
+  }
+ },
+ "cut": "segments of seg_events pair events of the manifest; a model without token pairs codes the same segments unpacked (original tokens), as quality_diag --cut ev",
+ "seconds": 145
+}
