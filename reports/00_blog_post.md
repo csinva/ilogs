@@ -174,11 +174,14 @@ pass, which vLLM already does well, and unzip decodes one token at a time, which
 group of changes reverted to what ilogs-v0.5 used.
 
 Each line varies the segment length, 2K to 16K events (512 to 8,192 tokens for ilogs-v0.5); longer segments
-raise the ratio and cost time. Each ablation multiplies the ilogs-v1 points by the change in ratio, zip and unzip time
+raise the ratio and cost time. ilogs-v1's upper part, joined by a dotted line, is the model whose attention looks
+further back, at 8K to 32K events; the ablations are of the main model, the lower part. Each ablation multiplies the ilogs-v1 points by the change in ratio, zip and unzip time
 measured between that ablation and ilogs-v1 in the same job, on 64 MB of agent logs and 64 MB of Wikipedia (weighted 3/4
 and 1/4). The base model runs in our engine with integer weights it was not trained for, which costs it 1 to 5% in bits,
 so its ratio here is slightly low. No custom kernels compares ilogs-v0.5 (the base model in vLLM) with the base model in
-our engine without the compression engine, at the same segment length (16K uses the 8K factor), and keeps the ratio.
+our engine without the compression engine at 8K, and applies that one factor at every length, keeping the ratio:
+on the base model the factor changes with length (unzip 2.2× at 2K, 1.8× at 8K) because both engines' costs grow with
+segment length at different rates, which does not carry over to our model, whose time hardly depends on length.
 ilogs-v0.5 is measured directly. Every round trip restored its input exactly. One H100 per job.
 :::
 

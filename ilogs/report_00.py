@@ -298,10 +298,10 @@ def ablation_chart(overview):
                 if k in ab and k in v05k:
                     v = v05k[k]
                     meas[k] = (1.0, v["zip"] / (q["zip"] * ab[k][1]), v["unzip"] / (q["unzip"] * ab[k][2]))
-            for q in ours:  # no ilogs-v0.5 run at this length (16K): the 8K factor
-                k = int(q["src"][1].split()[-1][:-1])
-                if k not in meas and 8 in meas:
-                    meas[k] = meas[8]
+            # One factor for every length, the one at 8K: on the base model both engines' costs grow with segment length, at
+            # different rates (vLLM's zip barely changes), so per-length factors (unzip 2.2x at 2K to 1.8x at 8K) do not carry
+            # over to our windowed model, whose time hardly depends on length, and would bend the curve backwards.
+            meas = {int(q["src"][1].split()[-1][:-1]): meas[8] for q in ours} if 8 in meas else {}
         fac = {int(p["src"][1].split()[-1][:-1]): ((1 / meas[k][0], meas[k][1], meas[k][2]) if (k := int(p["src"][1].split()[-1][:-1])) in meas
                                                    else (math.exp(lr), math.exp(-lz), math.exp(-lu))) for p in ours}
         f8 = fac[8]  # the text's numbers: 8K
@@ -315,9 +315,13 @@ def ablation_chart(overview):
                             tbold=False, key=key, group=(key,), glabel=name, parts=None, lpos="right", gany=True,
                             tip=f'{"Measured" if m else "Estimate"}, {what}, {seg} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
+    for p in (p for p in overview if p["src"][0] == "v197lgb"):  # the curve's upper part: the long-window model (8K-32K),
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=None, label=None, marker="circle", mr=6, noleader=True,  # one label (the lower part's); not ablated
+                        tip=f'ilogs-v1 (ours), long-window model, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
+                            f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for p in v05:
         pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three reverted, measured)", marker="circle", mr=5, gany=True, lpos="right"))
-    pts = [{k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # no dotted joins between curves (Fig. 1's)
+    pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # Fig. 1's dotted join only within ilogs-v1
     chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")
     return f'<div class="benchmark-hero">{chart}</div>', factors
