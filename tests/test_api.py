@@ -153,6 +153,17 @@ def test_split_join_fuzz():
             sp[0].encode("utf-8")  # no surrogates left: valid UTF-8 text
 
 
+def test_selftest_entries():
+    """each stored self-test entry still matches its version (else a redefined version silently loses its check)"""
+    for name, (ident, shas) in api.SELFTEST.items():
+        assert len(ident) == 16 and all(len(h) == 16 for h in shas), name
+        try:
+            api._paths(name)
+        except FileNotFoundError:
+            continue  # weights not on this machine
+        assert api._identity(name) == ident, f"{name} changed since its self-test hashes were measured: re-measure them"
+
+
 def test_selftest_text_fixed():
     t = api._selftest_text()
     assert len(t) > 15000 and t == api._selftest_text() and "\u65e5" in t

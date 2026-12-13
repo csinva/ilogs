@@ -58,9 +58,15 @@ MAX_PATCH = 0.01  # a frame with more non-UTF-8 bytes than this fraction goes to
 MIN_FREE_GB = 12  # free GPU memory the coder needs (weights, kernels and a few hundred KV slots)
 ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH"}
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
-# known-answer self-test: sha256 prefixes of the archives of _selftest_text() per coder (H100), one per archive path
-# (each size tier, then the default path), measured on H100 2026-12-12; None: round trip only
-SELFTEST = {"ilogs-gpu-v20": ("f9ffc32a8fc03755", "718dcf887c15d217"), "ilogs-gpu-v20-12-layer": ("593148a7eb05b6c7", "37a8350244a26748"), "ilogs-gpu-v19.10": ("360f0fb2067fa48d", "0b78c4e1c2b4eb60"), "ilogs-gpu-v19.9": ("0b78c4e1c2b4eb60",)}
+# known-answer self-test, measured on H100 2026-12-12/13: coder -> (_identity: hash of its weights and its versions.py entry,
+# sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path). An
+# entry whose identity no longer matches (a version redefined) is ignored, and the self-test then checks the round trip only.
+SELFTEST = {
+    "ilogs-gpu-v20": ("cd886ed225400700", ("f9ffc32a8fc03755", "718dcf887c15d217")),
+    "ilogs-gpu-v20-12-layer": ("cac279743afa19af", ("593148a7eb05b6c7", "37a8350244a26748")),
+    "ilogs-gpu-v19.10": ("ecf513a699ac4b83", ("360f0fb2067fa48d", "0b78c4e1c2b4eb60")),
+    "ilogs-gpu-v19.9": ("009a005ac70c30b4", ("0b78c4e1c2b4eb60",)),
+}
 MODEL, XZ = 0, 1
 
 
@@ -152,6 +158,14 @@ def _ids(name):
     return _sha8(imodel), _sha8(model / "tokenizer.json")
 
 
+def _identity(name):
+    """16 hex digits identifying a coder version: its integer weights and its versions.py entry (paths excluded)"""
+    from .versions import VERSIONS
+    v = {k: x for k, x in VERSIONS[name].items() if k != "model"}
+    v["coder"] = {k: x for k, x in v["coder"].items() if k != "int_model"}
+    return hashlib.sha256(_ids(name)[0] + repr(v).encode()).hexdigest()[:16]
+
+
 def _check_env():
     flags = sorted(k for k in os.environ if k.startswith("ILOGS_") and k not in ALLOWED_ENV)
     if flags and os.environ.get("ILOGS_RESEARCH") != "1":
@@ -196,7 +210,7 @@ def _selftest_text():
 def _selftest(name, coder, opts):
     from . import gb_archive
     import torch
-    key = f"{name}|{_env_text()}|cuda {torch.version.cuda}|{SELFTEST.get(name)}"
+    key = f"{name}|{_env_text()}|cuda {torch.version.cuda}|{SELFTEST.get(name)}|{_identity(name)}"
     if _cache("selftest.json").get(key) == "ok":
         return
     text = _selftest_text()
@@ -209,7 +223,8 @@ def _selftest(name, coder, opts):
             got = None
             break
         got.append(hashlib.sha256(blob).hexdigest()[:16])
-    want = SELFTEST.get(name)
+    entry = SELFTEST.get(name)
+    want = entry[1] if entry and entry[0] == _identity(name) else None
     if got is None or (want is not None and tuple(got) != tuple(want)):
         why = "round trip differs" if got is None else f"archives {got} != expected {list(want)}"
         raise RuntimeError(f"ilogs self-test failed for {name} on this machine ({_env_text()}): {why}; archives written "
