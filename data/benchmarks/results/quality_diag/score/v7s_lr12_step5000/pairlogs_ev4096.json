@@ -1,0 +1,54 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v7s_lr12/merged_step5000",
+ "name": "v7s_lr12_step5000",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 1666,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6816516,
+ "bits": 18474752.6,
+ "bpb": 0.54846,
+ "by_position": {
+  "0-64": {
+   "events": 106546,
+   "bits_per_event": 5.06258
+  },
+  "64-256": {
+   "events": 319622,
+   "bits_per_event": 3.17936
+  },
+  "256-1024": {
+   "events": 1278524,
+   "bits_per_event": 2.7496
+  },
+  "1024-2048": {
+   "events": 1704620,
+   "bits_per_event": 2.60233
+  },
+  "2048-4096": {
+   "events": 3407204,
+   "bits_per_event": 2.632
+  }
+ },
+ "seconds": 103
+}
