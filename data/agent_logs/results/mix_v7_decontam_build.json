@@ -1,0 +1,111 @@
+{
+ "rule": {
+  "hcompany_cu": "drop_any (documents sharing any 32-token window with any Loghub file held)",
+  "ra": "cut_any: every window matched in researcharena + blind cohort cut with 64 tokens per side, cut edges widened to whole lines in documents v6 hoisted (else a newline joins the spans), kept spans >= 64 tokens joined in order as the document's text (one document per session, prepare_zip.zip_tokens with the parent's dedup setting); pieces = kept spans"
+ },
+ "root": "/data20/chandan.singh/data/agent_logs/tokens/qwen3_zip32",
+ "sources": {
+  "hcompany_cu": {
+   "docs_in": 7366,
+   "docs_dropped": 158,
+   "docs_cut": 0,
+   "pieces": 0,
+   "pieces_dropped_short": 0,
+   "min_tokens_in": 194515811,
+   "min_tokens_removed": 6838911,
+   "zip_tokens_in": 171154878,
+   "zip_tokens_out": 165311695,
+   "train": {
+    "docs_in": 7332,
+    "zip_tokens_in": 170386424,
+    "zip_tokens_out": 164578300,
+    "min_tokens_removed": 6792586
+   },
+   "dup_sha1_rows": 0
+  },
+  "posttrainbench": {
+   "docs_in": 83,
+   "docs_dropped": 0,
+   "docs_cut": 83,
+   "pieces": 10754,
+   "pieces_dropped_short": 1126,
+   "min_tokens_in": 615948864,
+   "min_tokens_removed": 3473846,
+   "zip_tokens_in": 371413036,
+   "zip_tokens_out": 369642556,
+   "train": {
+    "docs_in": 76,
+    "zip_tokens_in": 363781632,
+    "zip_tokens_out": 362209225,
+    "min_tokens_removed": 2911691
+   },
+   "dup_sha1_rows": 0
+  },
+  "swe_chat": {
+   "docs_in": 919,
+   "docs_dropped": 2,
+   "docs_cut": 857,
+   "pieces": 76528,
+   "pieces_dropped_short": 154,
+   "min_tokens_in": 627878542,
+   "min_tokens_removed": 154870304,
+   "zip_tokens_in": 352834106,
+   "zip_tokens_out": 247136996,
+   "train": {
+    "docs_in": 854,
+    "zip_tokens_in": 338190004,
+    "zip_tokens_out": 237362885,
+    "min_tokens_removed": 147397182
+   },
+   "dup_sha1_rows": 0
+  },
+  "naturebench": {
+   "docs_in": 2102,
+   "docs_dropped": 9,
+   "docs_cut": 117,
+   "pieces": 327,
+   "pieces_dropped_short": 0,
+   "min_tokens_in": 63012912,
+   "min_tokens_removed": 6150170,
+   "zip_tokens_in": 42231540,
+   "zip_tokens_out": 39841353,
+   "train": {
+    "docs_in": 2070,
+    "zip_tokens_in": 42132166,
+    "zip_tokens_out": 39741979,
+    "min_tokens_removed": 6150170
+   },
+   "dup_sha1_rows": 0
+  }
+ },
+ "seconds": 645,
+ "pruned": {
+  "rule": "after the cut: _dc documents with any full 32-token window in the target, in zip32 tokens, dropped",
+  "sources": {
+   "posttrainbench_dc": {
+    "docs_dropped": 1,
+    "train_docs_dropped": 1,
+    "zip_tokens_dropped": 2704303,
+    "train_zip_tokens_dropped": 2704303,
+    "min_tokens_dropped": 5290414,
+    "train_min_tokens_dropped": 5290414
+   },
+   "swe_chat_dc": {
+    "docs_dropped": 35,
+    "train_docs_dropped": 33,
+    "zip_tokens_dropped": 42864287,
+    "train_zip_tokens_dropped": 42676932,
+    "min_tokens_dropped": 85967119,
+    "train_min_tokens_dropped": 85621876
+   },
+   "naturebench_dc": {
+    "docs_dropped": 38,
+    "train_docs_dropped": 38,
+    "zip_tokens_dropped": 9184459,
+    "train_zip_tokens_dropped": 9184459,
+    "min_tokens_dropped": 10739836,
+    "train_min_tokens_dropped": 10739836
+   }
+  }
+ }
+}

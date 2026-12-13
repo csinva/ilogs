@@ -1,0 +1,82 @@
+{
+ "rule": "every 32-token window of every training document (split 0, not secret) of tokens/qwen3_zip32/<source>; hits on: panel_sampled = the leak audit's 1/16-sampled DEV-panel hashes of the matching domain (gen_panel_leak_full method; loghub for hcompany_cu, ra_blind for the ra sources), panel_all = every window of those panel texts, target = the filter's full target (all Loghub files held / researcharena + blind cohort)",
+ "panel_windows": {
+  "loghub": 2122868,
+  "ra_blind": 1890820
+ },
+ "sources": {
+  "hcompany_cu_dc": {
+   "docs": 7175,
+   "tokens": 164578300,
+   "windows": 164355875,
+   "panel_sampled": 0,
+   "panel_all": 0,
+   "target": 0,
+   "docs_hit_target": 0
+  },
+  "posttrainbench_dc": {
+   "docs": 75,
+   "tokens": 359504922,
+   "windows": 359502597,
+   "panel_sampled": 0,
+   "panel_all": 0,
+   "target": 0,
+   "docs_hit_target": 0
+  },
+  "swe_chat_dc": {
+   "docs": 820,
+   "tokens": 194685953,
+   "windows": 194660533,
+   "panel_sampled": 0,
+   "panel_all": 0,
+   "target": 0,
+   "docs_hit_target": 0
+  },
+  "naturebench_dc": {
+   "docs": 2023,
+   "tokens": 30557520,
+   "windows": 30494807,
+   "panel_sampled": 0,
+   "panel_all": 0,
+   "target": 0,
+   "docs_hit_target": 0
+  },
+  "hcompany_cu": {
+   "docs": 7332,
+   "tokens": 170386424,
+   "windows": 170159132,
+   "panel_sampled": 49304,
+   "panel_all": 841694,
+   "target": 1368400,
+   "docs_hit_target": 157
+  },
+  "posttrainbench": {
+   "docs": 76,
+   "tokens": 363781632,
+   "windows": 363779276,
+   "panel_sampled": 5758,
+   "panel_all": 84401,
+   "target": 420164,
+   "docs_hit_target": 76
+  },
+  "swe_chat": {
+   "docs": 854,
+   "tokens": 338190004,
+   "windows": 338163530,
+   "panel_sampled": 20466,
+   "panel_all": 454738,
+   "target": 2106307,
+   "docs_hit_target": 802
+  },
+  "naturebench": {
+   "docs": 2070,
+   "tokens": 42132166,
+   "windows": 42067996,
+   "panel_sampled": 0,
+   "panel_all": 0,
+   "target": 4700,
+   "docs_hit_target": 116
+  }
+ },
+ "seconds": 182
+}

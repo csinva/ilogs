@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # il02-gen-decontam (CPU only, 2026-12-13): mix v7 decontamination dry run, data/agent_logs/decontam_v7.py targets + scan.
 # Submit: sbatch reports/slurm_scripts/il02_gen_decontam.sbatch (one job, 88 CPUs = half a node)
+# Mix v7 build (il02-v7data, 2026-12-13): CMDS="build prune verify" sbatch --job-name=il02-v7data-build reports/slurm_scripts/il02_gen_decontam.sbatch
 #SBATCH --job-name=il02-gen-leak-decontam
 #SBATCH --partition=P4
 #SBATCH --nodes=1

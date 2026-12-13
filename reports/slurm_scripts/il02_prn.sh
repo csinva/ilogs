@@ -52,6 +52,9 @@ print("WG='%s'" % ",".join(str(b) for b in (1, 6, 11, 21) if b in c["ilogs_kept_
 EOF
 )"
 NODES=${NODES:-2}
+# CACHE_ONLY=1 without NAME (2026-12-13): OUT = a fresh cache_only_<job> dir, never the run's (train.py writes args.json / train.out
+# to OUT even for --data-cache-only; a v7 cache job overwrote prn13_heal/args.json, since rebuilt)
+[ "${CACHE_ONLY:-0}" = 1 ] && [ -z "${NAME:-}" ] && NAME=cache_only_${JOB:-il02-prn$ARM}
 export MIX_VERSION=${MIX:-v5} MIX_TOKENS=${MIX_TOKENS:-11.8e9} TEACHER_MODEL=$V19 TEACHER_PACKED=1 K4=0 QAT_EXTRA=n=s8,d=b128 \
        SPLICE_RATE=1.0 SPLICE_CTX=8192 CUTS=logu:5120:5120 SEED=${SEED:-51} PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg \
        PAIR_INIT=untied PAIR_LR_MULT=3 PAIR_SEG_EVENTS=4096 SAVE_EVERY=${SAVE_EVERY:-500} LR=${LR:-3e-5} WARMUP=100 \
