@@ -1514,6 +1514,7 @@
  "fin_panel.json": {
   "file": "fin_panel.json",
   "arm": "ilogs-gpu-v21-cand-final-eng",
+  "control": "ilogs-gpu-v21-cand-w53b-v203",
   "jobs": [
    "2684862"
   ],
@@ -1796,5 +1797,394 @@
    "all_deterministic": true
   },
   "types_done": 11
+ },
+ "fin_v7s.json": {
+  "file": "fin_v7s.json",
+  "arm": "ilogs-gpu-v21-cand-v7s",
+  "control": "ilogs-gpu-v21-cand-final-eng-xz",
+  "jobs": [
+   "2687237",
+   "2687409"
+  ],
+  "types": {
+   "code": {
+    "files": 11,
+    "same_frames": 0,
+    "control": {
+     "ratio": 15.43947396662693,
+     "J": 88.80762983254712,
+     "zip": 16.324445962905884,
+     "unzip": 65.50163853168488
+    },
+    "arm": {
+     "ratio": 15.475637907141264,
+     "J": 88.62364325047383,
+     "zip": 16.25267517566681,
+     "unzip": 65.41147685050964
+    },
+    "ratio_d": 0.0023423039277441493,
+    "J_d": -0.0020717429619527827,
+    "zip_d": -0.00439652208731367,
+    "unzip_d": -0.0013764797827403585,
+    "exact": true,
+    "deterministic": true
+   },
+   "json": {
+    "files": 6,
+    "same_frames": 0,
+    "control": {
+     "ratio": 14.253236523275282,
+     "J": 77.24996122760673,
+     "zip": 9.651530623435974,
+     "unzip": 48.551737785339355
+    },
+    "arm": {
+     "ratio": 14.290240219236264,
+     "J": 75.43492201719788,
+     "zip": 9.500412344932556,
+     "unzip": 47.32020139694214
+    },
+    "ratio_d": 0.0025961609421520926,
+    "J_d": -0.023495665001838417,
+    "zip_d": -0.015657441746749545,
+    "unzip_d": -0.025365444051501873,
+    "exact": true,
+    "deterministic": true
+   },
+   "csv": {
+    "files": 4,
+    "same_frames": 0,
+    "control": {
+     "ratio": 9.899293340968036,
+     "J": 97.4811867867024,
+     "zip": 18.365865111351013,
+     "unzip": 63.91015934944153
+    },
+    "arm": {
+     "ratio": 9.92858851270548,
+     "J": 95.42407672975231,
+     "zip": 17.88907504081726,
+     "unzip": 62.66855275630951
+    },
+    "ratio_d": 0.002959319491645518,
+    "J_d": -0.02110263656772282,
+    "zip_d": -0.02596066494243565,
+    "unzip_d": -0.019427374391969288,
+    "exact": true,
+    "deterministic": true
+   },
+   "multiling": {
+    "files": 6,
+    "same_frames": 0,
+    "control": {
+     "ratio": 7.698221593737473,
+     "J": 119.35885406061972,
+     "zip": 12.121652126312256,
+     "unzip": 60.542844414711
+    },
+    "arm": {
+     "ratio": 7.7135864011659,
+     "J": 119.73380759456168,
+     "zip": 12.273524641990662,
+     "unzip": 60.5964812040329
+    },
+    "ratio_d": 0.0019958905107286817,
+    "J_d": 0.003141396898394655,
+    "zip_d": 0.01252902773449005,
+    "unzip_d": 0.0008859311094551181,
+    "exact": true,
+    "deterministic": true
+   },
+   "logs": {
+    "files": 3,
+    "same_frames": 0,
+    "control": {
+     "ratio": 20.254513945421483,
+     "J": 54.608137333197185,
+     "zip": 7.9815850257873535,
+     "unzip": 38.51943814754486
+    },
+    "arm": {
+     "ratio": 20.29371511044385,
+     "J": 53.514458200643546,
+     "zip": 7.8747053146362305,
+     "unzip": 37.68441140651703
+    },
+    "ratio_d": 0.0019354285730084353,
+    "J_d": -0.02002776849685317,
+    "zip_d": -0.013390787770325097,
+    "unzip_d": -0.02167806129023342,
+    "exact": true,
+    "deterministic": true
+   },
+   "docs": {
+    "files": 3,
+    "same_frames": 0,
+    "control": {
+     "ratio": 11.646886931965344,
+     "J": 78.85825420169893,
+     "zip": 8.314983129501343,
+     "unzip": 42.78781616687775
+    },
+    "arm": {
+     "ratio": 11.683872177654663,
+     "J": 78.86964760478863,
+     "zip": 8.259165287017822,
+     "unzip": 42.86242115497589
+    },
+    "ratio_d": 0.0031755477584152203,
+    "J_d": 0.00014447952475027392,
+    "zip_d": -0.00671292311892735,
+    "unzip_d": 0.0017436035484301726,
+    "exact": true,
+    "deterministic": true
+   },
+   "chat": {
+    "files": 6,
+    "same_frames": 0,
+    "control": {
+     "ratio": 13.814787384585737,
+     "J": 85.13768457805678,
+     "zip": 10.470692038536072,
+     "unzip": 62.138532757759094
+    },
+    "arm": {
+     "ratio": 13.838501311551113,
+     "J": 84.80280348637687,
+     "zip": 10.518537640571594,
+     "unzip": 61.7872793674469
+    },
+    "ratio_d": 0.0017165611243381562,
+    "J_d": -0.003933406144876694,
+    "zip_d": 0.004569478489046652,
+    "unzip_d": -0.0056527467695692835,
+    "exact": true,
+    "deterministic": true
+   },
+   "binary": {
+    "files": 8,
+    "same_frames": 1,
+    "control": {
+     "ratio": 2.2221280757860495,
+     "J": 102.39588323416783,
+     "zip": 11.10911250114441,
+     "unzip": 48.78182411193848
+    },
+    "arm": {
+     "ratio": 2.2225012893266616,
+     "J": 101.25690323377154,
+     "zip": 11.185303926467896,
+     "unzip": 47.99949562549591
+    },
+    "ratio_d": 0.000167953208763727,
+    "J_d": -0.011123298754028732,
+    "zip_d": 0.00685846194424955,
+    "unzip_d": -0.016037294641696342,
+    "exact": true,
+    "deterministic": true
+   },
+   "repetitive": {
+    "files": 3,
+    "same_frames": 0,
+    "control": {
+     "ratio": 86.0327154030917,
+     "J": 26.236437314899305,
+     "zip": 6.365144371986389,
+     "unzip": 25.34684979915619
+    },
+    "arm": {
+     "ratio": 85.99422975901241,
+     "J": 25.366270007848026,
+     "zip": 5.933236837387085,
+     "unzip": 24.771145462989807
+    },
+    "ratio_d": -0.0004473373169610051,
+    "J_d": -0.03316636693493147,
+    "zip_d": -0.06785510419844842,
+    "unzip_d": -0.022713052735474304,
+    "exact": true,
+    "deterministic": true
+   },
+   "minified": {
+    "files": 6,
+    "same_frames": 0,
+    "control": {
+     "ratio": 10.274421367890312,
+     "J": 96.02614955564644,
+     "zip": 16.48380196094513,
+     "unzip": 86.63679194450378
+    },
+    "arm": {
+     "ratio": 10.315161276630917,
+     "J": 95.08627908792394,
+     "zip": 16.284361600875854,
+     "unzip": 85.83454442024231
+    },
+    "ratio_d": 0.0039651779192086956,
+    "J_d": -0.00978765130198056,
+    "zip_d": -0.012099172299073091,
+    "unzip_d": -0.009259894165695393,
+    "exact": true,
+    "deterministic": true
+   },
+   "short": {
+    "files": 44,
+    "same_frames": 12,
+    "control": {
+     "ratio": 19.353351067510264,
+     "J": 52.0700059319281,
+     "zip": 57.974355936050415,
+     "unzip": 248.50950074195862
+    },
+    "arm": {
+     "ratio": 19.37781344576553,
+     "J": 50.48672584476376,
+     "zip": 52.083897829055786,
+     "unzip": 245.90630745887756
+    },
+    "ratio_d": 0.0012639866951171808,
+    "J_d": -0.030406758340573048,
+    "zip_d": -0.10160454587011192,
+    "unzip_d": -0.010475226401038484,
+    "exact": true,
+    "deterministic": true
+   },
+   "ref": {
+    "files": 2,
+    "same_frames": 0,
+    "control": {
+     "ratio": 9.903505336336043,
+     "J": 71.36405576241863,
+     "zip": 9.084627032279968,
+     "unzip": 48.86416435241699
+    },
+    "arm": {
+     "ratio": 9.916028826084423,
+     "J": 70.0240595090555,
+     "zip": 8.729812860488892,
+     "unzip": 48.167726039886475
+    },
+    "ratio_d": 0.0012645512192972497,
+    "J_d": -0.01877690721256331,
+    "zip_d": -0.03905654800470426,
+    "unzip_d": -0.014252537043459523,
+    "exact": true,
+    "deterministic": true
+   }
+  },
+  "files_changed": [
+   "code/code2_c.txt",
+   "code/code2_cpp.txt",
+   "code/code2_go.txt",
+   "code/code2_java.txt",
+   "code/code2_javascript.txt",
+   "code/code2_typescript.txt",
+   "code/code_numpy.py.txt",
+   "code/cpython_c.txt",
+   "code/cpython_misc.txt",
+   "code/cpython_py.txt",
+   "code/rust_book_rs.txt",
+   "json/gharchive_8m.jsonl",
+   "json/gharchive_compact_2m.jsonl",
+   "json/gharchive_pretty.json",
+   "json/sample_guides.planets.jsonl",
+   "json/sample_mflix.sessions.jsonl",
+   "json/sample_mflix.users.jsonl",
+   "csv/ghcn_2026_6m.csv",
+   "csv/pageviews_4m.txt",
+   "csv/tatoeba_deu_2m.tsv",
+   "csv/usgs_all_month.csv",
+   "multiling/tatoeba_jpn_1m.tsv",
+   "multiling/wikinews_ar.txt",
+   "multiling/wikinews_de.txt",
+   "multiling/wikinews_ja.txt",
+   "multiling/wikinews_ko.txt",
+   "multiling/wikinews_zh.txt",
+   "logs/clp_hadoop_part1.log",
+   "logs/deepresearchgym_logs.log",
+   "logs/zeek_iscx2017.log",
+   "docs/cpython_doc.rst",
+   "docs/peps.rst",
+   "docs/rust_book.md",
+   "chat/amongus_x.txt",
+   "chat/nebius_openhands.txt",
+   "chat/oasst2_4m.jsonl",
+   "chat/openhands_evals.txt",
+   "chat/swarmworld_repl.txt",
+   "chat/ubuntu_irc.txt",
+   "binary/agent_with_b64.txt",
+   "binary/agent_with_b64_blobs_only.txt",
+   "binary/agent_with_b64_text_only.txt",
+   "binary/b64_png.txt",
+   "binary/b64_random.txt",
+   "binary/b64_zip.txt",
+   "binary/hexdump_random.txt",
+   "repetitive/block100k_x80.log",
+   "repetitive/one_line.txt",
+   "repetitive/template_counter.log",
+   "minified/bundle_misc.min.js",
+   "minified/echarts.min.js",
+   "minified/one_line.json",
+   "minified/plotly.min.js",
+   "minified/tex-mml-chtml.min.js",
+   "minified/tf.min.js",
+   "short/chat_1000.txt",
+   "short/chat_10000.txt",
+   "short/chat_1048575.txt",
+   "short/chat_1048577.txt",
+   "short/chat_4194303.txt",
+   "short/chat_4194305.txt",
+   "short/chat_65535.txt",
+   "short/chat_65536.txt",
+   "short/chat_65537.txt",
+   "short/code_1000.txt",
+   "short/code_10000.txt",
+   "short/code_1048575.txt",
+   "short/code_1048577.txt",
+   "short/code_4194303.txt",
+   "short/code_4194305.txt",
+   "short/code_65535.txt",
+   "short/code_65536.txt",
+   "short/code_65537.txt",
+   "short/crlf_1m.txt",
+   "short/invalid_utf8_1pct.txt",
+   "short/log_1000.txt",
+   "short/log_10000.txt",
+   "short/log_1048575.txt",
+   "short/log_1048577.txt",
+   "short/log_33554431.txt",
+   "short/log_33554433.txt",
+   "short/log_4194303.txt",
+   "short/log_4194305.txt",
+   "short/log_65535.txt",
+   "short/log_65536.txt",
+   "short/log_65537.txt",
+   "short/no_trailing_newline.txt",
+   "ref/enwik8_8m.txt",
+   "ref/pairlogs.txt"
+  ],
+  "gate": {
+   "type_mean_ratio_d": 0.0019700902576509863,
+   "type_mean_J_d": -0.013802674371055706,
+   "worst_type_ratio_d": -0.0004473373169610051,
+   "worst_type_J_d": 0.003141396898394655,
+   "all_exact": true,
+   "all_deterministic": true,
+   "bar": {
+    "type-mean ratio >= +0.5%": false,
+    "no type ratio < -0.2%": true,
+    "type-mean J <= +3%": true,
+    "no type J > +10%": true,
+    "all exact": true,
+    "deterministic": true
+   },
+   "bar_pass": false
+  },
+  "types_done": 11,
+  "pad_check": {
+   "pad": 9,
+   "type_mean_ratio_d": 0.0019183396298114214,
+   "worst_type_ratio_d": -0.0005580838028486079
+  }
  }
 }

@@ -377,6 +377,26 @@ Full DEV panel, **ilogs-gpu-v21-cand-final-eng** vs ilogs-gpu-v21-cand-w53b-v203
 | Very short / tier edges | 44 | 44/44 | 19.274 | +0.00% | 37.1 | -11.3% | -1.2% | -3.3% |
 | Reference (Fig. 2a sets) | 2 | 2/2 | 9.904 | +0.00% | 57.6 | +1.7% | +0.1% | +0.4% |
 
+Full DEV panel, **ilogs-gpu-v21-cand-v7s** vs ilogs-gpu-v21-cand-final-eng-xz in one job (jobs 2687237, 2687409; fin_v7s.json; per file the order control, arm, arm, control; each arm's times the mean of its two reps): type-mean ratio +0.20%, type-mean J -1.4%, worst type ratio -0.04%, worst type J +0.3%; all exact: yes; both zips of every arm the same archive: yes. Files whose archive (past the coder name) differs: code/code2_c.txt, code/code2_cpp.txt, code/code2_go.txt, code/code2_java.txt, code/code2_javascript.txt, code/code2_typescript.txt, code/code_numpy.py.txt, code/cpython_c.txt, code/cpython_misc.txt, code/cpython_py.txt, code/rust_book_rs.txt, json/gharchive_8m.jsonl, json/gharchive_compact_2m.jsonl, json/gharchive_pretty.json, json/sample_guides.planets.jsonl, json/sample_mflix.sessions.jsonl, json/sample_mflix.users.jsonl, csv/ghcn_2026_6m.csv, csv/pageviews_4m.txt, csv/tatoeba_deu_2m.tsv, csv/usgs_all_month.csv, multiling/tatoeba_jpn_1m.tsv, multiling/wikinews_ar.txt, multiling/wikinews_de.txt, multiling/wikinews_ja.txt, multiling/wikinews_ko.txt, multiling/wikinews_zh.txt, logs/clp_hadoop_part1.log, logs/deepresearchgym_logs.log, logs/zeek_iscx2017.log, docs/cpython_doc.rst, docs/peps.rst, docs/rust_book.md, chat/amongus_x.txt, chat/nebius_openhands.txt, chat/oasst2_4m.jsonl, chat/openhands_evals.txt, chat/swarmworld_repl.txt, chat/ubuntu_irc.txt, binary/agent_with_b64.txt, binary/agent_with_b64_blobs_only.txt, binary/agent_with_b64_text_only.txt, binary/b64_png.txt, binary/b64_random.txt, binary/b64_zip.txt, binary/hexdump_random.txt, repetitive/block100k_x80.log, repetitive/one_line.txt, repetitive/template_counter.log, minified/bundle_misc.min.js, minified/echarts.min.js, minified/one_line.json, minified/plotly.min.js, minified/tex-mml-chtml.min.js, minified/tf.min.js, short/chat_1000.txt, short/chat_10000.txt, short/chat_1048575.txt, short/chat_1048577.txt, short/chat_4194303.txt, short/chat_4194305.txt, short/chat_65535.txt, short/chat_65536.txt, short/chat_65537.txt, short/code_1000.txt, short/code_10000.txt, short/code_1048575.txt, short/code_1048577.txt, short/code_4194303.txt, short/code_4194305.txt, short/code_65535.txt, short/code_65536.txt, short/code_65537.txt, short/crlf_1m.txt, short/invalid_utf8_1pct.txt, short/log_1000.txt, short/log_10000.txt, short/log_1048575.txt, short/log_1048577.txt, short/log_33554431.txt, short/log_33554433.txt, short/log_4194303.txt, short/log_4194305.txt, short/log_65535.txt, short/log_65536.txt, short/log_65537.txt, short/no_trailing_newline.txt, ref/enwik8_8m.txt, ref/pairlogs.txt.
+
+| Type | files | same archive | control ratio | ratio | control J (min/GB) | zip | unzip | J |
+|---|---|---|---|---|---|---|---|---|
+| Code | 11 | 0/11 | 15.439 | +0.23% | 88.8 | -0.4% | -0.1% | -0.2% |
+| JSON | 6 | 0/6 | 14.253 | +0.26% | 77.2 | -1.6% | -2.5% | -2.3% |
+| CSV / TSV | 4 | 0/4 | 9.899 | +0.30% | 97.5 | -2.6% | -1.9% | -2.1% |
+| Non-English | 6 | 0/6 | 7.698 | +0.20% | 119.4 | +1.3% | +0.1% | +0.3% |
+| Unseen-system logs | 3 | 0/3 | 20.255 | +0.19% | 54.6 | -1.3% | -2.2% | -2.0% |
+| Markdown / docs | 3 | 0/3 | 11.647 | +0.32% | 78.9 | -0.7% | +0.2% | +0.0% |
+| Chat transcripts | 6 | 0/6 | 13.815 | +0.17% | 85.1 | +0.5% | -0.6% | -0.4% |
+| Base64 / binary-ish | 8 | 1/8 | 2.222 | +0.02% | 102.4 | +0.7% | -1.6% | -1.1% |
+| Very repetitive | 3 | 0/3 | 86.033 | -0.04% | 26.2 | -6.8% | -2.3% | -3.3% |
+| Minified | 6 | 0/6 | 10.274 | +0.40% | 96.0 | -1.2% | -0.9% | -1.0% |
+| Very short / tier edges | 44 | 12/44 | 19.353 | +0.13% | 52.1 | -10.2% | -1.0% | -3.0% |
+| Reference (Fig. 2a sets) | 2 | 0/2 | 9.904 | +0.13% | 71.4 | -3.9% | -1.4% | -1.9% |
+
+DEV bar (as for w53b-v203): type-mean ratio >= +0.5%: FAIL; no type ratio < -0.2%: pass; type-mean J <= +3%: pass; no type J > +10%: pass; all exact: pass; deterministic: pass. Overall: FAIL.
+Name-neutral check (candidate charged 9 bytes per file): type-mean ratio +0.19%, worst type -0.06%.
+
 Table 1 sets (gb_archive_bench.py, GB_FMT0=1, archive level), both arms in one job per segment (512 / 1K: also the opposite order); pos 0 of a job pays the JIT warm-up, so compare zip times between rows of the same pos:
 
 | Segment | set | arm | job (pos) | ratio | archive sha | exact | zip s | unzip s | mixture probe |

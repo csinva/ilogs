@@ -86,7 +86,7 @@ def run(label):
                     if api._cur[2].get("nmix_probe"):
                         from ilogs import gb_archive
                         api._model_call(coder, lambda c, o: gb_archive.decompress_archive(
-                            c, gb_archive.compress_archive(c, [bench.warm_text(n).decode()], **dict(o, nmix=None, nmix_probe=False))))
+                            c, gb_archive.compress_archive(c, [bench.warm_text(n).decode()], **{k: v for k, v in dict(o, nmix=None, nmix_probe=False).items() if k not in api.API_OPTS})))  # API-only options (xz_pick) are not gb_archive options
                 res["jit_warmup_s"][coder] = time.time() - t
                 warm.add(coder)
             per[coder] = []

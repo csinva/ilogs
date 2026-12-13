@@ -1,0 +1,7786 @@
+{
+ "arms": [
+  "ilogs-gpu-v21-cand-final-eng-xz",
+  "ilogs-gpu-v21-cand-v7s"
+ ],
+ "runs": [
+  {
+   "host": "voyage-gpu-21.eu-iceland1-a.compute.internal",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "job": "2687409",
+   "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+   "start": "2026-12-13 20:56:44 UTC",
+   "multi_model": true,
+   "load_s": 96.06263041496277,
+   "reload_s": [
+    1.22,
+    20.58,
+    199
+   ],
+   "slots": {
+    "ilogs-gpu-v21-cand-v7s": [
+     842,
+     871,
+     872,
+     891,
+     906,
+     920,
+     936,
+     948,
+     963,
+     969,
+     974,
+     985,
+     987,
+     992,
+     996,
+     999,
+     1006,
+     1011,
+     1013,
+     1019,
+     1024,
+     1026,
+     1028,
+     1034,
+     1046,
+     1048,
+     1057,
+     1059,
+     1080,
+     1086,
+     1094,
+     1098,
+     1099,
+     1100,
+     1103,
+     1107,
+     1110,
+     1117,
+     1119,
+     1120,
+     1131,
+     1135,
+     1142,
+     1144,
+     1146,
+     1150,
+     1156,
+     1157,
+     1158,
+     1160,
+     1163,
+     1172,
+     1173,
+     1174,
+     1175,
+     1180,
+     1181,
+     1188,
+     1193,
+     1194,
+     1200,
+     1204,
+     1209,
+     1215,
+     1221,
+     1224,
+     1236,
+     1244,
+     1246,
+     1253,
+     1255,
+     1260,
+     1263,
+     1277,
+     1291,
+     1296,
+     1307,
+     1315,
+     1317,
+     1328,
+     1331,
+     1369,
+     1404,
+     1405,
+     1421,
+     1431,
+     1445,
+     1452,
+     1467
+    ],
+    "ilogs-gpu-v21-cand-final-eng-xz": [
+     793,
+     910,
+     920,
+     932,
+     937,
+     945,
+     954,
+     961,
+     968,
+     984,
+     985,
+     992,
+     999,
+     1007,
+     1011,
+     1014,
+     1019,
+     1021,
+     1026,
+     1028,
+     1044,
+     1049,
+     1063,
+     1065,
+     1070,
+     1088,
+     1090,
+     1092,
+     1094,
+     1095,
+     1098,
+     1099,
+     1106,
+     1107,
+     1110,
+     1111,
+     1115,
+     1124,
+     1125,
+     1128,
+     1130,
+     1135,
+     1140,
+     1141,
+     1142,
+     1149,
+     1150,
+     1151,
+     1171,
+     1177,
+     1182,
+     1184,
+     1190,
+     1193,
+     1201,
+     1202,
+     1204,
+     1207,
+     1208,
+     1210,
+     1212,
+     1213,
+     1215,
+     1216,
+     1225,
+     1233,
+     1236,
+     1253,
+     1262,
+     1265,
+     1269,
+     1288,
+     1294,
+     1297,
+     1304,
+     1307,
+     1321,
+     1324,
+     1338,
+     1340,
+     1343,
+     1346,
+     1376,
+     1395,
+     1406,
+     1408,
+     1433,
+     1445,
+     1557,
+     1815
+    ]
+   },
+   "selftest_s": 20.594982147216797,
+   "warm_s": 160.47008514404297,
+   "end": "2026-12-13 21:42:18 UTC"
+  }
+ ],
+ "files": {
+  "code/code2_c.txt": {
+   "type": "code",
+   "bytes": 512702,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.0118954181671143,
+      0.9532675743103027
+     ],
+     "unzip_s": [
+      3.201364278793335,
+      3.312189817428589
+     ],
+     "sha": [
+      "c1970712dc6cbf66",
+      "c1970712dc6cbf66"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 512702,
+      "model": 42151,
+      "xz": 106895
+     },
+     "archive_bytes": 42200,
+     "slots": 1196,
+     "frames_sha": "8a23cb0097263058",
+     "nmix_probe": {
+      "segs": 66,
+      "bytes_plain": 41538,
+      "bytes_mixed": 41565,
+      "keep": false,
+      "cpu_s": 0.238,
+      "s": 0.474
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.9585111141204834,
+      1.0071907043457031
+     ],
+     "unzip_s": [
+      3.2426161766052246,
+      3.2737979888916016
+     ],
+     "sha": [
+      "6a9f85a2f44950f3",
+      "6a9f85a2f44950f3"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 512702,
+      "model": 42102,
+      "xz": 106895
+     },
+     "archive_bytes": 42142,
+     "slots": 1392,
+     "frames_sha": "ac8075188ac53190",
+     "nmix_probe": {
+      "segs": 66,
+      "bytes_plain": 41490,
+      "bytes_mixed": 41525,
+      "keep": false,
+      "cpu_s": 0.237,
+      "s": 0.474
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/code2_cpp.txt": {
+   "type": "code",
+   "bytes": 520435,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.950171709060669,
+      0.9454014301300049
+     ],
+     "unzip_s": [
+      3.2552053928375244,
+      3.3166377544403076
+     ],
+     "sha": [
+      "9c56538e5fcc7627",
+      "9c56538e5fcc7627"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 520435,
+      "model": 37587,
+      "xz": 106908
+     },
+     "archive_bytes": 37636,
+     "slots": 1149,
+     "frames_sha": "226dd219d7d0a985",
+     "nmix_probe": {
+      "segs": 65,
+      "bytes_plain": 36942,
+      "bytes_mixed": 36948,
+      "keep": false,
+      "cpu_s": 0.25,
+      "s": 0.458
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.9498298168182373,
+      0.9164361953735352
+     ],
+     "unzip_s": [
+      3.3034422397613525,
+      3.3327300548553467
+     ],
+     "sha": [
+      "0dedab1a53e324c7",
+      "0dedab1a53e324c7"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 520435,
+      "model": 37626,
+      "xz": 106908
+     },
+     "archive_bytes": 37666,
+     "slots": 1339,
+     "frames_sha": "b39200d39a9cda0c",
+     "nmix_probe": {
+      "segs": 65,
+      "bytes_plain": 36981,
+      "bytes_mixed": 36993,
+      "keep": false,
+      "cpu_s": 0.191,
+      "s": 0.439
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/code2_go.txt": {
+   "type": "code",
+   "bytes": 518519,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.9510953426361084,
+      1.0257453918457031
+     ],
+     "unzip_s": [
+      3.379410982131958,
+      3.4532289505004883
+     ],
+     "sha": [
+      "899698369256622b",
+      "899698369256622b"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 518519,
+      "model": 36750,
+      "xz": 119123
+     },
+     "archive_bytes": 36799,
+     "slots": 1113,
+     "frames_sha": "e36e8086fefb1280",
+     "nmix_probe": {
+      "segs": 68,
+      "bytes_plain": 36312,
+      "bytes_mixed": 36289,
+      "keep": true,
+      "cpu_s": 0.242,
+      "s": 0.486
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.0060677528381348,
+      0.9864857196807861
+     ],
+     "unzip_s": [
+      3.403923749923706,
+      3.434352159500122
+     ],
+     "sha": [
+      "3b641a541983ec1c",
+      "3b641a541983ec1c"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 518519,
+      "model": 36689,
+      "xz": 119123
+     },
+     "archive_bytes": 36729,
+     "slots": 1286,
+     "frames_sha": "e0473cffb7b7b480",
+     "nmix_probe": {
+      "segs": 68,
+      "bytes_plain": 36239,
+      "bytes_mixed": 36228,
+      "keep": true,
+      "cpu_s": 0.248,
+      "s": 0.5
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/code2_java.txt": {
+   "type": "code",
+   "bytes": 515757,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.8348565101623535,
+      0.8624279499053955
+     ],
+     "unzip_s": [
+      3.207449436187744,
+      3.258514165878296
+     ],
+     "sha": [
+      "b0735ff390315808",
+      "b0735ff390315808"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 515757,
+      "model": 28376,
+      "xz": 95331
+     },
+     "archive_bytes": 28425,
+     "slots": 1242,
+     "frames_sha": "3bc7c80944a2f22a",
+     "nmix_probe": {
+      "segs": 51,
+      "bytes_plain": 27953,
+      "bytes_mixed": 27958,
+      "keep": false,
+      "cpu_s": 0.186,
+      "s": 0.392
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.8379175662994385,
+      0.8261935710906982
+     ],
+     "unzip_s": [
+      3.2313485145568848,
+      3.221200466156006
+     ],
+     "sha": [
+      "5876fc1e416124c7",
+      "5876fc1e416124c7"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 515757,
+      "model": 28406,
+      "xz": 95331
+     },
+     "archive_bytes": 28446,
+     "slots": 1167,
+     "frames_sha": "de68d262c3e56144",
+     "nmix_probe": {
+      "segs": 51,
+      "bytes_plain": 27983,
+      "bytes_mixed": 28001,
+      "keep": false,
+      "cpu_s": 0.185,
+      "s": 0.353
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/code2_javascript.txt": {
+   "type": "code",
+   "bytes": 513649,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.8286492824554443,
+      0.847989559173584
+     ],
+     "unzip_s": [
+      3.359508514404297,
+      3.453383684158325
+     ],
+     "sha": [
+      "0ef44c52a6e9e5e6",
+      "0ef44c52a6e9e5e6"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 513649,
+      "model": 32552,
+      "xz": 104315
+     },
+     "archive_bytes": 32601,
+     "slots": 1235,
+     "frames_sha": "d1dce832df63bc40",
+     "nmix_probe": {
+      "segs": 53,
+      "bytes_plain": 32085,
+      "bytes_mixed": 32093,
+      "keep": false,
+      "cpu_s": 0.187,
+      "s": 0.369
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.8191695213317871,
+      0.8304314613342285
+     ],
+     "unzip_s": [
+      3.3630688190460205,
+      3.4078173637390137
+     ],
+     "sha": [
+      "51e6be6ce52191a4",
+      "51e6be6ce52191a4"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 513649,
+      "model": 32569,
+      "xz": 104315
+     },
+     "archive_bytes": 32609,
+     "slots": 985,
+     "frames_sha": "81f7448ac541e94a",
+     "nmix_probe": {
+      "segs": 53,
+      "bytes_plain": 32101,
+      "bytes_mixed": 32117,
+      "keep": false,
+      "cpu_s": 0.195,
+      "s": 0.358
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/code2_typescript.txt": {
+   "type": "code",
+   "bytes": 512081,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.8663778305053711,
+      0.854219913482666
+     ],
+     "unzip_s": [
+      3.4013450145721436,
+      3.458224296569824
+     ],
+     "sha": [
+      "6fec931a5a8f708b",
+      "6fec931a5a8f708b"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 512081,
+      "model": 31665,
+      "xz": 109794
+     },
+     "archive_bytes": 31714,
+     "slots": 1089,
+     "frames_sha": "63664c4aab913380",
+     "nmix_probe": {
+      "segs": 56,
+      "bytes_plain": 31294,
+      "bytes_mixed": 31341,
+      "keep": false,
+      "cpu_s": 0.198,
+      "s": 0.378
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.8859505653381348,
+      0.855743408203125
+     ],
+     "unzip_s": [
+      3.461639165878296,
+      3.4506959915161133
+     ],
+     "sha": [
+      "6446f2fd7d21c5c1",
+      "6446f2fd7d21c5c1"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 512081,
+      "model": 31612,
+      "xz": 109794
+     },
+     "archive_bytes": 31652,
+     "slots": 1119,
+     "frames_sha": "eaf583364a32d4d5",
+     "nmix_probe": {
+      "segs": 56,
+      "bytes_plain": 31241,
+      "bytes_mixed": 31295,
+      "keep": false,
+      "cpu_s": 0.2,
+      "s": 0.375
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/code_numpy.py.txt": {
+   "type": "code",
+   "bytes": 3684588,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.97019624710083,
+      3.0395822525024414
+     ],
+     "unzip_s": [
+      12.443353176116943,
+      12.510380744934082
+     ],
+     "sha": [
+      "42fda12a4a53198f",
+      "42fda12a4a53198f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 3684588,
+      "model": 241923,
+      "sample_ratio": 5.032907115155704
+     },
+     "archive_bytes": 241973,
+     "slots": 1032,
+     "frames_sha": "bf34976c96ab2b9d",
+     "nmix_probe": {
+      "segs": 94,
+      "bytes_plain": 240430,
+      "bytes_mixed": 237031,
+      "keep": true,
+      "cpu_s": 0.8,
+      "s": 2.154
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.9088940620422363,
+      2.9899415969848633
+     ],
+     "unzip_s": [
+      12.25080418586731,
+      12.280453205108643
+     ],
+     "sha": [
+      "47095a087b2f4083",
+      "47095a087b2f4083"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 3684588,
+      "model": 241138,
+      "sample_ratio": 5.032907115155704
+     },
+     "archive_bytes": 241179,
+     "slots": 1162,
+     "frames_sha": "85c34ea1418b2dc8",
+     "nmix_probe": {
+      "segs": 94,
+      "bytes_plain": 239517,
+      "bytes_mixed": 236245,
+      "keep": true,
+      "cpu_s": 0.728,
+      "s": 2.141
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/cpython_c.txt": {
+   "type": "code",
+   "bytes": 4194277,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.3193342685699463,
+      3.3749992847442627
+     ],
+     "unzip_s": [
+      12.807076692581177,
+      12.701688289642334
+     ],
+     "sha": [
+      "8b5dc142a2fff0d3",
+      "8b5dc142a2fff0d3"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194277,
+      "model": 272967,
+      "sample_ratio": 5.849894279960055
+     },
+     "archive_bytes": 273017,
+     "slots": 1213,
+     "frames_sha": "0c39f50a1a9729e3",
+     "nmix_probe": {
+      "segs": 115,
+      "bytes_plain": 264953,
+      "bytes_mixed": 257559,
+      "keep": true,
+      "cpu_s": 0.87,
+      "s": 2.594
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.3467416763305664,
+      3.4835457801818848
+     ],
+     "unzip_s": [
+      12.845558166503906,
+      12.827537298202515
+     ],
+     "sha": [
+      "d946e4ab24278539",
+      "d946e4ab24278539"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194277,
+      "model": 272498,
+      "sample_ratio": 5.849894279960055
+     },
+     "archive_bytes": 272539,
+     "slots": 1182,
+     "frames_sha": "05b20b04e4da7e08",
+     "nmix_probe": {
+      "segs": 115,
+      "bytes_plain": 264313,
+      "bytes_mixed": 257091,
+      "keep": true,
+      "cpu_s": 0.925,
+      "s": 2.623
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/cpython_misc.txt": {
+   "type": "code",
+   "bytes": 395281,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.7728440761566162,
+      0.7664215564727783
+     ],
+     "unzip_s": [
+      3.6971848011016846,
+      3.7250144481658936
+     ],
+     "sha": [
+      "f785166b8322acd3",
+      "f785166b8322acd3"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 395281,
+      "model": 29634,
+      "xz": 70820
+     },
+     "archive_bytes": 29683,
+     "slots": 1239,
+     "frames_sha": "afb53ae74de0e0b1",
+     "nmix_probe": {
+      "segs": 45,
+      "bytes_plain": 28743,
+      "bytes_mixed": 28676,
+      "keep": true,
+      "cpu_s": 0.176,
+      "s": 0.313
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.7740499973297119,
+      0.7851986885070801
+     ],
+     "unzip_s": [
+      3.683500289916992,
+      3.7113583087921143
+     ],
+     "sha": [
+      "2ac15109ab88dc85",
+      "2ac15109ab88dc85"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 395281,
+      "model": 29570,
+      "xz": 70820
+     },
+     "archive_bytes": 29610,
+     "slots": 1089,
+     "frames_sha": "5703d26f45e6506c",
+     "nmix_probe": {
+      "segs": 45,
+      "bytes_plain": 28667,
+      "bytes_mixed": 28612,
+      "keep": true,
+      "cpu_s": 0.147,
+      "s": 0.322
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/cpython_py.txt": {
+   "type": "code",
+   "bytes": 4194290,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.0218100547790527,
+      3.059933662414551
+     ],
+     "unzip_s": [
+      12.893613338470459,
+      12.889273881912231
+     ],
+     "sha": [
+      "c41c730f60a818f9",
+      "c41c730f60a818f9"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194290,
+      "model": 259526,
+      "sample_ratio": 5.087236014147168
+     },
+     "archive_bytes": 259576,
+     "slots": 928,
+     "frames_sha": "bbfbc60dbcae9a1b",
+     "nmix_probe": {
+      "segs": 97,
+      "bytes_plain": 257919,
+      "bytes_mixed": 257010,
+      "keep": true,
+      "cpu_s": 0.797,
+      "s": 2.226
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.9657485485076904,
+      2.9589345455169678
+     ],
+     "unzip_s": [
+      12.883837223052979,
+      12.928358554840088
+     ],
+     "sha": [
+      "b3ece9c33108aeda",
+      "b3ece9c33108aeda"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194290,
+      "model": 258614,
+      "sample_ratio": 5.087236014147168
+     },
+     "archive_bytes": 258655,
+     "slots": 1261,
+     "frames_sha": "e5c6958e44e83282",
+     "nmix_probe": {
+      "segs": 97,
+      "bytes_plain": 256944,
+      "bytes_mixed": 256099,
+      "keep": true,
+      "cpu_s": 0.844,
+      "s": 2.22
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "code/rust_book_rs.txt": {
+   "type": "code",
+   "bytes": 407577,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.6767704486846924,
+      0.7149021625518799
+     ],
+     "unzip_s": [
+      3.605710744857788,
+      3.673518657684326
+     ],
+     "sha": [
+      "8f4202efddc3e168",
+      "8f4202efddc3e168"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 407577,
+      "model": 20634,
+      "xz": 49708
+     },
+     "archive_bytes": 20683,
+     "slots": 1039,
+     "frames_sha": "c94fb897a0f3697f",
+     "nmix_probe": {
+      "segs": 33,
+      "bytes_plain": 18869,
+      "bytes_mixed": 18846,
+      "keep": true,
+      "cpu_s": 0.124,
+      "s": 0.257
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.7032175064086914,
+      0.7091505527496338
+     ],
+     "unzip_s": [
+      3.651252508163452,
+      3.6336612701416016
+     ],
+     "sha": [
+      "636edcee99a5eed6",
+      "636edcee99a5eed6"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 407577,
+      "model": 20623,
+      "xz": 49708
+     },
+     "archive_bytes": 20663,
+     "slots": 1290,
+     "frames_sha": "b4ed9d860d941acc",
+     "nmix_probe": {
+      "segs": 33,
+      "bytes_plain": 18858,
+      "bytes_mixed": 18835,
+      "keep": true,
+      "cpu_s": 0.125,
+      "s": 0.246
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "json/gharchive_8m.jsonl": {
+   "type": "json",
+   "bytes": 8373150,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      4.749306678771973,
+      4.307555675506592
+     ],
+     "unzip_s": [
+      22.866467237472534,
+      21.27343463897705
+     ],
+     "sha": [
+      "d044ad45e0fa16b8",
+      "d044ad45e0fa16b8"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 8373150,
+      "model": 582277,
+      "sample_ratio": 6.758901637230888
+     },
+     "archive_bytes": 582327,
+     "slots": 1264,
+     "frames_sha": "111ec3eef928b9d9",
+     "nmix_probe": {
+      "segs": 79,
+      "bytes_plain": 465764,
+      "bytes_mixed": 456112,
+      "keep": true,
+      "cpu_s": 1.016,
+      "s": 2.662
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      4.271970748901367,
+      4.373676776885986
+     ],
+     "unzip_s": [
+      21.268468141555786,
+      20.536404371261597
+     ],
+     "sha": [
+      "4a97198dc427f456",
+      "4a97198dc427f456"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 8373150,
+      "model": 581078,
+      "sample_ratio": 6.758901637230888
+     },
+     "archive_bytes": 581119,
+     "slots": 1221,
+     "frames_sha": "f8e8500a885eba55",
+     "nmix_probe": {
+      "segs": 79,
+      "bytes_plain": 464186,
+      "bytes_mixed": 454912,
+      "keep": true,
+      "cpu_s": 1.015,
+      "s": 2.649
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "json/gharchive_compact_2m.jsonl": {
+   "type": "json",
+   "bytes": 2089671,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.9129297733306885,
+      1.7968347072601318
+     ],
+     "unzip_s": [
+      11.468505144119263,
+      11.548893451690674
+     ],
+     "sha": [
+      "38db4fefc74a7f20",
+      "38db4fefc74a7f20"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2089671,
+      "model": 160141,
+      "sample_ratio": 5.861503029760973
+     },
+     "archive_bytes": 160190,
+     "slots": 1172,
+     "frames_sha": "7aa5d03ca758d30f",
+     "nmix_probe": {
+      "segs": 46,
+      "bytes_plain": 139475,
+      "bytes_mixed": 137157,
+      "keep": true,
+      "cpu_s": 0.309,
+      "s": 1.064
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.8818128108978271,
+      1.9102320671081543
+     ],
+     "unzip_s": [
+      11.40896725654602,
+      11.500113725662231
+     ],
+     "sha": [
+      "9561d1211e2b2ef2",
+      "9561d1211e2b2ef2"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2089671,
+      "model": 159659,
+      "sample_ratio": 5.861503029760973
+     },
+     "archive_bytes": 159699,
+     "slots": 1039,
+     "frames_sha": "234b9005883ae0a2",
+     "nmix_probe": {
+      "segs": 46,
+      "bytes_plain": 138865,
+      "bytes_mixed": 136674,
+      "keep": true,
+      "cpu_s": 0.287,
+      "s": 1.055
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "json/gharchive_pretty.json": {
+   "type": "json",
+   "bytes": 2475879,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.905029296875,
+      1.903801441192627
+     ],
+     "unzip_s": [
+      11.30718731880188,
+      11.35176396369934
+     ],
+     "sha": [
+      "ca13f6c8159d5d77",
+      "ca13f6c8159d5d77"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2475879,
+      "model": 157419,
+      "sample_ratio": 6.55286280293467
+     },
+     "archive_bytes": 157469,
+     "slots": 1060,
+     "frames_sha": "04e2e77d1d238941",
+     "nmix_probe": {
+      "segs": 52,
+      "bytes_plain": 135980,
+      "bytes_mixed": 133136,
+      "keep": true,
+      "cpu_s": 0.324,
+      "s": 1.207
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.9995427131652832,
+      1.888439655303955
+     ],
+     "unzip_s": [
+      11.337589502334595,
+      11.321413278579712
+     ],
+     "sha": [
+      "f8259d42a6495e6b",
+      "f8259d42a6495e6b"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2475879,
+      "model": 156819,
+      "sample_ratio": 6.55286280293467
+     },
+     "archive_bytes": 156860,
+     "slots": 1201,
+     "frames_sha": "6fe601eaa12f713c",
+     "nmix_probe": {
+      "segs": 52,
+      "bytes_plain": 135253,
+      "bytes_mixed": 132536,
+      "keep": true,
+      "cpu_s": 0.32,
+      "s": 1.213
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "json/sample_guides.planets.jsonl": {
+   "type": "json",
+   "bytes": 1467,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.42412638664245605,
+      0.5168378353118896
+     ],
+     "unzip_s": [
+      0.6288843154907227,
+      0.6550438404083252
+     ],
+     "sha": [
+      "540580da4ee405be",
+      "540580da4ee405be"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 332,
+     "slots": 1054,
+     "frames_sha": "727ee8fa5ef98b67",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 84,
+      "bytes_mixed": 83,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.013
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.43553686141967773,
+      0.4210078716278076
+     ],
+     "unzip_s": [
+      0.6331307888031006,
+      0.635122537612915
+     ],
+     "sha": [
+      "75a84f07a5abb2c0",
+      "75a84f07a5abb2c0"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 322,
+     "slots": 1211,
+     "frames_sha": "44099c79466ca4fe",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 83,
+      "bytes_mixed": 83,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.015
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "json/sample_mflix.sessions.jsonl": {
+   "type": "json",
+   "bytes": 560,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4218909740447998,
+      0.41995835304260254
+     ],
+     "unzip_s": [
+      0.7318539619445801,
+      0.7413210868835449
+     ],
+     "sha": [
+      "b3be09b4ba0a5e73",
+      "b3be09b4ba0a5e73"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 452,
+     "slots": 1196,
+     "frames_sha": "1b877c8e8c9a1760",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 193,
+      "bytes_mixed": 193,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.014
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.4316842555999756,
+      0.4292325973510742
+     ],
+     "unzip_s": [
+      0.7325959205627441,
+      0.7390167713165283
+     ],
+     "sha": [
+      "8e7c14b72b40ea70",
+      "8e7c14b72b40ea70"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 444,
+     "slots": 1050,
+     "frames_sha": "a3cc2d695e68a63e",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 194,
+      "bytes_mixed": 194,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.014
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "json/sample_mflix.users.jsonl": {
+   "type": "json",
+   "bytes": 33082,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.46824216842651367,
+      0.4765479564666748
+     ],
+     "unzip_s": [
+      2.2567174434661865,
+      2.2734031677246094
+     ],
+     "sha": [
+      "76a1ee343335c955",
+      "76a1ee343335c955"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 9466,
+     "slots": 1136,
+     "frames_sha": "c3798321281ddd76",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 8910,
+      "bytes_mixed": 8918,
+      "keep": false,
+      "cpu_s": 0.021,
+      "s": 0.056
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.47789430618286133,
+      0.4797940254211426
+     ],
+     "unzip_s": [
+      2.2598276138305664,
+      2.2677528858184814
+     ],
+     "sha": [
+      "1da0fcff1f6acf05",
+      "1da0fcff1f6acf05"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 9435,
+     "slots": 978,
+     "frames_sha": "ab5932b1680e8c92",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 8888,
+      "bytes_mixed": 8898,
+      "keep": false,
+      "cpu_s": 0.025,
+      "s": 0.056
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "csv/ghcn_2026_6m.csv": {
+   "type": "csv",
+   "bytes": 6291428,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      7.471426963806152,
+      6.948172092437744
+     ],
+     "unzip_s": [
+      24.628563165664673,
+      23.097381591796875
+     ],
+     "sha": [
+      "2745717abfe0f2bc",
+      "2745717abfe0f2bc"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 6291428,
+      "model": 256061,
+      "sample_ratio": 12.693241656478108
+     },
+     "archive_bytes": 256111,
+     "slots": 1196,
+     "frames_sha": "1e7fe982bc650740",
+     "nmix_probe": {
+      "segs": 199,
+      "bytes_plain": 254423,
+      "bytes_mixed": 265335,
+      "keep": false,
+      "cpu_s": 2.079,
+      "s": 5.671
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      6.872533321380615,
+      7.002151966094971
+     ],
+     "unzip_s": [
+      22.46618890762329,
+      23.01412558555603
+     ],
+     "sha": [
+      "d82afcbbefcbef28",
+      "d82afcbbefcbef28"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 6291428,
+      "model": 255793,
+      "sample_ratio": 12.693241656478108
+     },
+     "archive_bytes": 255834,
+     "slots": 1158,
+     "frames_sha": "8ff694c871e489a5",
+     "nmix_probe": {
+      "segs": 199,
+      "bytes_plain": 254154,
+      "bytes_mixed": 265056,
+      "keep": false,
+      "cpu_s": 2.051,
+      "s": 5.635
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "csv/pageviews_4m.txt": {
+   "type": "csv",
+   "bytes": 4194298,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      5.0315937995910645,
+      5.204989433288574
+     ],
+     "unzip_s": [
+      16.15497350692749,
+      16.322440147399902
+     ],
+     "sha": [
+      "a52648d0225574ce",
+      "a52648d0225574ce"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194298,
+      "model": 544819,
+      "sample_ratio": 4.793840920935931
+     },
+     "archive_bytes": 544869,
+     "slots": 1005,
+     "frames_sha": "f4c207e6eea1f67a",
+     "nmix_probe": {
+      "segs": 190,
+      "bytes_plain": 547923,
+      "bytes_mixed": 543955,
+      "keep": true,
+      "cpu_s": 1.636,
+      "s": 4.273
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      5.032087087631226,
+      5.030998706817627
+     ],
+     "unzip_s": [
+      16.246055841445923,
+      16.345909595489502
+     ],
+     "sha": [
+      "943de44a2e752fc1",
+      "943de44a2e752fc1"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194298,
+      "model": 542451,
+      "sample_ratio": 4.793840920935931
+     },
+     "archive_bytes": 542492,
+     "slots": 1134,
+     "frames_sha": "92284affeba7973d",
+     "nmix_probe": {
+      "segs": 190,
+      "bytes_plain": 545224,
+      "bytes_mixed": 541589,
+      "keep": true,
+      "cpu_s": 1.615,
+      "s": 4.258
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "csv/tatoeba_deu_2m.tsv": {
+   "type": "csv",
+   "bytes": 2097099,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.542833089828491,
+      2.7297043800354004
+     ],
+     "unzip_s": [
+      12.070606708526611,
+      12.175886154174805
+     ],
+     "sha": [
+      "089a65e437e363fc",
+      "089a65e437e363fc"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097099,
+      "model": 294798,
+      "sample_ratio": 3.5554832190642824
+     },
+     "archive_bytes": 294847,
+     "slots": 1028,
+     "frames_sha": "0af25fd78896470d",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 288085,
+      "bytes_mixed": 288738,
+      "keep": false,
+      "cpu_s": 0.836,
+      "s": 1.878
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.667630434036255,
+      2.6227669715881348
+     ],
+     "unzip_s": [
+      11.845808267593384,
+      12.128312587738037
+     ],
+     "sha": [
+      "295268c5e13ced02",
+      "295268c5e13ced02"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097099,
+      "model": 294172,
+      "sample_ratio": 3.5554832190642824
+     },
+     "archive_bytes": 294212,
+     "slots": 1152,
+     "frames_sha": "c3c9e773fafa61e0",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 287449,
+      "bytes_mixed": 288165,
+      "keep": false,
+      "cpu_s": 0.732,
+      "s": 1.847
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "csv/usgs_all_month.csv": {
+   "type": "csv",
+   "bytes": 2112181,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.4819395542144775,
+      3.321070909500122
+     ],
+     "unzip_s": [
+      11.674552202224731,
+      11.695915222167969
+     ],
+     "sha": [
+      "8283a95bb8336711",
+      "8283a95bb8336711"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2112181,
+      "model": 388573,
+      "sample_ratio": 4.345636443508749
+     },
+     "archive_bytes": 388623,
+     "slots": 1068,
+     "frames_sha": "195a16f6f9845a7f",
+     "nmix_probe": {
+      "segs": 84,
+      "bytes_plain": 258720,
+      "bytes_mixed": 254361,
+      "keep": true,
+      "cpu_s": 0.791,
+      "s": 1.967
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.2335994243621826,
+      3.3163821697235107
+     ],
+     "unzip_s": [
+      11.654207468032837,
+      11.636497259140015
+     ],
+     "sha": [
+      "baa023c3d99ddddd",
+      "baa023c3d99ddddd"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2112181,
+      "model": 387491,
+      "sample_ratio": 4.345636443508749
+     },
+     "archive_bytes": 387532,
+     "slots": 1167,
+     "frames_sha": "f5539b1ee642bdd1",
+     "nmix_probe": {
+      "segs": 84,
+      "bytes_plain": 257568,
+      "bytes_mixed": 253279,
+      "keep": true,
+      "cpu_s": 0.848,
+      "s": 1.963
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "multiling/tatoeba_jpn_1m.tsv": {
+   "type": "multiling",
+   "bytes": 1048493,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.3032982349395752,
+      1.290116548538208
+     ],
+     "unzip_s": [
+      5.040110111236572,
+      5.067152976989746
+     ],
+     "sha": [
+      "ac063344fa7e2bca",
+      "ac063344fa7e2bca"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048493,
+      "model": 122282,
+      "xz": 254205
+     },
+     "archive_bytes": 122331,
+     "slots": 1041,
+     "frames_sha": "af5feb2e8d821600",
+     "nmix_probe": {
+      "segs": 123,
+      "bytes_plain": 121148,
+      "bytes_mixed": 121158,
+      "keep": false,
+      "cpu_s": 0.453,
+      "s": 0.783
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.2813036441802979,
+      1.2772738933563232
+     ],
+     "unzip_s": [
+      5.010130882263184,
+      5.019713878631592
+     ],
+     "sha": [
+      "2bc340bb3239ab8d",
+      "2bc340bb3239ab8d"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048493,
+      "model": 122024,
+      "xz": 254205
+     },
+     "archive_bytes": 122064,
+     "slots": 1096,
+     "frames_sha": "b4f2f82ac445cd7e",
+     "nmix_probe": {
+      "segs": 123,
+      "bytes_plain": 120891,
+      "bytes_mixed": 120913,
+      "keep": false,
+      "cpu_s": 0.456,
+      "s": 0.781
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "multiling/wikinews_ar.txt": {
+   "type": "multiling",
+   "bytes": 2096659,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.8933470249176025,
+      1.901038646697998
+     ],
+     "unzip_s": [
+      11.671327590942383,
+      11.933269023895264
+     ],
+     "sha": [
+      "cbbded9a4671a4ab",
+      "cbbded9a4671a4ab"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2096659,
+      "model": 240707,
+      "sample_ratio": 4.465598010323152
+     },
+     "archive_bytes": 240756,
+     "slots": 896,
+     "frames_sha": "52c32d5a3a4476db",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 239766,
+      "bytes_mixed": 235692,
+      "keep": true,
+      "cpu_s": 0.43,
+      "s": 1.333
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.9872839450836182,
+      2.0336620807647705
+     ],
+     "unzip_s": [
+      11.829805135726929,
+      11.822761535644531
+     ],
+     "sha": [
+      "182cc67bc9e28b82",
+      "182cc67bc9e28b82"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2096659,
+      "model": 240156,
+      "sample_ratio": 4.465598010323152
+     },
+     "archive_bytes": 240196,
+     "slots": 1041,
+     "frames_sha": "a61742259d84950e",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 239181,
+      "bytes_mixed": 235141,
+      "keep": true,
+      "cpu_s": 0.413,
+      "s": 1.34
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "multiling/wikinews_de.txt": {
+   "type": "multiling",
+   "bytes": 2097143,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.447535753250122,
+      2.458162307739258
+     ],
+     "unzip_s": [
+      12.589285373687744,
+      12.690822124481201
+     ],
+     "sha": [
+      "8faac52027aad8da",
+      "8faac52027aad8da"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097143,
+      "model": 309637,
+      "sample_ratio": 3.5090908482449126
+     },
+     "archive_bytes": 309686,
+     "slots": 1005,
+     "frames_sha": "13d1cf90ac58c6c0",
+     "nmix_probe": {
+      "segs": 78,
+      "bytes_plain": 310644,
+      "bytes_mixed": 307107,
+      "keep": true,
+      "cpu_s": 0.791,
+      "s": 1.853
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.467930316925049,
+      2.483797073364258
+     ],
+     "unzip_s": [
+      12.875794887542725,
+      12.780213356018066
+     ],
+     "sha": [
+      "e9b124defec8852e",
+      "e9b124defec8852e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097143,
+      "model": 308731,
+      "sample_ratio": 3.5090908482449126
+     },
+     "archive_bytes": 308771,
+     "slots": 1247,
+     "frames_sha": "824d58bc5863cd76",
+     "nmix_probe": {
+      "segs": 78,
+      "bytes_plain": 309627,
+      "bytes_mixed": 306202,
+      "keep": true,
+      "cpu_s": 0.835,
+      "s": 1.847
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "multiling/wikinews_ja.txt": {
+   "type": "multiling",
+   "bytes": 2097104,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.4314961433410645,
+      2.4099082946777344
+     ],
+     "unzip_s": [
+      12.21275782585144,
+      12.267158031463623
+     ],
+     "sha": [
+      "ce0521ee26498a34",
+      "ce0521ee26498a34"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097104,
+      "model": 279111,
+      "sample_ratio": 4.099266603074325
+     },
+     "archive_bytes": 279160,
+     "slots": 919,
+     "frames_sha": "5f801fcaba1e1ec1",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 281208,
+      "bytes_mixed": 276962,
+      "keep": true,
+      "cpu_s": 0.767,
+      "s": 1.83
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.552800416946411,
+      2.3987679481506348
+     ],
+     "unzip_s": [
+      12.286850214004517,
+      12.196343421936035
+     ],
+     "sha": [
+      "e0c8135ffb955480",
+      "e0c8135ffb955480"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097104,
+      "model": 278712,
+      "sample_ratio": 4.099266603074325
+     },
+     "archive_bytes": 278752,
+     "slots": 1144,
+     "frames_sha": "d9583a56f948df68",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 280763,
+      "bytes_mixed": 276564,
+      "keep": true,
+      "cpu_s": 0.785,
+      "s": 1.817
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "multiling/wikinews_ko.txt": {
+   "type": "multiling",
+   "bytes": 1048545,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.4989230632781982,
+      1.4828646183013916
+     ],
+     "unzip_s": [
+      6.2898571491241455,
+      6.303863525390625
+     ],
+     "sha": [
+      "6dbbdfbd6c165484",
+      "6dbbdfbd6c165484"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048545,
+      "model": 148525,
+      "xz": 262142
+     },
+     "archive_bytes": 148574,
+     "slots": 912,
+     "frames_sha": "afa879266ce35cb5",
+     "nmix_probe": {
+      "segs": 156,
+      "bytes_plain": 145767,
+      "bytes_mixed": 145378,
+      "keep": true,
+      "cpu_s": 0.634,
+      "s": 1.01
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.5288028717041016,
+      1.502143144607544
+     ],
+     "unzip_s": [
+      6.243810415267944,
+      6.2596306800842285
+     ],
+     "sha": [
+      "8ba08e8c8932e7ad",
+      "8ba08e8c8932e7ad"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048545,
+      "model": 148382,
+      "xz": 262142
+     },
+     "archive_bytes": 148422,
+     "slots": 1099,
+     "frames_sha": "89c8f1115c4f9570",
+     "nmix_probe": {
+      "segs": 156,
+      "bytes_plain": 145588,
+      "bytes_mixed": 145235,
+      "keep": true,
+      "cpu_s": 0.643,
+      "s": 1.007
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "multiling/wikinews_zh.txt": {
+   "type": "multiling",
+   "bytes": 2097080,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.5954599380493164,
+      2.531153678894043
+     ],
+     "unzip_s": [
+      12.473023891448975,
+      12.547061204910278
+     ],
+     "sha": [
+      "e17afb418704c35c",
+      "e17afb418704c35c"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097080,
+      "model": 261450,
+      "sample_ratio": 4.671695187856701
+     },
+     "archive_bytes": 261499,
+     "slots": 917,
+     "frames_sha": "0166e7546c0246c6",
+     "nmix_probe": {
+      "segs": 83,
+      "bytes_plain": 261154,
+      "bytes_mixed": 256964,
+      "keep": true,
+      "cpu_s": 0.81,
+      "s": 1.91
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.5133328437805176,
+      2.519951105117798
+     ],
+     "unzip_s": [
+      12.414374828338623,
+      12.453533172607422
+     ],
+     "sha": [
+      "b4de565aa55675f4",
+      "b4de565aa55675f4"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2097080,
+      "model": 261048,
+      "sample_ratio": 4.671695187856701
+     },
+     "archive_bytes": 261088,
+     "slots": 1065,
+     "frames_sha": "61e778a99889d4df",
+     "nmix_probe": {
+      "segs": 83,
+      "bytes_plain": 260741,
+      "bytes_mixed": 256564,
+      "keep": true,
+      "cpu_s": 0.731,
+      "s": 1.931
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "logs/clp_hadoop_part1.log": {
+   "type": "logs",
+   "bytes": 4194291,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.3118915557861328,
+      1.294715404510498
+     ],
+     "unzip_s": [
+      7.882508277893066,
+      8.085005044937134
+     ],
+     "sha": [
+      "c57911566e2b0c33",
+      "c57911566e2b0c33"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194291,
+      "model": 16161,
+      "sample_ratio": 54.51395892903561
+     },
+     "archive_bytes": 16210,
+     "slots": 1169,
+     "frames_sha": "afb9b61b12806f71",
+     "nmix_probe": {
+      "segs": 5,
+      "bytes_plain": 3215,
+      "bytes_mixed": 3044,
+      "keep": true,
+      "cpu_s": 0.024,
+      "s": 0.172
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.4756529331207275,
+      1.412876844406128
+     ],
+     "unzip_s": [
+      8.073480606079102,
+      8.090402126312256
+     ],
+     "sha": [
+      "b3767005681ab784",
+      "b3767005681ab784"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194291,
+      "model": 16194,
+      "sample_ratio": 54.51395892903561
+     },
+     "archive_bytes": 16234,
+     "slots": 984,
+     "frames_sha": "c7ebbf503ac2523e",
+     "nmix_probe": {
+      "segs": 5,
+      "bytes_plain": 3247,
+      "bytes_mixed": 3076,
+      "keep": true,
+      "cpu_s": 0.019,
+      "s": 0.171
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "logs/deepresearchgym_logs.log": {
+   "type": "logs",
+   "bytes": 4194200,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      4.105516195297241,
+      4.141927242279053
+     ],
+     "unzip_s": [
+      13.925654888153076,
+      13.955567598342896
+     ],
+     "sha": [
+      "402c1898a6a5013e",
+      "402c1898a6a5013e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194200,
+      "model": 470441,
+      "sample_ratio": 4.71908514439759
+     },
+     "archive_bytes": 470491,
+     "slots": 1121,
+     "frames_sha": "d48bb76171f676c9",
+     "nmix_probe": {
+      "segs": 126,
+      "bytes_plain": 341367,
+      "bytes_mixed": 343565,
+      "keep": false,
+      "cpu_s": 0.969,
+      "s": 2.808
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      4.162083387374878,
+      4.14952540397644
+     ],
+     "unzip_s": [
+      13.821238994598389,
+      13.919944763183594
+     ],
+     "sha": [
+      "d0e6c7ff439bbf38",
+      "d0e6c7ff439bbf38"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194200,
+      "model": 469206,
+      "sample_ratio": 4.71908514439759
+     },
+     "archive_bytes": 469247,
+     "slots": 966,
+     "frames_sha": "45f6e81adc60ceae",
+     "nmix_probe": {
+      "segs": 126,
+      "bytes_plain": 340132,
+      "bytes_mixed": 342398,
+      "keep": false,
+      "cpu_s": 1.018,
+      "s": 2.832
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "logs/zeek_iscx2017.log": {
+   "type": "logs",
+   "bytes": 6291049,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.90850567817688,
+      2.2006139755249023
+     ],
+     "unzip_s": [
+      17.404208421707153,
+      15.785932064056396
+     ],
+     "sha": [
+      "dbe46f61edf76431",
+      "dbe46f61edf76431"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 6291049,
+      "model": 238003,
+      "sample_ratio": 24.93640903686088,
+      "xz": 245718
+     },
+     "archive_bytes": 238053,
+     "slots": 1112,
+     "frames_sha": "4cfe85d89115a64e",
+     "nmix_probe": {
+      "segs": 21,
+      "bytes_plain": 122245,
+      "bytes_mixed": 121432,
+      "keep": true,
+      "cpu_s": 0.202,
+      "s": 0.66
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.2299020290374756,
+      2.3193700313568115
+     ],
+     "unzip_s": [
+      15.711477041244507,
+      15.752279281616211
+     ],
+     "sha": [
+      "146508247ba13a36",
+      "146508247ba13a36"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 6291049,
+      "model": 237832,
+      "sample_ratio": 24.93640903686088,
+      "xz": 245718
+     },
+     "archive_bytes": 237873,
+     "slots": 1159,
+     "frames_sha": "06267f3c50d996e1",
+     "nmix_probe": {
+      "segs": 21,
+      "bytes_plain": 122025,
+      "bytes_mixed": 121262,
+      "keep": true,
+      "cpu_s": 0.178,
+      "s": 0.659
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "docs/cpython_doc.rst": {
+   "type": "docs",
+   "bytes": 4194277,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.2756521701812744,
+      3.2560925483703613
+     ],
+     "unzip_s": [
+      14.739664554595947,
+      15.178925037384033
+     ],
+     "sha": [
+      "ce4d12d94ab19376",
+      "ce4d12d94ab19376"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194277,
+      "model": 346461,
+      "sample_ratio": 4.632931414609576
+     },
+     "archive_bytes": 346511,
+     "slots": 968,
+     "frames_sha": "18b054517cb436bf",
+     "nmix_probe": {
+      "segs": 110,
+      "bytes_plain": 346424,
+      "bytes_mixed": 344724,
+      "keep": true,
+      "cpu_s": 0.984,
+      "s": 2.515
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.274284601211548,
+      3.2215325832366943
+     ],
+     "unzip_s": [
+      15.16872763633728,
+      15.222237586975098
+     ],
+     "sha": [
+      "a5d0af06b808ef57",
+      "a5d0af06b808ef57"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194277,
+      "model": 345148,
+      "sample_ratio": 4.632931414609576
+     },
+     "archive_bytes": 345189,
+     "slots": 968,
+     "frames_sha": "7a86e93df13838a7",
+     "nmix_probe": {
+      "segs": 110,
+      "bytes_plain": 345012,
+      "bytes_mixed": 343412,
+      "keep": true,
+      "cpu_s": 0.939,
+      "s": 2.492
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "docs/peps.rst": {
+   "type": "docs",
+   "bytes": 4194288,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.2764675617218018,
+      3.223890542984009
+     ],
+     "unzip_s": [
+      15.68312668800354,
+      15.262206315994263
+     ],
+     "sha": [
+      "a7bb4ce0df906bec",
+      "a7bb4ce0df906bec"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194288,
+      "model": 439270,
+      "sample_ratio": 3.7504998515646517
+     },
+     "archive_bytes": 439320,
+     "slots": 1000,
+     "frames_sha": "47fb1b2257fdef27",
+     "nmix_probe": {
+      "segs": 105,
+      "bytes_plain": 437288,
+      "bytes_mixed": 435228,
+      "keep": true,
+      "cpu_s": 1.014,
+      "s": 2.406
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.1293716430664062,
+      3.1554665565490723
+     ],
+     "unzip_s": [
+      15.256852149963379,
+      15.025649785995483
+     ],
+     "sha": [
+      "cf9f7485d9e8d65d",
+      "cf9f7485d9e8d65d"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194288,
+      "model": 437944,
+      "sample_ratio": 3.7504998515646517
+     },
+     "archive_bytes": 437985,
+     "slots": 1081,
+     "frames_sha": "2714b2a4c5a2f774",
+     "nmix_probe": {
+      "segs": 105,
+      "bytes_plain": 435834,
+      "bytes_mixed": 433900,
+      "keep": true,
+      "cpu_s": 1.006,
+      "s": 2.384
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "docs/rust_book.md": {
+   "type": "docs",
+   "bytes": 2763469,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.7554547786712646,
+      1.8424086570739746
+     ],
+     "unzip_s": [
+      12.48706865310669,
+      12.22464108467102
+     ],
+     "sha": [
+      "63a46fc479ca5d91",
+      "63a46fc479ca5d91"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2763469,
+      "model": 171631,
+      "sample_ratio": 4.987329249267532
+     },
+     "archive_bytes": 171681,
+     "slots": 873,
+     "frames_sha": "79c0b1810ed5cdc7",
+     "nmix_probe": {
+      "segs": 47,
+      "bytes_plain": 165473,
+      "bytes_mixed": 162970,
+      "keep": true,
+      "cpu_s": 0.327,
+      "s": 1.101
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.807126760482788,
+      1.9305484294891357
+     ],
+     "unzip_s": [
+      12.55298399925232,
+      12.498391151428223
+     ],
+     "sha": [
+      "9c6f89c7cb55bd3a",
+      "9c6f89c7cb55bd3a"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2763469,
+      "model": 171266,
+      "sample_ratio": 4.987329249267532
+     },
+     "archive_bytes": 171307,
+     "slots": 1185,
+     "frames_sha": "9e58f1f0cafd15ab",
+     "nmix_probe": {
+      "segs": 47,
+      "bytes_plain": 165004,
+      "bytes_mixed": 162605,
+      "keep": true,
+      "cpu_s": 0.366,
+      "s": 1.131
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "chat/amongus_x.txt": {
+   "type": "chat",
+   "bytes": 3145669,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.957242965698242,
+      2.833930730819702
+     ],
+     "unzip_s": [
+      12.503819704055786,
+      12.411705493927002
+     ],
+     "sha": [
+      "28deb70cb4162e5d",
+      "28deb70cb4162e5d"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 3145669,
+      "model": 259619,
+      "sample_ratio": 7.701340384121038
+     },
+     "archive_bytes": 259669,
+     "slots": 935,
+     "frames_sha": "38b18f8057b3db63",
+     "nmix_probe": {
+      "segs": 85,
+      "bytes_plain": 192169,
+      "bytes_mixed": 182365,
+      "keep": true,
+      "cpu_s": 0.799,
+      "s": 1.983
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.8703460693359375,
+      2.821925640106201
+     ],
+     "unzip_s": [
+      12.396702289581299,
+      12.06341814994812
+     ],
+     "sha": [
+      "5453cc5725d273f8",
+      "5453cc5725d273f8"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 3145669,
+      "model": 259272,
+      "sample_ratio": 7.701340384121038
+     },
+     "archive_bytes": 259313,
+     "slots": 1174,
+     "frames_sha": "cf6fca734f02c587",
+     "nmix_probe": {
+      "segs": 85,
+      "bytes_plain": 191481,
+      "bytes_mixed": 182017,
+      "keep": true,
+      "cpu_s": 0.781,
+      "s": 1.979
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "chat/nebius_openhands.txt": {
+   "type": "chat",
+   "bytes": 2095189,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.3057711124420166,
+      1.3948936462402344
+     ],
+     "unzip_s": [
+      11.471367597579956,
+      11.263588905334473
+     ],
+     "sha": [
+      "d7ae789d856e87ae",
+      "d7ae789d856e87ae"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2095189,
+      "model": 60859,
+      "sample_ratio": 9.910926275992438
+     },
+     "archive_bytes": 60908,
+     "slots": 1044,
+     "frames_sha": "24b91d88107e973d",
+     "nmix_probe": {
+      "segs": 25,
+      "bytes_plain": 46310,
+      "bytes_mixed": 45049,
+      "keep": true,
+      "cpu_s": 0.161,
+      "s": 0.617
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.3448326587677002,
+      1.2800402641296387
+     ],
+     "unzip_s": [
+      11.336571216583252,
+      11.27678108215332
+     ],
+     "sha": [
+      "709b6299ead76c0d",
+      "709b6299ead76c0d"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2095189,
+      "model": 60610,
+      "sample_ratio": 9.910926275992438
+     },
+     "archive_bytes": 60650,
+     "slots": 1010,
+     "frames_sha": "124f729e6fcef7cb",
+     "nmix_probe": {
+      "segs": 25,
+      "bytes_plain": 46042,
+      "bytes_mixed": 44800,
+      "keep": true,
+      "cpu_s": 0.155,
+      "s": 0.616
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "chat/oasst2_4m.jsonl": {
+   "type": "chat",
+   "bytes": 4193214,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.4642856121063232,
+      2.44864821434021
+     ],
+     "unzip_s": [
+      13.43334174156189,
+      13.470738887786865
+     ],
+     "sha": [
+      "06b19dcd44f4155f",
+      "06b19dcd44f4155f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4193214,
+      "model": 462696,
+      "sample_ratio": 5.3074719334298415
+     },
+     "archive_bytes": 462746,
+     "slots": 1009,
+     "frames_sha": "b8b3cc30035d3cc0",
+     "nmix_probe": {
+      "segs": 59,
+      "bytes_plain": 187551,
+      "bytes_mixed": 185264,
+      "keep": true,
+      "cpu_s": 0.43,
+      "s": 1.377
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.477712392807007,
+      2.59812593460083
+     ],
+     "unzip_s": [
+      13.436206579208374,
+      13.481690168380737
+     ],
+     "sha": [
+      "05791a87bad5b9ea",
+      "05791a87bad5b9ea"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4193214,
+      "model": 462150,
+      "sample_ratio": 5.3074719334298415
+     },
+     "archive_bytes": 462191,
+     "slots": 1010,
+     "frames_sha": "6c3b7f701cc0d33b",
+     "nmix_probe": {
+      "segs": 59,
+      "bytes_plain": 186860,
+      "bytes_mixed": 184718,
+      "keep": true,
+      "cpu_s": 0.405,
+      "s": 1.382
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "chat/openhands_evals.txt": {
+   "type": "chat",
+   "bytes": 3051044,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.4647068977355957,
+      1.4832539558410645
+     ],
+     "unzip_s": [
+      11.679333925247192,
+      11.723695278167725
+     ],
+     "sha": [
+      "8aaad95881a8d420",
+      "8aaad95881a8d420"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 3051044,
+      "model": 62480,
+      "sample_ratio": 15.647118512549616
+     },
+     "archive_bytes": 62530,
+     "slots": 760,
+     "frames_sha": "3b3359052de998bf",
+     "nmix_probe": {
+      "segs": 28,
+      "bytes_plain": 43221,
+      "bytes_mixed": 41865,
+      "keep": true,
+      "cpu_s": 0.161,
+      "s": 0.681
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.5087134838104248,
+      1.4653899669647217
+     ],
+     "unzip_s": [
+      11.70209002494812,
+      11.755611181259155
+     ],
+     "sha": [
+      "f83dfdbaa12af816",
+      "f83dfdbaa12af816"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 3051044,
+      "model": 61979,
+      "sample_ratio": 15.647118512549616
+     },
+     "archive_bytes": 62020,
+     "slots": 1184,
+     "frames_sha": "c2f3b43e0a9e25f8",
+     "nmix_probe": {
+      "segs": 28,
+      "bytes_plain": 42671,
+      "bytes_mixed": 41365,
+      "keep": true,
+      "cpu_s": 0.172,
+      "s": 0.665
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "chat/swarmworld_repl.txt": {
+   "type": "chat",
+   "bytes": 1798007,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.4959471225738525,
+      1.4741454124450684
+     ],
+     "unzip_s": [
+      7.509798049926758,
+      7.534480571746826
+     ],
+     "sha": [
+      "da78ef7b95b25d10",
+      "da78ef7b95b25d10"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1798007,
+      "model": 163170,
+      "sample_ratio": 8.675237858856622
+     },
+     "archive_bytes": 163219,
+     "slots": 975,
+     "frames_sha": "1a03b68c342018ad",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 6248,
+      "bytes_mixed": 6185,
+      "keep": true,
+      "cpu_s": 0.018,
+      "s": 0.165
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.483579397201538,
+      1.524590015411377
+     ],
+     "unzip_s": [
+      7.5196709632873535,
+      7.518101453781128
+     ],
+     "sha": [
+      "b957338060e6a634",
+      "b957338060e6a634"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1798007,
+      "model": 163104,
+      "sample_ratio": 8.675237858856622
+     },
+     "archive_bytes": 163144,
+     "slots": 1143,
+     "frames_sha": "aba190f0974dbb60",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 6165,
+      "bytes_mixed": 6119,
+      "keep": true,
+      "cpu_s": 0.017,
+      "s": 0.165
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "chat/ubuntu_irc.txt": {
+   "type": "chat",
+   "bytes": 340907,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.741032600402832,
+      0.877525806427002
+     ],
+     "unzip_s": [
+      5.544851541519165,
+      5.730343818664551
+     ],
+     "sha": [
+      "b4c99d8bafb972af",
+      "b4c99d8bafb972af"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 340907,
+      "model": 49457,
+      "xz": 82449
+     },
+     "archive_bytes": 49506,
+     "slots": 1034,
+     "frames_sha": "a09c9132b5845a76",
+     "nmix_probe": {
+      "segs": 45,
+      "bytes_plain": 49085,
+      "bytes_mixed": 48858,
+      "keep": true,
+      "cpu_s": 0.19,
+      "s": 0.321
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.7279868125915527,
+      0.9338326454162598
+     ],
+     "unzip_s": [
+      5.574620008468628,
+      5.5130956172943115
+     ],
+     "sha": [
+      "72e35208428575eb",
+      "72e35208428575eb"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 340907,
+      "model": 49406,
+      "xz": 82449
+     },
+     "archive_bytes": 49446,
+     "slots": 1035,
+     "frames_sha": "50ee9f44b5b404eb",
+     "nmix_probe": {
+      "segs": 45,
+      "bytes_plain": 49015,
+      "bytes_mixed": 48807,
+      "keep": true,
+      "cpu_s": 0.155,
+      "s": 0.308
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/agent_with_b64.txt": {
+   "type": "binary",
+   "bytes": 1437641,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.9667196273803711,
+      0.9989595413208008
+     ],
+     "unzip_s": [
+      13.078646898269653,
+      12.797784805297852
+     ],
+     "sha": [
+      "90bcd4c4fb5e50cb",
+      "90bcd4c4fb5e50cb"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1437641,
+      "model": 78206,
+      "sample_ratio": 12.9195436287918
+     },
+     "archive_bytes": 78255,
+     "slots": 1262,
+     "frames_sha": "4bf8619766fd0a31",
+     "nmix_probe": {
+      "segs": 14,
+      "bytes_plain": 73059,
+      "bytes_mixed": 72775,
+      "keep": true,
+      "cpu_s": 0.105,
+      "s": 0.367
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.008556604385376,
+      0.9968307018280029
+     ],
+     "unzip_s": [
+      12.513852596282959,
+      12.218085765838623
+     ],
+     "sha": [
+      "1443f04d57cd3bc9",
+      "1443f04d57cd3bc9"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1437641,
+      "model": 78134,
+      "sample_ratio": 12.9195436287918
+     },
+     "archive_bytes": 78174,
+     "slots": 934,
+     "frames_sha": "a35c7115696ab3bd",
+     "nmix_probe": {
+      "segs": 14,
+      "bytes_plain": 72981,
+      "bytes_mixed": 72703,
+      "keep": true,
+      "cpu_s": 0.109,
+      "s": 0.372
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/agent_with_b64_blobs_only.txt": {
+   "type": "binary",
+   "bytes": 651660,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.7568609714508057,
+      0.7420177459716797
+     ],
+     "unzip_s": [
+      5.849955797195435,
+      5.874106407165527
+     ],
+     "sha": [
+      "9ea865cdef466727",
+      "9ea865cdef466727"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 651660,
+      "model": 65207,
+      "xz": 68082
+     },
+     "archive_bytes": 65256,
+     "slots": 1212,
+     "frames_sha": "c4f0ddca42d6148d",
+     "nmix_probe": {
+      "segs": 32,
+      "bytes_plain": 64818,
+      "bytes_mixed": 64846,
+      "keep": false,
+      "cpu_s": 0.126,
+      "s": 0.235
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.7170133590698242,
+      0.7230441570281982
+     ],
+     "unzip_s": [
+      5.841389894485474,
+      5.7995445728302
+     ],
+     "sha": [
+      "8c92819aceb2722e",
+      "8c92819aceb2722e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 651660,
+      "model": 65147,
+      "xz": 68082
+     },
+     "archive_bytes": 65187,
+     "slots": 1002,
+     "frames_sha": "63cd2c361e63cd3a",
+     "nmix_probe": {
+      "segs": 32,
+      "bytes_plain": 64758,
+      "bytes_mixed": 64781,
+      "keep": false,
+      "cpu_s": 0.136,
+      "s": 0.232
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/agent_with_b64_text_only.txt": {
+   "type": "binary",
+   "bytes": 785981,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.646878719329834,
+      0.6407599449157715
+     ],
+     "unzip_s": [
+      2.9697768688201904,
+      2.7414748668670654
+     ],
+     "sha": [
+      "8f7a15887d33f90f",
+      "8f7a15887d33f90f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 785981,
+      "model": 13581,
+      "xz": 19893
+     },
+     "archive_bytes": 13629,
+     "slots": 1082,
+     "frames_sha": "f05878b0e8a568a3",
+     "nmix_probe": {
+      "segs": 23,
+      "bytes_plain": 8354,
+      "bytes_mixed": 8353,
+      "keep": false,
+      "cpu_s": 0.085,
+      "s": 0.172
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.6194212436676025,
+      0.6613287925720215
+     ],
+     "unzip_s": [
+      2.7441015243530273,
+      2.7149503231048584
+     ],
+     "sha": [
+      "cb7b2c474d01121a",
+      "cb7b2c474d01121a"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 785981,
+      "model": 13538,
+      "xz": 19893
+     },
+     "archive_bytes": 13577,
+     "slots": 1103,
+     "frames_sha": "000b9db21650eea6",
+     "nmix_probe": {
+      "segs": 23,
+      "bytes_plain": 8312,
+      "bytes_mixed": 8311,
+      "keep": false,
+      "cpu_s": 0.082,
+      "s": 0.194
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/b64_png.txt": {
+   "type": "binary",
+   "bytes": 372385,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.2300100326538086,
+      1.2262604236602783
+     ],
+     "unzip_s": [
+      6.6469104290008545,
+      6.560396671295166
+     ],
+     "sha": [
+      "ac0e8072fb1f9aa2",
+      "ac0e8072fb1f9aa2"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 372385,
+      "model": 201774,
+      "xz": 216391
+     },
+     "archive_bytes": 201823,
+     "slots": 835,
+     "frames_sha": "8ff4f5002b84b4da",
+     "nmix_probe": {
+      "segs": 112,
+      "bytes_plain": 201304,
+      "bytes_mixed": 201372,
+      "keep": false,
+      "cpu_s": 0.43,
+      "s": 0.696
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.2336316108703613,
+      1.2378182411193848
+     ],
+     "unzip_s": [
+      6.524797439575195,
+      6.486249685287476
+     ],
+     "sha": [
+      "8e97540fcfbe1452",
+      "8e97540fcfbe1452"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 372385,
+      "model": 201854,
+      "xz": 216391
+     },
+     "archive_bytes": 201894,
+     "slots": 1251,
+     "frames_sha": "9f52e2a949ceec54",
+     "nmix_probe": {
+      "segs": 112,
+      "bytes_plain": 201384,
+      "bytes_mixed": 201468,
+      "keep": false,
+      "cpu_s": 0.443,
+      "s": 0.725
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/b64_random.txt": {
+   "type": "binary",
+   "bytes": 4249493,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.172064781188965,
+      2.0737054347991943
+     ],
+     "unzip_s": [
+      0.9259014129638672,
+      0.9411039352416992
+     ],
+     "sha": [
+      "742b33e0ec45f9c5",
+      "742b33e0ec45f9c5"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4249493,
+      "model": 3147019,
+      "sample_ratio": 1.2998951233602178,
+      "xz": 3266791
+     },
+     "archive_bytes": 3147070,
+     "slots": 1228,
+     "frames_sha": "da1ba392e9a9c5b3",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 11,
+      "bytes_mixed": 11,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.0622787475585938,
+      2.1216259002685547
+     ],
+     "unzip_s": [
+      0.9395334720611572,
+      0.9360840320587158
+     ],
+     "sha": [
+      "06040138893cd444",
+      "06040138893cd444"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4249493,
+      "model": 3147018,
+      "sample_ratio": 1.2998951233602178,
+      "xz": 3266791
+     },
+     "archive_bytes": 3147060,
+     "slots": 1158,
+     "frames_sha": "09b0957db79503c5",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 10,
+      "bytes_mixed": 10,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/b64_zip.txt": {
+   "type": "binary",
+   "bytes": 175954,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.6207211017608643,
+      0.6065788269042969
+     ],
+     "unzip_s": [
+      0.8297944068908691,
+      0.8446850776672363
+     ],
+     "sha": [
+      "bafc582814acbe29",
+      "bafc582814acbe29"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 175954,
+      "model": 127968,
+      "xz": 132166
+     },
+     "archive_bytes": 128017,
+     "slots": 1126,
+     "frames_sha": "bd08773053a3428d",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 9,
+      "bytes_mixed": 9,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.6467862129211426,
+      0.6738195419311523
+     ],
+     "unzip_s": [
+      0.874943733215332,
+      0.8946938514709473
+     ],
+     "sha": [
+      "cc3a1aaa5747a247",
+      "cc3a1aaa5747a247"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 175954,
+      "model": 127968,
+      "xz": 132166
+     },
+     "archive_bytes": 128008,
+     "slots": 956,
+     "frames_sha": "929bf2d60f6894e5",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 9,
+      "bytes_mixed": 9,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.009
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/ca_bundle.pem": {
+   "type": "binary",
+   "bytes": 208567,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.8958091735839844,
+      0.8581681251525879
+     ],
+     "unzip_s": [
+      0.005953788757324219,
+      0.005972862243652344
+     ],
+     "sha": [
+      "e3d49f971b635a1a",
+      "e3d49f971b635a1a"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 208567,
+      "model": 117712,
+      "xz": 116374,
+      "picked": true
+     },
+     "archive_bytes": 116391,
+     "slots": 1180,
+     "frames_sha": "b5c0731bb03ea84d",
+     "nmix_probe": {
+      "segs": 63,
+      "bytes_plain": 117503,
+      "bytes_mixed": 117205,
+      "keep": true,
+      "cpu_s": 0.231,
+      "s": 0.408
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.8964152336120605,
+      0.8720724582672119
+     ],
+     "unzip_s": [
+      0.005873203277587891,
+      0.0060732364654541016
+     ],
+     "sha": [
+      "e3d49f971b635a1a",
+      "e3d49f971b635a1a"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 208567,
+      "model": 117618,
+      "xz": 116374,
+      "picked": true
+     },
+     "archive_bytes": 116391,
+     "slots": 1168,
+     "frames_sha": "b5c0731bb03ea84d",
+     "nmix_probe": {
+      "segs": 63,
+      "bytes_plain": 117404,
+      "bytes_mixed": 117110,
+      "keep": true,
+      "cpu_s": 0.248,
+      "s": 0.426
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "binary/hexdump_random.txt": {
+   "type": "binary",
+   "bytes": 2228224,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.8906264305114746,
+      3.8920841217041016
+     ],
+     "unzip_s": [
+      18.72496008872986,
+      18.766223907470703
+     ],
+     "sha": [
+      "a7754bc8f282d099",
+      "a7754bc8f282d099"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2228224,
+      "model": 799159,
+      "sample_ratio": 2.191720349646549
+     },
+     "archive_bytes": 799209,
+     "slots": 1085,
+     "frames_sha": "f1943510e42d27ed",
+     "nmix_probe": {
+      "segs": 139,
+      "bytes_plain": 798740,
+      "bytes_mixed": 802271,
+      "keep": false,
+      "cpu_s": 1.335,
+      "s": 3.205
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.987854242324829,
+      3.9121108055114746
+     ],
+     "unzip_s": [
+      18.741827487945557,
+      18.756990432739258
+     ],
+     "sha": [
+      "9c31ee89bbf7450f",
+      "9c31ee89bbf7450f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2228224,
+      "model": 798554,
+      "sample_ratio": 2.191720349646549
+     },
+     "archive_bytes": 798595,
+     "slots": 1109,
+     "frames_sha": "0c1be8268cd13837",
+     "nmix_probe": {
+      "segs": 139,
+      "bytes_plain": 798124,
+      "bytes_mixed": 801664,
+      "keep": false,
+      "cpu_s": 1.403,
+      "s": 3.215
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "repetitive/block100k_x80.log": {
+   "type": "repetitive",
+   "bytes": 8370768,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.146604299545288,
+      1.5922434329986572
+     ],
+     "unzip_s": [
+      6.240485429763794,
+      5.248828411102295
+     ],
+     "sha": [
+      "b00ed553bb877b6e",
+      "b00ed553bb877b6e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 8370768,
+      "model": 4301,
+      "sample_ratio": 236.16576576576577
+     },
+     "archive_bytes": 4350,
+     "slots": 1112,
+     "frames_sha": "495b1d6358c8100f",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 1762,
+      "bytes_mixed": 1755,
+      "keep": true,
+      "cpu_s": 0.002,
+      "s": 0.136
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.5070476531982422,
+      1.5017783641815186
+     ],
+     "unzip_s": [
+      5.229604959487915,
+      5.2385032176971436
+     ],
+     "sha": [
+      "f3564fcfdb31c44e",
+      "f3564fcfdb31c44e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 8370768,
+      "model": 4297,
+      "sample_ratio": 236.16576576576577
+     },
+     "archive_bytes": 4337,
+     "slots": 1162,
+     "frames_sha": "33b5a766199c0ce1",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 1756,
+      "bytes_mixed": 1752,
+      "keep": true,
+      "cpu_s": 0.002,
+      "s": 0.137
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "repetitive/one_line.txt": {
+   "type": "repetitive",
+   "bytes": 4194300,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.0700509548187256,
+      1.0536260604858398
+     ],
+     "unzip_s": [
+      1.2020490169525146,
+      1.1994729042053223
+     ],
+     "sha": [
+      "21892334a5e57078",
+      "21892334a5e57078"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194300,
+      "model": 296,
+      "sample_ratio": 3111.5014836795253
+     },
+     "archive_bytes": 345,
+     "slots": 1034,
+     "frames_sha": "bde5f51e56c54c16",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 16,
+      "bytes_mixed": 16,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.073542594909668,
+      1.0505492687225342
+     ],
+     "unzip_s": [
+      1.2120983600616455,
+      1.217740774154663
+     ],
+     "sha": [
+      "8ceab2824fb7e5f0",
+      "8ceab2824fb7e5f0"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194300,
+      "model": 296,
+      "sample_ratio": 3111.5014836795253
+     },
+     "archive_bytes": 336,
+     "slots": 1133,
+     "frames_sha": "7be8142be79fb279",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 16,
+      "bytes_mixed": 16,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "repetitive/template_counter.log": {
+   "type": "repetitive",
+   "bytes": 8388630,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.390047788619995,
+      3.4777162075042725
+     ],
+     "unzip_s": [
+      18.386637210845947,
+      18.416226625442505
+     ],
+     "sha": [
+      "3773b2786fb4ffbb",
+      "3773b2786fb4ffbb"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 8388630,
+      "model": 238810,
+      "sample_ratio": 22.443835616438356
+     },
+     "archive_bytes": 238860,
+     "slots": 1223,
+     "frames_sha": "beae10eb9540151a",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 16169,
+      "bytes_mixed": 18316,
+      "keep": false,
+      "cpu_s": 0.371,
+      "s": 1.574
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.3733115196228027,
+      3.3602442741394043
+     ],
+     "unzip_s": [
+      18.307249546051025,
+      18.33709406852722
+     ],
+     "sha": [
+      "425341df83e8b3b2",
+      "425341df83e8b3b2"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 8388630,
+      "model": 238950,
+      "sample_ratio": 22.443835616438356
+     },
+     "archive_bytes": 238991,
+     "slots": 1111,
+     "frames_sha": "079771e6708beeb8",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 16319,
+      "bytes_mixed": 18502,
+      "keep": false,
+      "cpu_s": 0.338,
+      "s": 1.575
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "minified/bundle_misc.min.js": {
+   "type": "minified",
+   "bytes": 2985958,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.2763988971710205,
+      3.297452449798584
+     ],
+     "unzip_s": [
+      16.0077805519104,
+      16.051793336868286
+     ],
+     "sha": [
+      "c1cd7c3dffe10409",
+      "c1cd7c3dffe10409"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2985958,
+      "model": 340388,
+      "sample_ratio": 4.30732829444627
+     },
+     "archive_bytes": 340438,
+     "slots": 1019,
+     "frames_sha": "3849313d2595cab0",
+     "nmix_probe": {
+      "segs": 118,
+      "bytes_plain": 339966,
+      "bytes_mixed": 336016,
+      "keep": true,
+      "cpu_s": 1.009,
+      "s": 2.666
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.405966281890869,
+      3.284411668777466
+     ],
+     "unzip_s": [
+      16.008716821670532,
+      16.107835054397583
+     ],
+     "sha": [
+      "944471dd13c6e245",
+      "944471dd13c6e245"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 2985958,
+      "model": 338786,
+      "sample_ratio": 4.30732829444627
+     },
+     "archive_bytes": 338827,
+     "slots": 1025,
+     "frames_sha": "3159957cb1507ddb",
+     "nmix_probe": {
+      "segs": 118,
+      "bytes_plain": 338259,
+      "bytes_mixed": 334415,
+      "keep": true,
+      "cpu_s": 1.036,
+      "s": 2.645
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "minified/echarts.min.js": {
+   "type": "minified",
+   "bytes": 1030855,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.661139965057373,
+      1.6729838848114014
+     ],
+     "unzip_s": [
+      7.741365432739258,
+      7.8034608364105225
+     ],
+     "sha": [
+      "7361b195e9d40cae",
+      "7361b195e9d40cae"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1030855,
+      "model": 151086,
+      "xz": 273237
+     },
+     "archive_bytes": 151135,
+     "slots": 1076,
+     "frames_sha": "46f9fc4c3a2a1551",
+     "nmix_probe": {
+      "segs": 169,
+      "bytes_plain": 150635,
+      "bytes_mixed": 150474,
+      "keep": true,
+      "cpu_s": 0.633,
+      "s": 1.056
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.5762152671813965,
+      1.6869761943817139
+     ],
+     "unzip_s": [
+      7.742232799530029,
+      7.7527453899383545
+     ],
+     "sha": [
+      "475712cc755f6e28",
+      "475712cc755f6e28"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1030855,
+      "model": 150229,
+      "xz": 273237
+     },
+     "archive_bytes": 150269,
+     "slots": 1012,
+     "frames_sha": "03019300f610f5cb",
+     "nmix_probe": {
+      "segs": 169,
+      "bytes_plain": 149750,
+      "bytes_mixed": 149616,
+      "keep": true,
+      "cpu_s": 0.627,
+      "s": 1.066
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "minified/one_line.json": {
+   "type": "minified",
+   "bytes": 7283983,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      4.204033613204956,
+      3.995933771133423
+     ],
+     "unzip_s": [
+      22.013243198394775,
+      22.088456630706787
+     ],
+     "sha": [
+      "4e28ce5647a598c3",
+      "4e28ce5647a598c3"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 7283983,
+      "model": 501244,
+      "sample_ratio": 7.4137843264798216
+     },
+     "archive_bytes": 501294,
+     "slots": 1213,
+     "frames_sha": "3e02ad1fdfe64982",
+     "nmix_probe": {
+      "segs": 68,
+      "bytes_plain": 395192,
+      "bytes_mixed": 386813,
+      "keep": true,
+      "cpu_s": 0.959,
+      "s": 2.444
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.9911203384399414,
+      3.995175361633301
+     ],
+     "unzip_s": [
+      21.971020936965942,
+      21.99926447868347
+     ],
+     "sha": [
+      "47e2efcc64aeb878",
+      "47e2efcc64aeb878"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 7283983,
+      "model": 500448,
+      "sample_ratio": 7.4137843264798216
+     },
+     "archive_bytes": 500489,
+     "slots": 1164,
+     "frames_sha": "2bfb27895058f573",
+     "nmix_probe": {
+      "segs": 68,
+      "bytes_plain": 394101,
+      "bytes_mixed": 386017,
+      "keep": true,
+      "cpu_s": 0.926,
+      "s": 2.426
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687237"
+  },
+  "minified/plotly.min.js": {
+   "type": "minified",
+   "bytes": 4558696,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      4.384066820144653,
+      3.6912331581115723
+     ],
+     "unzip_s": [
+      20.619091749191284,
+      19.25254726409912
+     ],
+     "sha": [
+      "363a2093fb98eb8f",
+      "363a2093fb98eb8f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4558696,
+      "model": 540626,
+      "sample_ratio": 4.161247053407729
+     },
+     "archive_bytes": 540676,
+     "slots": 1445,
+     "frames_sha": "cb0a695e912ab1cf",
+     "nmix_probe": {
+      "segs": 88,
+      "bytes_plain": 538255,
+      "bytes_mixed": 528934,
+      "keep": true,
+      "cpu_s": 1.295,
+      "s": 2.724
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.794471263885498,
+      3.816124200820923
+     ],
+     "unzip_s": [
+      19.63532328605652,
+      18.92713952064514
+     ],
+     "sha": [
+      "76bc4db9adbcf7e0",
+      "76bc4db9adbcf7e0"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4558696,
+      "model": 538004,
+      "sample_ratio": 4.161247053407729
+     },
+     "archive_bytes": 538045,
+     "slots": 1452,
+     "frames_sha": "15d41f7c1f11e167",
+     "nmix_probe": {
+      "segs": 88,
+      "bytes_plain": 535397,
+      "bytes_mixed": 526310,
+      "keep": true,
+      "cpu_s": 1.216,
+      "s": 2.752
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "minified/tex-mml-chtml.min.js": {
+   "type": "minified",
+   "bytes": 1140869,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.4885470867156982,
+      1.491887092590332
+     ],
+     "unzip_s": [
+      10.00643253326416,
+      10.054150819778442
+     ],
+     "sha": [
+      "269ac1c48586fa52",
+      "269ac1c48586fa52"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1140869,
+      "model": 106787,
+      "sample_ratio": 5.448591574910756
+     },
+     "archive_bytes": 106836,
+     "slots": 1202,
+     "frames_sha": "258538922e189be7",
+     "nmix_probe": {
+      "segs": 40,
+      "bytes_plain": 106726,
+      "bytes_mixed": 104678,
+      "keep": true,
+      "cpu_s": 0.271,
+      "s": 0.935
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.4767215251922607,
+      1.532912254333496
+     ],
+     "unzip_s": [
+      10.028305530548096,
+      10.07340121269226
+     ],
+     "sha": [
+      "8ec234d5c77bfdcb",
+      "8ec234d5c77bfdcb"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1140869,
+      "model": 106428,
+      "sample_ratio": 5.448591574910756
+     },
+     "archive_bytes": 106468,
+     "slots": 1277,
+     "frames_sha": "43613152b7b7c689",
+     "nmix_probe": {
+      "segs": 40,
+      "bytes_plain": 106305,
+      "bytes_mixed": 104318,
+      "keep": true,
+      "cpu_s": 0.263,
+      "s": 0.953
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "minified/tf.min.js": {
+   "type": "minified",
+   "bytes": 1469843,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.9105110168457031,
+      1.893416166305542
+     ],
+     "unzip_s": [
+      10.712439775466919,
+      10.922821760177612
+     ],
+     "sha": [
+      "7f658fc0794bb08d",
+      "7f658fc0794bb08d"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1469843,
+      "model": 157260,
+      "sample_ratio": 4.7995239729946215
+     },
+     "archive_bytes": 157309,
+     "slots": 1026,
+     "frames_sha": "c94b1e6a1a87bfca",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 159786,
+      "bytes_mixed": 155904,
+      "keep": true,
+      "cpu_s": 0.387,
+      "s": 1.317
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.9877300262451172,
+      2.0208988189697266
+     ],
+     "unzip_s": [
+      10.65853500366211,
+      10.76456880569458
+     ],
+     "sha": [
+      "52541bef99a6769e",
+      "52541bef99a6769e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1469843,
+      "model": 156450,
+      "sample_ratio": 4.7995239729946215
+     },
+     "archive_bytes": 156490,
+     "slots": 1307,
+     "frames_sha": "cf93a3f903b99e6b",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 158866,
+      "bytes_mixed": 155096,
+      "keep": true,
+      "cpu_s": 0.395,
+      "s": 1.318
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_0.txt": {
+   "type": "short",
+   "bytes": 0,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.0037469863891601562,
+      0.0008111000061035156
+     ],
+     "unzip_s": [
+      0.00022077560424804688,
+      0.0001800060272216797
+     ],
+     "sha": [
+      "4c01343301c72f3f",
+      "4c01343301c72f3f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 13,
+     "slots": 1216,
+     "frames_sha": "8c25daedfd927a09",
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.0010364055633544922,
+      0.0009922981262207031
+     ],
+     "unzip_s": [
+      0.00019288063049316406,
+      0.00019216537475585938
+     ],
+     "sha": [
+      "4c01343301c72f3f",
+      "4c01343301c72f3f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 13,
+     "slots": 1445,
+     "frames_sha": "8c25daedfd927a09",
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_1.txt": {
+   "type": "short",
+   "bytes": 1,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      7.293660879135132,
+      0.5114514827728271
+     ],
+     "unzip_s": [
+      0.00033783912658691406,
+      0.0003609657287597656
+     ],
+     "sha": [
+      "96fc4c3e22f0b545",
+      "96fc4c3e22f0b545"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 14,
+     "slots": 1346,
+     "frames_sha": "3ab9e80d701b4376",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 2,
+      "bytes_mixed": 2,
+      "keep": false,
+      "cpu_s": 0.002,
+      "s": 0.01
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.4845445156097412,
+      0.47499895095825195
+     ],
+     "unzip_s": [
+      0.0003199577331542969,
+      0.00030350685119628906
+     ],
+     "sha": [
+      "96fc4c3e22f0b545",
+      "96fc4c3e22f0b545"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 14,
+     "slots": 1317,
+     "frames_sha": "3ab9e80d701b4376",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 2,
+      "bytes_mixed": 2,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.01
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_10.txt": {
+   "type": "short",
+   "bytes": 10,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.48073577880859375,
+      0.47774219512939453
+     ],
+     "unzip_s": [
+      0.0003135204315185547,
+      0.0003905296325683594
+     ],
+     "sha": [
+      "97742b04389e8e83",
+      "97742b04389e8e83"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 23,
+     "slots": 1395,
+     "frames_sha": "aa75ce32d011ada2",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 3,
+      "bytes_mixed": 3,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.009
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.47852659225463867,
+      0.4817478656768799
+     ],
+     "unzip_s": [
+      0.0005447864532470703,
+      0.0003216266632080078
+     ],
+     "sha": [
+      "97742b04389e8e83",
+      "97742b04389e8e83"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 23,
+     "slots": 1315,
+     "frames_sha": "aa75ce32d011ada2",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 4,
+      "bytes_mixed": 4,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.009
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_100.txt": {
+   "type": "short",
+   "bytes": 100,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4849398136138916,
+      0.48851919174194336
+     ],
+     "unzip_s": [
+      0.00030875205993652344,
+      0.0003077983856201172
+     ],
+     "sha": [
+      "e95ef8aa6f2533f3",
+      "e95ef8aa6f2533f3"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 113,
+     "slots": 1204,
+     "frames_sha": "0ebc98b0d0e4edeb",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 21,
+      "bytes_mixed": 21,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.009
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.4873511791229248,
+      0.49080920219421387
+     ],
+     "unzip_s": [
+      0.00030994415283203125,
+      0.00030422210693359375
+     ],
+     "sha": [
+      "e95ef8aa6f2533f3",
+      "e95ef8aa6f2533f3"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 113,
+     "slots": 1405,
+     "frames_sha": "0ebc98b0d0e4edeb",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 21,
+      "bytes_mixed": 21,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.009
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_1000.txt": {
+   "type": "short",
+   "bytes": 1000,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.5265762805938721,
+      0.5317840576171875
+     ],
+     "unzip_s": [
+      0.4751706123352051,
+      0.4729783535003662
+     ],
+     "sha": [
+      "11c7b3635ec80955",
+      "11c7b3635ec80955"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 397,
+     "slots": 1236,
+     "frames_sha": "ba436fd159062486",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 96,
+      "bytes_mixed": 96,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.012
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.5580594539642334,
+      0.5322506427764893
+     ],
+     "unzip_s": [
+      0.4676978588104248,
+      0.4764542579650879
+     ],
+     "sha": [
+      "bca12369be46cdbd",
+      "bca12369be46cdbd"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 386,
+     "slots": 1236,
+     "frames_sha": "f847cbdc7a91f9c4",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 94,
+      "bytes_mixed": 94,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.01
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_10000.txt": {
+   "type": "short",
+   "bytes": 10000,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.5726273059844971,
+      0.551471471786499
+     ],
+     "unzip_s": [
+      1.6738157272338867,
+      1.6938283443450928
+     ],
+     "sha": [
+      "8d8c9fedcd60e03a",
+      "8d8c9fedcd60e03a"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 1629,
+     "slots": 1376,
+     "frames_sha": "7cd0bf2685ae176e",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 647,
+      "bytes_mixed": 645,
+      "keep": false,
+      "cpu_s": 0.002,
+      "s": 0.043
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.5394349098205566,
+      0.538703441619873
+     ],
+     "unzip_s": [
+      1.679229736328125,
+      1.6859755516052246
+     ],
+     "sha": [
+      "f9ffe16fb5c4dab2",
+      "f9ffe16fb5c4dab2"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 1614,
+     "slots": 1173,
+     "frames_sha": "9e13da7f18743119",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 641,
+      "bytes_mixed": 639,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.043
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_1048575.txt": {
+   "type": "short",
+   "bytes": 1048575,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.227062463760376,
+      1.1783864498138428
+     ],
+     "unzip_s": [
+      4.29037070274353,
+      4.422405242919922
+     ],
+     "sha": [
+      "77b8f36da4e486de",
+      "77b8f36da4e486de"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048575,
+      "model": 121256,
+      "xz": 201528
+     },
+     "archive_bytes": 121305,
+     "slots": 1324,
+     "frames_sha": "78db81a01ae93ed7",
+     "nmix_probe": {
+      "segs": 67,
+      "bytes_plain": 52212,
+      "bytes_mixed": 52055,
+      "keep": true,
+      "cpu_s": 0.256,
+      "s": 0.466
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.1892147064208984,
+      1.2067902088165283
+     ],
+     "unzip_s": [
+      4.35998797416687,
+      4.377398729324341
+     ],
+     "sha": [
+      "4398e70ffc9aedc6",
+      "4398e70ffc9aedc6"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048575,
+      "model": 121049,
+      "xz": 201528
+     },
+     "archive_bytes": 121089,
+     "slots": 1026,
+     "frames_sha": "d920d49ff70f7641",
+     "nmix_probe": {
+      "segs": 67,
+      "bytes_plain": 51976,
+      "bytes_mixed": 51846,
+      "keep": true,
+      "cpu_s": 0.252,
+      "s": 0.48
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_1048577.txt": {
+   "type": "short",
+   "bytes": 1048577,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.3579702377319336,
+      1.3337914943695068
+     ],
+     "unzip_s": [
+      10.51415729522705,
+      9.982841968536377
+     ],
+     "sha": [
+      "fc5dd305d047553e",
+      "fc5dd305d047553e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048577,
+      "model": 119051,
+      "sample_ratio": 5.202999012568661
+     },
+     "archive_bytes": 119100,
+     "slots": 1304,
+     "frames_sha": "7464f56f3c01998b",
+     "nmix_probe": {
+      "segs": 17,
+      "bytes_plain": 51359,
+      "bytes_mixed": 50437,
+      "keep": true,
+      "cpu_s": 0.111,
+      "s": 0.453
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.1678636074066162,
+      1.308570384979248
+     ],
+     "unzip_s": [
+      9.899059057235718,
+      9.924771308898926
+     ],
+     "sha": [
+      "5f35cb529029678f",
+      "5f35cb529029678f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048577,
+      "model": 118855,
+      "sample_ratio": 5.202999012568661
+     },
+     "archive_bytes": 118895,
+     "slots": 891,
+     "frames_sha": "7265b498e8eb1a41",
+     "nmix_probe": {
+      "segs": 17,
+      "bytes_plain": 51116,
+      "bytes_mixed": 50239,
+      "keep": true,
+      "cpu_s": 0.136,
+      "s": 0.468
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_4194303.txt": {
+   "type": "short",
+   "bytes": 4194303,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.7166686058044434,
+      2.5429630279541016
+     ],
+     "unzip_s": [
+      11.368819236755371,
+      11.448729991912842
+     ],
+     "sha": [
+      "9d1518ac02772d59",
+      "9d1518ac02772d59"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194303,
+      "model": 465965,
+      "sample_ratio": 5.305350502162969
+     },
+     "archive_bytes": 466015,
+     "slots": 1262,
+     "frames_sha": "e9742b7e7cd95848",
+     "nmix_probe": {
+      "segs": 60,
+      "bytes_plain": 189553,
+      "bytes_mixed": 187001,
+      "keep": true,
+      "cpu_s": 0.417,
+      "s": 1.377
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.693561553955078,
+      2.8237719535827637
+     ],
+     "unzip_s": [
+      11.464793682098389,
+      11.466595888137817
+     ],
+     "sha": [
+      "1089d6343ac8cfc1",
+      "1089d6343ac8cfc1"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194303,
+      "model": 465422,
+      "sample_ratio": 5.305350502162969
+     },
+     "archive_bytes": 465463,
+     "slots": 969,
+     "frames_sha": "92a42684bcb64393",
+     "nmix_probe": {
+      "segs": 60,
+      "bytes_plain": 188869,
+      "bytes_mixed": 186459,
+      "keep": true,
+      "cpu_s": 0.435,
+      "s": 1.386
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_4194305.txt": {
+   "type": "short",
+   "bytes": 4194305,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.9559481143951416,
+      2.277587652206421
+     ],
+     "unzip_s": [
+      18.14571523666382,
+      16.67628788948059
+     ],
+     "sha": [
+      "934e4f559cde3593",
+      "934e4f559cde3593"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194305,
+      "model": 470140,
+      "sample_ratio": 5.304867375280149
+     },
+     "archive_bytes": 470190,
+     "slots": 1433,
+     "frames_sha": "c0ac358660b8b935",
+     "nmix_probe": {
+      "segs": 30,
+      "bytes_plain": 185365,
+      "bytes_mixed": 181952,
+      "keep": true,
+      "cpu_s": 0.362,
+      "s": 1.009
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.434591770172119,
+      2.2710776329040527
+     ],
+     "unzip_s": [
+      17.275222539901733,
+      17.275066614151
+     ],
+     "sha": [
+      "bf61cf035f1c07b7",
+      "bf61cf035f1c07b7"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194305,
+      "model": 469688,
+      "sample_ratio": 5.304867375280149
+     },
+     "archive_bytes": 469729,
+     "slots": 1046,
+     "frames_sha": "6b7a1cb6a733fa38",
+     "nmix_probe": {
+      "segs": 30,
+      "bytes_plain": 184731,
+      "bytes_mixed": 181499,
+      "keep": true,
+      "cpu_s": 0.327,
+      "s": 0.999
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_65535.txt": {
+   "type": "short",
+   "bytes": 65535,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.6359272003173828,
+      0.5933837890625
+     ],
+     "unzip_s": [
+      2.3509905338287354,
+      2.349658966064453
+     ],
+     "sha": [
+      "bcf3069d1f690eb5",
+      "bcf3069d1f690eb5"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 8500,
+     "slots": 1207,
+     "frames_sha": "6fefb61452abd8c2",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 4189,
+      "bytes_mixed": 4176,
+      "keep": true,
+      "cpu_s": 0.032,
+      "s": 0.064
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.572453498840332,
+      0.5623981952667236
+     ],
+     "unzip_s": [
+      2.3763267993927,
+      2.3462560176849365
+     ],
+     "sha": [
+      "f3b291b7d49fb741",
+      "f3b291b7d49fb741"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 8469,
+     "slots": 1006,
+     "frames_sha": "ad10dfc000b8e086",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 4167,
+      "bytes_mixed": 4154,
+      "keep": true,
+      "cpu_s": 0.023,
+      "s": 0.057
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_65536.txt": {
+   "type": "short",
+   "bytes": 65536,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.5639870166778564,
+      0.5664324760437012
+     ],
+     "unzip_s": [
+      2.356959104537964,
+      2.369502544403076
+     ],
+     "sha": [
+      "75c8fd80fa2b3526",
+      "75c8fd80fa2b3526"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65536,
+      "model": 8450,
+      "xz": 13735
+     },
+     "archive_bytes": 8498,
+     "slots": 1110,
+     "frames_sha": "c5fc6ae479ea025e",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 4188,
+      "bytes_mixed": 4175,
+      "keep": true,
+      "cpu_s": 0.028,
+      "s": 0.059
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.5836691856384277,
+      0.563572883605957
+     ],
+     "unzip_s": [
+      2.389657974243164,
+      2.3821449279785156
+     ],
+     "sha": [
+      "00b6fa82413b34cb",
+      "00b6fa82413b34cb"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65536,
+      "model": 8428,
+      "xz": 13735
+     },
+     "archive_bytes": 8467,
+     "slots": 936,
+     "frames_sha": "c1e3546fbd24450c",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 4166,
+      "bytes_mixed": 4153,
+      "keep": true,
+      "cpu_s": 0.027,
+      "s": 0.059
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/chat_65537.txt": {
+   "type": "short",
+   "bytes": 65537,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.5677874088287354,
+      0.5578725337982178
+     ],
+     "unzip_s": [
+      2.389984607696533,
+      2.4021825790405273
+     ],
+     "sha": [
+      "65ddcce460f5c42c",
+      "65ddcce460f5c42c"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65537,
+      "model": 8452,
+      "xz": 13735
+     },
+     "archive_bytes": 8500,
+     "slots": 1107,
+     "frames_sha": "5e13ed21d921d53e",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 4189,
+      "bytes_mixed": 4176,
+      "keep": true,
+      "cpu_s": 0.031,
+      "s": 0.06
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.5562078952789307,
+      0.5823302268981934
+     ],
+     "unzip_s": [
+      2.393495798110962,
+      2.3841962814331055
+     ],
+     "sha": [
+      "48b52d2bfafcfffb",
+      "48b52d2bfafcfffb"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65537,
+      "model": 8431,
+      "xz": 13735
+     },
+     "archive_bytes": 8470,
+     "slots": 842,
+     "frames_sha": "e7fed037a52e32e8",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 4168,
+      "bytes_mixed": 4155,
+      "keep": true,
+      "cpu_s": 0.026,
+      "s": 0.059
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_0.txt": {
+   "type": "short",
+   "bytes": 0,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.001352071762084961,
+      0.0008826255798339844
+     ],
+     "unzip_s": [
+      0.000186920166015625,
+      0.00024509429931640625
+     ],
+     "sha": [
+      "4c01343301c72f3f",
+      "4c01343301c72f3f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 13,
+     "slots": 1107,
+     "frames_sha": "8c25daedfd927a09",
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.0009033679962158203,
+      0.0009291172027587891
+     ],
+     "unzip_s": [
+      0.0001697540283203125,
+      0.00023174285888671875
+     ],
+     "sha": [
+      "4c01343301c72f3f",
+      "4c01343301c72f3f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 13,
+     "slots": 1107,
+     "frames_sha": "8c25daedfd927a09",
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_1.txt": {
+   "type": "short",
+   "bytes": 1,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.44586706161499023,
+      0.4141690731048584
+     ],
+     "unzip_s": [
+      0.00032520294189453125,
+      0.0003459453582763672
+     ],
+     "sha": [
+      "e9165a1bfd2212d9",
+      "e9165a1bfd2212d9"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 14,
+     "slots": 1142,
+     "frames_sha": "db354cec427178d9",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 2,
+      "bytes_mixed": 2,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.4507579803466797,
+      0.41046977043151855
+     ],
+     "unzip_s": [
+      0.000354766845703125,
+      0.00031566619873046875
+     ],
+     "sha": [
+      "e9165a1bfd2212d9",
+      "e9165a1bfd2212d9"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 14,
+     "slots": 1099,
+     "frames_sha": "db354cec427178d9",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 2,
+      "bytes_mixed": 2,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_10.txt": {
+   "type": "short",
+   "bytes": 10,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4601554870605469,
+      0.43927431106567383
+     ],
+     "unzip_s": [
+      0.0002951622009277344,
+      0.000316619873046875
+     ],
+     "sha": [
+      "46dae8225a141551",
+      "46dae8225a141551"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 23,
+     "slots": 1107,
+     "frames_sha": "dab394220967fd37",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 4,
+      "bytes_mixed": 4,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.43502163887023926,
+      0.43106722831726074
+     ],
+     "unzip_s": [
+      0.0002753734588623047,
+      0.0003101825714111328
+     ],
+     "sha": [
+      "46dae8225a141551",
+      "46dae8225a141551"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 23,
+     "slots": 1142,
+     "frames_sha": "dab394220967fd37",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 4,
+      "bytes_mixed": 4,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_100.txt": {
+   "type": "short",
+   "bytes": 100,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4421365261077881,
+      0.5416250228881836
+     ],
+     "unzip_s": [
+      0.0003647804260253906,
+      0.0005521774291992188
+     ],
+     "sha": [
+      "2b0866fa3750dd8b",
+      "2b0866fa3750dd8b"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 109,
+     "slots": 1142,
+     "frames_sha": "2b730aabd1cabeca",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 22,
+      "bytes_mixed": 22,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.01
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.42556285858154297,
+      0.424030065536499
+     ],
+     "unzip_s": [
+      0.0003650188446044922,
+      0.00038242340087890625
+     ],
+     "sha": [
+      "2b0866fa3750dd8b",
+      "2b0866fa3750dd8b"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 109,
+     "slots": 1098,
+     "frames_sha": "2b730aabd1cabeca",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 22,
+      "bytes_mixed": 21,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_1000.txt": {
+   "type": "short",
+   "bytes": 1000,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4293351173400879,
+      0.44098329544067383
+     ],
+     "unzip_s": [
+      0.7618885040283203,
+      0.767383337020874
+     ],
+     "sha": [
+      "d4efde501ebe87d7",
+      "d4efde501ebe87d7"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 342,
+     "slots": 920,
+     "frames_sha": "3052dfca28141994",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 128,
+      "bytes_mixed": 128,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.01
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.4387645721435547,
+      0.44237804412841797
+     ],
+     "unzip_s": [
+      0.7619674205780029,
+      0.7623293399810791
+     ],
+     "sha": [
+      "8adab3b8055492b9",
+      "8adab3b8055492b9"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 330,
+     "slots": 1175,
+     "frames_sha": "409eb74ffd855bc3",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 125,
+      "bytes_mixed": 125,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.009
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_10000.txt": {
+   "type": "short",
+   "bytes": 10000,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4709475040435791,
+      0.4884376525878906
+     ],
+     "unzip_s": [
+      1.966073989868164,
+      2.030956745147705
+     ],
+     "sha": [
+      "d8bc2d5052a9ff69",
+      "d8bc2d5052a9ff69"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 853,
+     "slots": 1106,
+     "frames_sha": "5cea522a6d3e2972",
+     "nmix_probe": {
+      "segs": 2,
+      "bytes_plain": 636,
+      "bytes_mixed": 639,
+      "keep": false,
+      "cpu_s": 0.004,
+      "s": 0.044
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.5130128860473633,
+      0.578005313873291
+     ],
+     "unzip_s": [
+      1.9906322956085205,
+      2.0576369762420654
+     ],
+     "sha": [
+      "b31ce9c8ccb0c35e",
+      "b31ce9c8ccb0c35e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 836,
+     "slots": 974,
+     "frames_sha": "ab5672c321d2a614",
+     "nmix_probe": {
+      "segs": 2,
+      "bytes_plain": 628,
+      "bytes_mixed": 630,
+      "keep": false,
+      "cpu_s": 0.004,
+      "s": 0.049
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_1048575.txt": {
+   "type": "short",
+   "bytes": 1048575,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.2261791229248047,
+      1.1610496044158936
+     ],
+     "unzip_s": [
+      5.723780632019043,
+      5.7278876304626465
+     ],
+     "sha": [
+      "471a9bc9b8fed248",
+      "471a9bc9b8fed248"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048575,
+      "model": 71009,
+      "xz": 212688
+     },
+     "archive_bytes": 71058,
+     "slots": 1011,
+     "frames_sha": "35d49933f745adfd",
+     "nmix_probe": {
+      "segs": 103,
+      "bytes_plain": 70360,
+      "bytes_mixed": 70394,
+      "keep": false,
+      "cpu_s": 0.359,
+      "s": 0.664
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.1840500831604004,
+      1.286424160003662
+     ],
+     "unzip_s": [
+      5.745829820632935,
+      5.70264458656311
+     ],
+     "sha": [
+      "ac57c916f263d4fe",
+      "ac57c916f263d4fe"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048575,
+      "model": 70788,
+      "xz": 212688
+     },
+     "archive_bytes": 70828,
+     "slots": 1034,
+     "frames_sha": "3595bc55a30f9c91",
+     "nmix_probe": {
+      "segs": 103,
+      "bytes_plain": 70140,
+      "bytes_mixed": 70181,
+      "keep": false,
+      "cpu_s": 0.385,
+      "s": 0.667
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_1048577.txt": {
+   "type": "short",
+   "bytes": 1048577,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.1866281032562256,
+      1.1961658000946045
+     ],
+     "unzip_s": [
+      11.620827674865723,
+      11.655904293060303
+     ],
+     "sha": [
+      "e7ed6dbdf64e1f32",
+      "e7ed6dbdf64e1f32"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048577,
+      "model": 68180,
+      "sample_ratio": 4.930136773756741
+     },
+     "archive_bytes": 68229,
+     "slots": 937,
+     "frames_sha": "6c7e2bece26525e8",
+     "nmix_probe": {
+      "segs": 26,
+      "bytes_plain": 67989,
+      "bytes_mixed": 67693,
+      "keep": true,
+      "cpu_s": 0.184,
+      "s": 0.644
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.2917296886444092,
+      1.3946349620819092
+     ],
+     "unzip_s": [
+      11.395780086517334,
+      11.61074948310852
+     ],
+     "sha": [
+      "128b2ffa96596dc2",
+      "128b2ffa96596dc2"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048577,
+      "model": 67948,
+      "sample_ratio": 4.930136773756741
+     },
+     "archive_bytes": 67988,
+     "slots": 1048,
+     "frames_sha": "14843b761f04e5b7",
+     "nmix_probe": {
+      "segs": 26,
+      "bytes_plain": 67743,
+      "bytes_mixed": 67461,
+      "keep": true,
+      "cpu_s": 0.186,
+      "s": 0.662
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_4194303.txt": {
+   "type": "short",
+   "bytes": 4194303,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.978196859359741,
+      3.0388221740722656
+     ],
+     "unzip_s": [
+      14.308404445648193,
+      14.463757753372192
+     ],
+     "sha": [
+      "b6357dadb256de27",
+      "b6357dadb256de27"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194303,
+      "model": 259531,
+      "sample_ratio": 5.087334740314873
+     },
+     "archive_bytes": 259581,
+     "slots": 1026,
+     "frames_sha": "01f9ebce75131be0",
+     "nmix_probe": {
+      "segs": 97,
+      "bytes_plain": 257924,
+      "bytes_mixed": 257015,
+      "keep": true,
+      "cpu_s": 0.904,
+      "s": 2.206
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.912294387817383,
+      2.912986993789673
+     ],
+     "unzip_s": [
+      14.483901023864746,
+      14.189833164215088
+     ],
+     "sha": [
+      "dad1ec2156cbd5de",
+      "dad1ec2156cbd5de"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194303,
+      "model": 258618,
+      "sample_ratio": 5.087334740314873
+     },
+     "archive_bytes": 258659,
+     "slots": 1028,
+     "frames_sha": "aeb0218bbc5f285c",
+     "nmix_probe": {
+      "segs": 97,
+      "bytes_plain": 256949,
+      "bytes_mixed": 256103,
+      "keep": true,
+      "cpu_s": 0.842,
+      "s": 2.21
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_4194305.txt": {
+   "type": "short",
+   "bytes": 4194305,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.8733532428741455,
+      2.439269542694092
+     ],
+     "unzip_s": [
+      20.662527561187744,
+      19.747856616973877
+     ],
+     "sha": [
+      "af840ec8f377bae0",
+      "af840ec8f377bae0"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194305,
+      "model": 264315,
+      "sample_ratio": 5.087581572499454
+     },
+     "archive_bytes": 264365,
+     "slots": 1150,
+     "frames_sha": "48de67e6720c3216",
+     "nmix_probe": {
+      "segs": 49,
+      "bytes_plain": 254261,
+      "bytes_mixed": 253010,
+      "keep": true,
+      "cpu_s": 0.51,
+      "s": 1.535
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      2.473705530166626,
+      2.435424566268921
+     ],
+     "unzip_s": [
+      19.733304262161255,
+      19.75418496131897
+     ],
+     "sha": [
+      "d71f20f65faa577c",
+      "d71f20f65faa577c"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194305,
+      "model": 263426,
+      "sample_ratio": 5.087581572499454
+     },
+     "archive_bytes": 263467,
+     "slots": 1160,
+     "frames_sha": "4957a52259a9ad81",
+     "nmix_probe": {
+      "segs": 49,
+      "bytes_plain": 253319,
+      "bytes_mixed": 252122,
+      "keep": true,
+      "cpu_s": 0.507,
+      "s": 1.544
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_65535.txt": {
+   "type": "short",
+   "bytes": 65535,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4921290874481201,
+      0.5268998146057129
+     ],
+     "unzip_s": [
+      2.706697702407837,
+      2.7326931953430176
+     ],
+     "sha": [
+      "5fdd10ec460094da",
+      "5fdd10ec460094da"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 4794,
+     "slots": 1125,
+     "frames_sha": "0394922e7584b419",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 4549,
+      "bytes_mixed": 4550,
+      "keep": false,
+      "cpu_s": 0.031,
+      "s": 0.061
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.4875819683074951,
+      0.48461055755615234
+     ],
+     "unzip_s": [
+      2.7053613662719727,
+      2.7248449325561523
+     ],
+     "sha": [
+      "3cc0a2968f2e7573",
+      "3cc0a2968f2e7573"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 4762,
+     "slots": 1057,
+     "frames_sha": "4022beef4aefb06a",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 4526,
+      "bytes_mixed": 4529,
+      "keep": false,
+      "cpu_s": 0.035,
+      "s": 0.063
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_65536.txt": {
+   "type": "short",
+   "bytes": 65536,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.5133912563323975,
+      0.507037878036499
+     ],
+     "unzip_s": [
+      2.7497024536132812,
+      2.7576019763946533
+     ],
+     "sha": [
+      "525f82e8ec5f3c51",
+      "525f82e8ec5f3c51"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65536,
+      "model": 4746,
+      "xz": 15351
+     },
+     "archive_bytes": 4794,
+     "slots": 945,
+     "frames_sha": "44bbd34729ca6664",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 4549,
+      "bytes_mixed": 4550,
+      "keep": false,
+      "cpu_s": 0.03,
+      "s": 0.062
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.5062286853790283,
+      0.4939584732055664
+     ],
+     "unzip_s": [
+      2.7489922046661377,
+      2.7370412349700928
+     ],
+     "sha": [
+      "15f84c1f6f5c8f3a",
+      "15f84c1f6f5c8f3a"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65536,
+      "model": 4723,
+      "xz": 15351
+     },
+     "archive_bytes": 4762,
+     "slots": 1119,
+     "frames_sha": "5f0e7ea130474072",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 4526,
+      "bytes_mixed": 4529,
+      "keep": false,
+      "cpu_s": 0.033,
+      "s": 0.062
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/code_65537.txt": {
+   "type": "short",
+   "bytes": 65537,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4891033172607422,
+      0.47180938720703125
+     ],
+     "unzip_s": [
+      2.738898277282715,
+      2.749213933944702
+     ],
+     "sha": [
+      "6c5d792b5fef1b9d",
+      "6c5d792b5fef1b9d"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65537,
+      "model": 4745,
+      "xz": 15352
+     },
+     "archive_bytes": 4793,
+     "slots": 1019,
+     "frames_sha": "4b22e18ff720095b",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 4548,
+      "bytes_mixed": 4550,
+      "keep": false,
+      "cpu_s": 0.031,
+      "s": 0.062
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.49442291259765625,
+      0.4584157466888428
+     ],
+     "unzip_s": [
+      2.743196487426758,
+      2.7447290420532227
+     ],
+     "sha": [
+      "db1d3f68b159640d",
+      "db1d3f68b159640d"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65537,
+      "model": 4722,
+      "xz": 15352
+     },
+     "archive_bytes": 4761,
+     "slots": 1263,
+     "frames_sha": "b95ff0364eb3f1a3",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 4525,
+      "bytes_mixed": 4528,
+      "keep": false,
+      "cpu_s": 0.026,
+      "s": 0.061
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/crlf_1m.txt": {
+   "type": "short",
+   "bytes": 1049080,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.2803049087524414,
+      1.2295446395874023
+     ],
+     "unzip_s": [
+      11.537769317626953,
+      11.509990215301514
+     ],
+     "sha": [
+      "8e570fc10e092951",
+      "8e570fc10e092951"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1049080,
+      "model": 119189,
+      "sample_ratio": 5.2040319018526695
+     },
+     "archive_bytes": 119238,
+     "slots": 1111,
+     "frames_sha": "6dee0037d1ed1f11",
+     "nmix_probe": {
+      "segs": 17,
+      "bytes_plain": 51368,
+      "bytes_mixed": 50443,
+      "keep": true,
+      "cpu_s": 0.124,
+      "s": 0.451
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.2174479961395264,
+      1.3441274166107178
+     ],
+     "unzip_s": [
+      11.490227460861206,
+      11.645838499069214
+     ],
+     "sha": [
+      "9b6050ce5fa16177",
+      "9b6050ce5fa16177"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1049080,
+      "model": 119004,
+      "sample_ratio": 5.2040319018526695
+     },
+     "archive_bytes": 119044,
+     "slots": 1120,
+     "frames_sha": "3a22867844120c87",
+     "nmix_probe": {
+      "segs": 17,
+      "bytes_plain": 51136,
+      "bytes_mixed": 50259,
+      "keep": true,
+      "cpu_s": 0.125,
+      "s": 0.464
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/invalid_utf8_1pct.txt": {
+   "type": "short",
+   "bytes": 1048576,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.4224193096160889,
+      1.4439728260040283
+     ],
+     "unzip_s": [
+      11.316690683364868,
+      11.512692213058472
+     ],
+     "sha": [
+      "ea99433de0d9e623",
+      "ea99433de0d9e623"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048576,
+      "model": 170241,
+      "xz": 225519
+     },
+     "archive_bytes": 170290,
+     "slots": 1288,
+     "frames_sha": "e40bd030733fef1c",
+     "nmix_probe": {
+      "segs": 33,
+      "bytes_plain": 119902,
+      "bytes_mixed": 116430,
+      "keep": true,
+      "cpu_s": 0.222,
+      "s": 0.772
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.40663743019104,
+      1.523716688156128
+     ],
+     "unzip_s": [
+      11.380991697311401,
+      11.413402318954468
+     ],
+     "sha": [
+      "ab0200c950d8014e",
+      "ab0200c950d8014e"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048576,
+      "model": 169534,
+      "xz": 225519
+     },
+     "archive_bytes": 169574,
+     "slots": 871,
+     "frames_sha": "54e1706716b08c45",
+     "nmix_probe": {
+      "segs": 33,
+      "bytes_plain": 119035,
+      "bytes_mixed": 115722,
+      "keep": true,
+      "cpu_s": 0.25,
+      "s": 0.776
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_0.txt": {
+   "type": "short",
+   "bytes": 0,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.001291036605834961,
+      0.0009002685546875
+     ],
+     "unzip_s": [
+      0.00017571449279785156,
+      0.00016355514526367188
+     ],
+     "sha": [
+      "4c01343301c72f3f",
+      "4c01343301c72f3f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 13,
+     "slots": 1343,
+     "frames_sha": "8c25daedfd927a09",
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.0008604526519775391,
+      0.0009145736694335938
+     ],
+     "unzip_s": [
+      0.00016760826110839844,
+      0.00018906593322753906
+     ],
+     "sha": [
+      "4c01343301c72f3f",
+      "4c01343301c72f3f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 13,
+     "slots": 1117,
+     "frames_sha": "8c25daedfd927a09",
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_1.txt": {
+   "type": "short",
+   "bytes": 1,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.40081238746643066,
+      0.3907895088195801
+     ],
+     "unzip_s": [
+      0.00031375885009765625,
+      0.0002982616424560547
+     ],
+     "sha": [
+      "96fc4c3e22f0b545",
+      "96fc4c3e22f0b545"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 14,
+     "slots": 1193,
+     "frames_sha": "3ab9e80d701b4376",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 2,
+      "bytes_mixed": 2,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.3877530097961426,
+      0.3985774517059326
+     ],
+     "unzip_s": [
+      0.0003383159637451172,
+      0.00032019615173339844
+     ],
+     "sha": [
+      "96fc4c3e22f0b545",
+      "96fc4c3e22f0b545"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 14,
+     "slots": 1246,
+     "frames_sha": "3ab9e80d701b4376",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 2,
+      "bytes_mixed": 2,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_10.txt": {
+   "type": "short",
+   "bytes": 10,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.3873167037963867,
+      0.3837621212005615
+     ],
+     "unzip_s": [
+      0.0002796649932861328,
+      0.00030493736267089844
+     ],
+     "sha": [
+      "e1fd20307bfcb827",
+      "e1fd20307bfcb827"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 23,
+     "slots": 1182,
+     "frames_sha": "18c822110925a244",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 6,
+      "bytes_mixed": 6,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.38581418991088867,
+      0.3843960762023926
+     ],
+     "unzip_s": [
+      0.0002930164337158203,
+      0.0002818107604980469
+     ],
+     "sha": [
+      "e1fd20307bfcb827",
+      "e1fd20307bfcb827"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 23,
+     "slots": 1331,
+     "frames_sha": "18c822110925a244",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 6,
+      "bytes_mixed": 6,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_100.txt": {
+   "type": "short",
+   "bytes": 100,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.40195155143737793,
+      0.38025999069213867
+     ],
+     "unzip_s": [
+      0.0004839897155761719,
+      0.000347137451171875
+     ],
+     "sha": [
+      "30e5827c78589f22",
+      "30e5827c78589f22"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 106,
+     "slots": 1208,
+     "frames_sha": "1b42e7ac0c34794b",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 32,
+      "bytes_mixed": 32,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.008
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.3844175338745117,
+      0.38512372970581055
+     ],
+     "unzip_s": [
+      0.0004076957702636719,
+      0.000362396240234375
+     ],
+     "sha": [
+      "30e5827c78589f22",
+      "30e5827c78589f22"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 106,
+     "slots": 1224,
+     "frames_sha": "1b42e7ac0c34794b",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 32,
+      "bytes_mixed": 32,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.009
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_1000.txt": {
+   "type": "short",
+   "bytes": 1000,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.39352846145629883,
+      0.40290331840515137
+     ],
+     "unzip_s": [
+      1.0243303775787354,
+      1.0249555110931396
+     ],
+     "sha": [
+      "1c410862891a69ac",
+      "1c410862891a69ac"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 341,
+     "slots": 1049,
+     "frames_sha": "305606633f7037be",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 115,
+      "bytes_mixed": 115,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.014
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.41123366355895996,
+      0.40784430503845215
+     ],
+     "unzip_s": [
+      1.0190753936767578,
+      1.0299263000488281
+     ],
+     "sha": [
+      "ab5db853034a9406",
+      "ab5db853034a9406"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 332,
+     "slots": 1181,
+     "frames_sha": "c7b33e45bd993ee0",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 115,
+      "bytes_mixed": 115,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.013
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_10000.txt": {
+   "type": "short",
+   "bytes": 10000,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.42347216606140137,
+      0.429828405380249
+     ],
+     "unzip_s": [
+      1.6226460933685303,
+      1.6287589073181152
+     ],
+     "sha": [
+      "43f2565c8920688f",
+      "43f2565c8920688f"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 729,
+     "slots": 1065,
+     "frames_sha": "33c9a43041e5571c",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 376,
+      "bytes_mixed": 377,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.031
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.4229393005371094,
+      0.42133307456970215
+     ],
+     "unzip_s": [
+      1.622950553894043,
+      1.624781847000122
+     ],
+     "sha": [
+      "1963f3a4747ffe95",
+      "1963f3a4747ffe95"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 718,
+     "slots": 1110,
+     "frames_sha": "2fe14b095ab26fc3",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 374,
+      "bytes_mixed": 375,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.031
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_1048575.txt": {
+   "type": "short",
+   "bytes": 1048575,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.0169415473937988,
+      0.9291439056396484
+     ],
+     "unzip_s": [
+      5.949335813522339,
+      5.677575349807739
+     ],
+     "sha": [
+      "567d5692c652581c",
+      "567d5692c652581c"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048575,
+      "model": 40332,
+      "xz": 40816
+     },
+     "archive_bytes": 40381,
+     "slots": 1044,
+     "frames_sha": "41b6496e57b88f86",
+     "nmix_probe": {
+      "segs": 30,
+      "bytes_plain": 22104,
+      "bytes_mixed": 22144,
+      "keep": false,
+      "cpu_s": 0.127,
+      "s": 0.225
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.9334402084350586,
+      0.986161470413208
+     ],
+     "unzip_s": [
+      5.599977970123291,
+      5.750955581665039
+     ],
+     "sha": [
+      "9be7066f0ce49942",
+      "9be7066f0ce49942"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048575,
+      "model": 40256,
+      "xz": 40816
+     },
+     "archive_bytes": 40296,
+     "slots": 1146,
+     "frames_sha": "a700ad3248111ce9",
+     "nmix_probe": {
+      "segs": 30,
+      "bytes_plain": 22029,
+      "bytes_mixed": 22078,
+      "keep": false,
+      "cpu_s": 0.114,
+      "s": 0.226
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_1048577.txt": {
+   "type": "short",
+   "bytes": 1048577,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      1.0760304927825928,
+      1.0159521102905273
+     ],
+     "unzip_s": [
+      11.62324833869934,
+      11.178800821304321
+     ],
+     "sha": [
+      "58be155d0c97e694",
+      "58be155d0c97e694"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048577,
+      "model": 39033,
+      "sample_ratio": 25.68591235333023,
+      "xz": 40816
+     },
+     "archive_bytes": 39082,
+     "slots": 984,
+     "frames_sha": "3f6b14208468c42f",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 21090,
+      "bytes_mixed": 20938,
+      "keep": true,
+      "cpu_s": 0.05,
+      "s": 0.262
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.0570783615112305,
+      1.0674407482147217
+     ],
+     "unzip_s": [
+      11.236050367355347,
+      11.228835821151733
+     ],
+     "sha": [
+      "6a4c99acca677319",
+      "6a4c99acca677319"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 1048577,
+      "model": 38980,
+      "sample_ratio": 25.68591235333023,
+      "xz": 40816
+     },
+     "archive_bytes": 39020,
+     "slots": 1158,
+     "frames_sha": "4882035c75058b53",
+     "nmix_probe": {
+      "segs": 8,
+      "bytes_plain": 21023,
+      "bytes_mixed": 20886,
+      "keep": true,
+      "cpu_s": 0.054,
+      "s": 0.279
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_33554431.txt": {
+   "type": "short",
+   "bytes": 33554431,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      10.645988702774048,
+      7.90086555480957
+     ],
+     "unzip_s": [
+      23.298645496368408,
+      22.657626152038574
+     ],
+     "sha": [
+      "b9e2bf216e6fa3d2",
+      "b9e2bf216e6fa3d2"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 33554431,
+      "model": 1302799,
+      "sample_ratio": 20.800126953899866
+     },
+     "archive_bytes": 1302849,
+     "slots": 1321,
+     "frames_sha": "8e87c72010111f29",
+     "nmix_probe": {
+      "segs": 94,
+      "bytes_plain": 646699,
+      "bytes_mixed": 640731,
+      "keep": true,
+      "cpu_s": 1.251,
+      "s": 2.791
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      7.875195026397705,
+      7.900898694992065
+     ],
+     "unzip_s": [
+      22.63980531692505,
+      22.52137303352356
+     ],
+     "sha": [
+      "66407104dd7ec422",
+      "66407104dd7ec422"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 33554431,
+      "model": 1302200,
+      "sample_ratio": 20.800126953899866
+     },
+     "archive_bytes": 1302241,
+     "slots": 1157,
+     "frames_sha": "0703a25d4d55e750",
+     "nmix_probe": {
+      "segs": 94,
+      "bytes_plain": 645964,
+      "bytes_mixed": 640133,
+      "keep": true,
+      "cpu_s": 1.235,
+      "s": 2.796
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_33554433.txt": {
+   "type": "short",
+   "bytes": 33554433,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      8.561988592147827,
+      7.908024311065674
+     ],
+     "unzip_s": [
+      23.31878113746643,
+      22.637675285339355
+     ],
+     "sha": [
+      "26eec98cb4dc5063",
+      "26eec98cb4dc5063"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 33554433,
+      "model": 1302772,
+      "sample_ratio": 20.80466657407591
+     },
+     "archive_bytes": 1302822,
+     "slots": 1225,
+     "frames_sha": "3ce4c1a2b2af183c",
+     "nmix_probe": {
+      "segs": 94,
+      "bytes_plain": 646706,
+      "bytes_mixed": 640734,
+      "keep": true,
+      "cpu_s": 1.353,
+      "s": 2.796
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      8.04637861251831,
+      7.8788957595825195
+     ],
+     "unzip_s": [
+      22.680277109146118,
+      22.64384365081787
+     ],
+     "sha": [
+      "1434a5fb013e0b26",
+      "1434a5fb013e0b26"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 33554433,
+      "model": 1302176,
+      "sample_ratio": 20.80466657407591
+     },
+     "archive_bytes": 1302217,
+     "slots": 1144,
+     "frames_sha": "6f58937dadea7917",
+     "nmix_probe": {
+      "segs": 94,
+      "bytes_plain": 645971,
+      "bytes_mixed": 640138,
+      "keep": true,
+      "cpu_s": 1.228,
+      "s": 2.831
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_4194303.txt": {
+   "type": "short",
+   "bytes": 4194303,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.043874979019165,
+      1.8774666786193848
+     ],
+     "unzip_s": [
+      11.773205757141113,
+      11.796377658843994
+     ],
+     "sha": [
+      "3902d275e1e2ecb5",
+      "3902d275e1e2ecb5"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194303,
+      "model": 165240,
+      "sample_ratio": 21.065895210543232
+     },
+     "archive_bytes": 165290,
+     "slots": 1063,
+     "frames_sha": "9fdcce670a9a8cca",
+     "nmix_probe": {
+      "segs": 28,
+      "bytes_plain": 87241,
+      "bytes_mixed": 86473,
+      "keep": true,
+      "cpu_s": 0.187,
+      "s": 0.686
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.8831169605255127,
+      2.0416853427886963
+     ],
+     "unzip_s": [
+      11.746614217758179,
+      11.8008873462677
+     ],
+     "sha": [
+      "843976fbf4706f0a",
+      "843976fbf4706f0a"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194303,
+      "model": 165109,
+      "sample_ratio": 21.065895210543232
+     },
+     "archive_bytes": 165150,
+     "slots": 1098,
+     "frames_sha": "6e7c0d21585d791a",
+     "nmix_probe": {
+      "segs": 28,
+      "bytes_plain": 87082,
+      "bytes_mixed": 86345,
+      "keep": true,
+      "cpu_s": 0.174,
+      "s": 0.693
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_4194305.txt": {
+   "type": "short",
+   "bytes": 4194305,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      2.3244402408599854,
+      1.919363260269165
+     ],
+     "unzip_s": [
+      18.9361891746521,
+      17.494499683380127
+     ],
+     "sha": [
+      "36ef8e600c1d4108",
+      "36ef8e600c1d4108"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194305,
+      "model": 165659,
+      "sample_ratio": 21.073092304909665
+     },
+     "archive_bytes": 165709,
+     "slots": 1201,
+     "frames_sha": "adad970ae674c507",
+     "nmix_probe": {
+      "segs": 15,
+      "bytes_plain": 85747,
+      "bytes_mixed": 84990,
+      "keep": true,
+      "cpu_s": 0.137,
+      "s": 0.488
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      1.7792327404022217,
+      1.782566785812378
+     ],
+     "unzip_s": [
+      17.697989225387573,
+      17.518864154815674
+     ],
+     "sha": [
+      "050d17509432dab6",
+      "050d17509432dab6"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 4194305,
+      "model": 165562,
+      "sample_ratio": 21.073092304909665
+     },
+     "archive_bytes": 165603,
+     "slots": 1215,
+     "frames_sha": "5957fda4786f738f",
+     "nmix_probe": {
+      "segs": 15,
+      "bytes_plain": 85617,
+      "bytes_mixed": 84892,
+      "keep": true,
+      "cpu_s": 0.131,
+      "s": 0.475
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_65535.txt": {
+   "type": "short",
+   "bytes": 65535,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.5156426429748535,
+      0.48615384101867676
+     ],
+     "unzip_s": [
+      2.5054702758789062,
+      2.5084097385406494
+     ],
+     "sha": [
+      "098d94b20c4181b1",
+      "098d94b20c4181b1"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 3047,
+     "slots": 1028,
+     "frames_sha": "eee29bed8c23c427",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 2051,
+      "bytes_mixed": 2057,
+      "keep": false,
+      "cpu_s": 0.01,
+      "s": 0.048
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.487945556640625,
+      0.48656201362609863
+     ],
+     "unzip_s": [
+      2.5092523097991943,
+      2.508297920227051
+     ],
+     "sha": [
+      "b6c90061645e1571",
+      "b6c90061645e1571"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "archive_bytes": 3036,
+     "slots": 1172,
+     "frames_sha": "0d7cd9f42082bdb7",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 2049,
+      "bytes_mixed": 2054,
+      "keep": false,
+      "cpu_s": 0.01,
+      "s": 0.047
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_65536.txt": {
+   "type": "short",
+   "bytes": 65536,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.48948240280151367,
+      0.47362852096557617
+     ],
+     "unzip_s": [
+      2.515627384185791,
+      2.5235908031463623
+     ],
+     "sha": [
+      "53a3d6ba82e5ac42",
+      "53a3d6ba82e5ac42"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65536,
+      "model": 2999,
+      "xz": 3550
+     },
+     "archive_bytes": 3047,
+     "slots": 1130,
+     "frames_sha": "a9749c87038112cc",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 2051,
+      "bytes_mixed": 2057,
+      "keep": false,
+      "cpu_s": 0.009,
+      "s": 0.048
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.477064847946167,
+      0.4654350280761719
+     ],
+     "unzip_s": [
+      2.5201141834259033,
+      2.519439935684204
+     ],
+     "sha": [
+      "094307f53c288020",
+      "094307f53c288020"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65536,
+      "model": 2997,
+      "xz": 3550
+     },
+     "archive_bytes": 3036,
+     "slots": 1026,
+     "frames_sha": "bdec3ede7fae409a",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 2049,
+      "bytes_mixed": 2054,
+      "keep": false,
+      "cpu_s": 0.011,
+      "s": 0.048
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/log_65537.txt": {
+   "type": "short",
+   "bytes": 65537,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.4791412353515625,
+      0.4776647090911865
+     ],
+     "unzip_s": [
+      2.5276362895965576,
+      2.568277597427368
+     ],
+     "sha": [
+      "7c1d8836b088bbae",
+      "7c1d8836b088bbae"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65537,
+      "model": 3001,
+      "xz": 3550
+     },
+     "archive_bytes": 3049,
+     "slots": 1099,
+     "frames_sha": "0d51c33d4645d0ff",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 2052,
+      "bytes_mixed": 2057,
+      "keep": false,
+      "cpu_s": 0.008,
+      "s": 0.047
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.45507001876831055,
+      0.4638073444366455
+     ],
+     "unzip_s": [
+      2.5257763862609863,
+      2.530160903930664
+     ],
+     "sha": [
+      "2f01d7c00d54f13b",
+      "2f01d7c00d54f13b"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 65537,
+      "model": 2999,
+      "xz": 3550
+     },
+     "archive_bytes": 3038,
+     "slots": 1019,
+     "frames_sha": "c866467131e189ef",
+     "nmix_probe": {
+      "segs": 4,
+      "bytes_plain": 2050,
+      "bytes_mixed": 2055,
+      "keep": false,
+      "cpu_s": 0.013,
+      "s": 0.049
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "short/no_trailing_newline.txt": {
+   "type": "short",
+   "bytes": 524288,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      0.8381481170654297,
+      0.9206764698028564
+     ],
+     "unzip_s": [
+      6.515545845031738,
+      6.570774793624878
+     ],
+     "sha": [
+      "c30c0777411167d0",
+      "c30c0777411167d0"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 524288,
+      "model": 61308,
+      "xz": 104502
+     },
+     "archive_bytes": 61357,
+     "slots": 1070,
+     "frames_sha": "b1d1c99cbc0397e0",
+     "nmix_probe": {
+      "segs": 35,
+      "bytes_plain": 26458,
+      "bytes_mixed": 26360,
+      "keep": true,
+      "cpu_s": 0.163,
+      "s": 0.273
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      0.8273754119873047,
+      0.837407112121582
+     ],
+     "unzip_s": [
+      6.604077577590942,
+      6.578284025192261
+     ],
+     "sha": [
+      "0d0762587bd399cf",
+      "0d0762587bd399cf"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 524288,
+      "model": 61213,
+      "xz": 104502
+     },
+     "archive_bytes": 61253,
+     "slots": 1163,
+     "frames_sha": "e2e4496dc0738953",
+     "nmix_probe": {
+      "segs": 35,
+      "bytes_plain": 26345,
+      "bytes_mixed": 26263,
+      "keep": true,
+      "cpu_s": 0.141,
+      "s": 0.26
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "ref/enwik8_8m.txt": {
+   "type": "ref",
+   "bytes": 7996899,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      5.749637842178345,
+      5.132528305053711
+     ],
+     "unzip_s": [
+      27.815241813659668,
+      26.527867078781128
+     ],
+     "sha": [
+      "6ec63132a28f97c3",
+      "6ec63132a28f97c3"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 7996899,
+      "model": 983898,
+      "sample_ratio": 3.2417385712651603
+     },
+     "archive_bytes": 983948,
+     "slots": 1233,
+     "frames_sha": "ffd454941ce6acf4",
+     "nmix_probe": {
+      "segs": 116,
+      "bytes_plain": 974360,
+      "bytes_mixed": 967842,
+      "keep": true,
+      "cpu_s": 1.675,
+      "s": 4.029
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      5.2553322315216064,
+      5.232442378997803
+     ],
+     "unzip_s": [
+      26.44966435432434,
+      26.538885831832886
+     ],
+     "sha": [
+      "502f0b4f8e6fd6aa",
+      "502f0b4f8e6fd6aa"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 7996899,
+      "model": 983348,
+      "sample_ratio": 3.2417385712651603
+     },
+     "archive_bytes": 983389,
+     "slots": 1156,
+     "frames_sha": "28a21f147fe82756",
+     "nmix_probe": {
+      "segs": 116,
+      "bytes_plain": 973592,
+      "bytes_mixed": 967293,
+      "keep": true,
+      "cpu_s": 1.617,
+      "s": 3.995
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  },
+  "ref/pairlogs.txt": {
+   "type": "ref",
+   "bytes": 5961042,
+   "arms": {
+    "ilogs-gpu-v21-cand-final-eng-xz": {
+     "zip_s": [
+      3.750891923904419,
+      3.536195993423462
+     ],
+     "unzip_s": [
+      21.729132652282715,
+      21.656087160110474
+     ],
+     "sha": [
+      "28b4ff88b1109a74",
+      "28b4ff88b1109a74"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 5961042,
+      "model": 425396,
+      "sample_ratio": 4.914908177326971
+     },
+     "archive_bytes": 425446,
+     "slots": 1215,
+     "frames_sha": "0b4a9145ed91fa8d",
+     "nmix_probe": {
+      "segs": 63,
+      "bytes_plain": 396536,
+      "bytes_mixed": 380559,
+      "keep": true,
+      "cpu_s": 0.694,
+      "s": 2.021
+     },
+     "deterministic": true
+    },
+    "ilogs-gpu-v21-cand-v7s": {
+     "zip_s": [
+      3.5003392696380615,
+      3.4715118408203125
+     ],
+     "unzip_s": [
+      21.73997139930725,
+      21.60693049430847
+     ],
+     "sha": [
+      "aa463dd736486495",
+      "aa463dd736486495"
+     ],
+     "exact": [
+      true,
+      true
+     ],
+     "xz_pick": {
+      "bytes": 5961042,
+      "model": 424184,
+      "sample_ratio": 4.914908177326971
+     },
+     "archive_bytes": 424225,
+     "slots": 1135,
+     "frames_sha": "f8fd4503c1825bdd",
+     "nmix_probe": {
+      "segs": 63,
+      "bytes_plain": 395063,
+      "bytes_mixed": 379348,
+      "keep": true,
+      "cpu_s": 0.675,
+      "s": 2.027
+     },
+     "deterministic": true
+    }
+   },
+   "job": "2687409"
+  }
+ }
+}

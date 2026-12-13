@@ -2106,7 +2106,7 @@ def loghub_points():
             if not JOIN[kind][2][0] <= (sg or 0) <= JOIN[kind][2][1]:  # Fig. 2a's segment range (the long-window 4K run only lends its steady rate)
                 continue
             a = next((r for r in reversed(R) if r["set"] == "t1_loghub" and r.get("version") == ver and r.get("segment") == sg and " [" not in r["arm"]), None)
-            rate = a and next((x for x in R if x["set"] == "rate_loghub" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
+            rate = a and next((x for x in R if x["set"] == "rate_loghub" and x["job"] == a["job"] and x["arm"] == a["arm"] and x.get("version") == ver), None)  # version too: a job may hold two versions
             if not rate:
                 continue
             e = gb_estimate(a, rate)
