@@ -2888,6 +2888,8 @@ _PRM = {}
 
 
 def prm(vals, dev):
+    if PRMB and str(dev).startswith("mps"):               # IV_PRMB: bytes at dispatch (setBytes), no device tensor / upload per new tuple
+        return [int(v) for v in vals]
     key = (tuple(int(v) for v in vals), str(dev))
     if key not in _PRM:
         _PRM[key] = torch.tensor(key[0], dtype=torch.int64, device=dev)
@@ -2930,6 +2932,7 @@ WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per k
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
 FUSEDOWN = int(os.environ.get("IV_FUSEDOWN", "1"))     # MPP8 + block-scaled D8: down GEMM and block sum fused (mpp_i8b -> int64 P)
+PRMB = int(os.environ.get("IV_PRMB", "0"))            # kernel parameter blocks as Python int lists (bytes at dispatch) instead of cached int64 device tensors: no upload for new tuples (same values)
 MFAST = int(os.environ.get("IV_MFAST", "0"))          # MPP GEMMs: row tiles fastest in the grid, so consecutive threadgroups share one weight slice in cache (same integers; experiment)
 
 
