@@ -32,11 +32,7 @@ To remedy this we design `ilogs`, a solution that co-optimizes a language model 
 
 ::: figure fig-1 hero
 **Fig. 1.** Compression ratio versus compression time on agent logs and Wikipedia.
-
-The ilogs-v1 line varies the
-segment length (2K to 16K events for our main model, lower, & 8K to 32K for a model whose attention looks further
-back, upper); longer segments give the model more context & cost time. A baseline drawn as a line varies one of its
-settings. Times are estimates given 8 CPU cores (16 threads) for all methods + an H100 GPU for the language-model methods.
+Times are estimates given 8 CPU cores (16 threads) for all methods + an H100 GPU for the language-model methods.
 Hover for details on individual points.
 :::
 
@@ -77,11 +73,9 @@ Two research works ([Adams et al.][Adams] & [Yan et al.][Yan]) further optimize 
 ::: figure fig-2 toggle
 **Fig. 2.** Compression ratio against estimated time for every compressor; the buttons below the plot switch between views.
 
-{view zip} Zip time per GB, on one H100 for the language models (ilogs also had 8 CPU cores, 16 threads) & on 8 CPU cores (16 threads) for
-the classical compressors. Compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
+{view zip} Zip time per GB; compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
 
-{view unzip} Unzip time per GB, on one H100 for the language models (ilogs also had 8 CPU cores, 16 threads) & on 8 CPU cores (16 threads)
-for the classical compressors. Compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
+{view unzip} Unzip time per GB; compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
 
 {view maczip macunzip} Zip or unzip time per GB on an Apple M5 Max laptop with 48 GB. ilogs reads & writes the same
 archives as on the H100. tufazip, ts_zip, NNCP & Yan et al. cannot run on a Mac; the other baselines appear as
@@ -98,42 +92,43 @@ sessions.
 {view loghub} Compression ratio & zip + unzip time per GB on [Loghub](https://arxiv.org/abs/2008.06448), system logs
 from 14 systems. About 10 of them are absent from our training data; HDFS, OpenSSH, Linux & Apache partly
 appear in an agent-trace source in training (4% to 12% of their 32-token windows). We use 384 KB from each system for the ratio & 64 MB in all for the time.
-gptzip, FineZip, Nacrith & tufazip v2 were not run on it, & LLMZip, llama-zip & AlphaZip only on 2 systems; ratios are pooled over the 14 systems. The log compressors are shown in brown; Logzip is left out because
-its code has no decompressor.
+gptzip, FineZip, Nacrith & tufazip v2 were not run on it, & LLMZip, llama-zip & AlphaZip only on 2 systems; ratios are pooled over the 14 systems. The log compressors are shown in brown.
+
 Hover over any point for details.
-Times are estimates per GB on one H100, or on 8 CPU cores (16 threads) for the classical compressors.
+Times are estimates given 8 CPU cores (16 threads) for all methods + an H100 GPU for the language-model methods
+(or an Apple M5 Max GPU in the Mac tabs).
 :::
 
-**Speed & ratio.** Per GB on one H100, ilogs sits about three orders of magnitude to the left of the other language
-model compressors, at a higher ratio. Most classical compressors are faster still but store two to three times as many
-bytes; paq8px comes closest in ratio & takes more than a day per GB. For ilogs, zip ({{zip_time}}) & unzip ({{unzip_time}}) now take about the same time. Zip scores a whole segment
-in one pass while unzip must recover tokens in order, & speculative drafts & our engine closed most of that gap.
-Classical compressors lean the other way: zstd spends {{zstd_zip}} per GB choosing matches & unpacks in under a second.
-Only llama-zip, which runs a 35B model, reaches a higher ratio than ilogs ({{base['llamazip'][0]:.1f}}×), at about
-{{base['llamazip'][1]/24:.0f}} days per GB each way.
+**ilogs moves language-model compression from days to minutes.** Before ilogs, a language model beat the best
+classical compressor only at more than a day of compute per GB. ilogs beats it in minutes on one GPU: about
+{{beat_paq_h/ilogs_h:.0f}}× faster than the fastest other compressor that does ({{beat_paq_name}}), & about
+{{fast_lm_h/ilogs_h:.0f}}× faster than the fastest language-model compressor of any ratio. Only llama-zip, which runs
+a 35B model for weeks per GB, compresses more. It does not close the
+gap to classical tools, which stay faster by orders of magnitude, so ilogs suits data written once & read rarely.
 
-**Logs versus prose.** The gain depends on the text. On agent logs, ilogs reaches {{ilogs_logs:.1f}}×, against
-{{gptzip_logs:.1f}}× for gptzip with Qwen3-0.6B-Base & {{zstd_logs:.1f}}× for zstd. Logs repeat paths, commands & tool
-output, & both the fine-tuned model & the copy references exploit that. On Wikipedia, ilogs reaches {{ilogs_wiki:.1f}}×,
-below gptzip ({{gptzip_wiki:.1f}}×) & our early vLLM version ({{v05_wiki:.1f}}×), which both run the full 28-layer model:
-our smaller model gives up some ratio on prose for speed. The long-window model narrows the gap ({{long_wiki:.1f}}× on
-Wikipedia, {{long_logs:.1f}}× on logs) at {{long_total}} per GB for zip + unzip.
+**The model gains most on the text it was trained for.** On agent logs, which repeat paths, commands & tool output,
+ilogs compresses about {{100*(ilogs_logs/gptzip_logs-1):.0f}}% more than gptzip running the full Qwen3-0.6B-Base. On
+Wikipedia it compresses less than that model: pruning gave up some knowledge of prose in exchange for speed. The
+long-window model recovers part of the loss at about {{long_x:.0f}}× the time.
 
-**Laptops & small archives.** Because the model runs in integer arithmetic, a laptop reads the same archives. On an
-M5 Max, ilogs takes about {{mac_zip}} to zip a GB & {{mac_unzip}} to unzip it, about {{mac_slower:.0f}}× slower than the
-H100 to unzip but faster than paq8px on the same laptop ({{mac_paq_zip}} to zip). Small archives cost more per byte: one 10 MB
-archive takes {{mb10_total:.0f}} seconds on the H100, about {{mb10_fixed:.0f}} of them fixed costs such as loading the
-model & running too few streams to fill the GPU. ilogs works best on archives of hundreds of MB or more.
+**Unfamiliar logs are ilogs' weak spot.** Loghub's system logs come mostly from systems absent from our training data.
+There ilogs' main model does little better than log compressors that run in seconds, & paq8px & cmix, which learn
+as they read, reach about {{100*(lh['paq'][0]/lh['ilogs'][0]-1):.0f}}% higher
+ratios. These logs are short & regular, so a compressor that adapts to each file catches up quickly, while our model
+stays fixed. The long-window model narrows the gap, at a large cost in time. Training on more kinds of logs, or
+adapting the model while zipping, would likely help most here.
 
-**When is it worth it?** Take ${{gpu_hour:.0f}} per H100-hour, a typical on-demand rate at specialist clouds, &
-${{storage_gb_month:.3f}} per GB-month, the price of Amazon S3 Standard. Zipping a GB with ilogs then costs about
-${{zip_cost:.2f}} of GPU time & unzipping it ${{unzip_cost:.2f}}. Stored raw, the GB costs ${{raw_year:.2f}} a year; as an
-ilogs archive, ${{ilogs_year:.3f}}. Against raw storage, ilogs repays its zip time in about {{payback_raw:.0f}} years. zstd,
-however, already shrinks the GB to {{zstd_mb:.0f}} MB (ilogs: {{ilogs_mb:.0f}} MB) for almost no compute, & the extra
-saving over zstd is ${{save_zstd:.2f}} a year, a payback of about {{payback_zstd:.0f}} years. On cloud object storage alone,
-zstd is the cheaper choice today. ilogs pays off where bytes cost more than GPU time: logs kept on replicated or fast
-storage, sent over slow or metered links, or kept on devices with little space, & clusters with spare GPU hours, where
-zip time costs little. Each halving of zip time halves the payback.
+**Archives travel, but small ones are expensive.** The model runs in integer arithmetic, so a laptop reads the same
+archives as the GPU server. On an M5 Max this is about {{mac_slower:.0f}}× slower than on the H100 but still faster
+than paq8px on the same laptop. Fixed costs dominate small inputs: over half of the time for a 10 MB archive goes to
+loading the model & running too few streams to fill the GPU, so ilogs works best on hundreds of MB or more.
+
+**On cloud storage, ilogs does not pay for itself yet.** At ${{gpu_hour:.0f}} per H100-hour & ${{storage_gb_month:.3f}}
+per GB-month (Amazon S3 Standard), zipping a GB costs about ${{zip_cost:.2f}} of GPU time. That repays itself in about
+{{payback_raw:.0f}} years against raw storage, but zstd already captures most of the saving for almost no compute, &
+the extra saving over zstd takes about {{payback_zstd:.0f}} years to repay. ilogs pays off where bytes cost more than
+GPU time: replicated or fast storage, slow or metered links, devices with little space, & clusters with spare GPU
+hours. Each halving of zip time halves the payback.
 
 ::: details Datasets & how we estimate times
 **Agent logs.** The first 1 MB of the two longest sessions of each agent in PairLogs: 6 files, 6.0 MB of JSON lines.

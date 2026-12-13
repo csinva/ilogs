@@ -11,6 +11,10 @@
   "yan": {
    "reason": "Yan et al.'s pipeline (MSMC + AC) relies on its batch-invariant Triton attention and fixed-tile linear kernels so that the 8-token teacher-forced encode forwards and the 1-token decode forwards give identical logits; Triton has no Metal/MPS backend. Without those kernels the only lossless route is one encode round per call (no pipelined encode) plus float64 statistics moved off the device, which is no longer the paper's method, so no Mac point is drawn.",
    "status": "cannot run as published"
+  },
+  "alphazip": {
+   "status": "cannot run on the Mac GPU",
+   "reason": "AlphaZip runs GPT-2-XL in TensorFlow with XLA (jit_compile=True). On the M5 Max, tensorflow-metal 1.2.0 with TensorFlow 2.18.1 registers the GPU, but an XLA-compiled function placed on it fails (NotFoundError: could not find registered platform), and the newest tensorflow-metal does not load against the newest TensorFlow at all (missing _pywrap_tensorflow_internal). Only CPU XLA would remain, roughly 10x slower than the H100's ~14,000-37,000 s per MB, so no Mac point is drawn (tested 2026-12-13)."
   }
  }
 }
