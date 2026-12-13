@@ -1,0 +1,41 @@
+{
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "job": "2684410",
+ "start": "2026-12-13 13:41:14 UTC",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "types": {
+  "agent": {
+   "files": 11,
+   "bytes": 19870014,
+   "archive_bytes": 2180468,
+   "zip_s": 6.982218503952026,
+   "unzip_s": 0.20528292655944824,
+   "exact": 11
+  },
+  "syslog": {
+   "files": 2,
+   "bytes": 6291435,
+   "archive_bytes": 571156,
+   "zip_s": 1.9394252300262451,
+   "unzip_s": 0.05494952201843262,
+   "exact": 2
+  },
+  "synthetic": {
+   "files": 52,
+   "bytes": 122762558,
+   "archive_bytes": 13956140,
+   "zip_s": 41.557451009750366,
+   "unzip_s": 1.3340747356414795,
+   "exact": 52
+  },
+  "gb_agent": {
+   "files": 1,
+   "bytes": 593615835,
+   "archive_bytes": 60658584,
+   "zip_s": 362.0368344783783,
+   "unzip_s": 4.92819619178772,
+   "exact": 1
+  }
+ },
+ "end": "2026-12-13 13:48:54 UTC"
+}

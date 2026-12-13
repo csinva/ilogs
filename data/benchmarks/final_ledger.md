@@ -28,7 +28,7 @@ Rules (Sec. 3):
 
 | # | Date (ET) | Commit | Versions (candidate vs default) | Asked by | Result file | Outcome |
 |---|---|---|---|---|---|---|
-| - | - | - | - | - | - | no looks yet |
+| 1 | 2026-12-13 08:41-09:31 EST | pre-registration 80bae6ac (tag pre-squash-2026-12-13; squashed into 5a85517a) | ilogs-gpu-v21-cand-w53b-v203 vs ilogs-gpu-v20.3 (v20.2, xz -9e context) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/summary.json | **FAIL** (type-mean ratio +0.16% < +0.3%; all other criteria pass) |
 
 ## Look #1 pre-registration (written 2026-12-13 08:41 EST, before any job of this look was submitted)
 
@@ -66,3 +66,18 @@ Rules (Sec. 3):
   4. Leak-clean: met by construction (build-time audit); no further filtering.
 - **Rerun rule:** a crash (not a bad number) allows one rerun of the identical command, noted here. No tuning, rerun or re-look
   after seeing FINAL numbers.
+
+## Look #1 outcome (recorded 2026-12-13, after jobs 2684408 / 2684409 / 2684410 finished; no rerun)
+
+- **FAIL.** Criterion 1 fails: the type-mean ratio change vs v20.3 is +0.16% (bar +0.3%). Per type (geometric mean over files,
+  same in A and B): agent -0.22%, syslog +0.25%, synthetic -0.16%, gb_agent +0.76%; no type below -0.5% (pass).
+- Criterion 2 passes: every candidate and v20.3 round trip exact in both jobs; all archive shas equal between jobs A and B.
+- Criterion 3 passes: order-averaged J vs v20.3 agent +0.1%, syslog -0.2%, synthetic +0.2%, gb_agent -3.6%; type mean -0.9%.
+- Criterion 4: met by construction.
+- Context (not criteria): on total bytes per type the candidate is ahead on every type (+0.84%, +0.41%, +0.48%, +0.76%); the
+  geometric mean is pulled down by the smaller files. v20.2 ratios equal v20.3's within 0.2%. xz -9e is ahead of every model
+  arm on syslog (11.02 vs 10.23).
+- Ran as pre-registered: jobs A (candidate first) and B (v20.3 first) on voyage-gpu-4, CPU xz job; 1.62 H100-hours (wall time of
+  A + B with snapshot, build and loads), above the 1.5 h estimate. No crash, no rerun. Results:
+  data/benchmarks/results/final_v1/ (A.json, B.json, xz.json, summary.json, README.md; final_summarize.py).
+- Per the protocol nothing is tuned, rerun or looked at again on FINAL v1 because of this result.
