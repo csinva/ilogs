@@ -69,9 +69,13 @@ ilogs.decompress_file("large_text.txt.ilog")
 - **Speed.** On one H100, 1.2 x zip time + unzip time is about 22 min per GB at ratio 12.59; a 1 MB file zips in under
   1 s and unzips in about 3 s, a 40 MB file in 17 s and 42 s ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
 
-**Research code** (`pip install -e ".[dev,reports]"`): the CPU coder `ilogs.codec.ArithmeticCoder`, the vLLM coder
-`ilogs.vllm_coder.VllmCoder`, finetuning (`ilogs/finetune/`) and the report generators stay in the repo but are left out of
-the wheel. Run the tests with `python -m pytest`.
+**CPU coder** (in the package): `ilogs.ArithmeticCoder(lm, tok, parallel_zip=True)` codes text with any Hugging Face causal
+LM on the CPU (fp32; `parallel_zip` needs AVX-512 and gcc, and compiles its kernels on first use). It is much slower than the
+GPU engine and its archives are not `.ilog` files.
+
+**Research code** (`pip install -e ".[dev,reports]"`): the vLLM coder `ilogs.vllm_coder.VllmCoder`, finetuning
+(`ilogs/finetune/`) and the report generators stay in the repo but are left out of the wheel. Run the tests with
+`python -m pytest`.
 
 ## Research side projects
 
