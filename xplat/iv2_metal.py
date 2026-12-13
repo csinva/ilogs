@@ -2935,6 +2935,7 @@ MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as in
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
 QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
 NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
+HPLUMB = int(os.environ.get("IV_HPLUMB", "0"))        # decode_spec: head_cdf_np (one upload per head call, host-side maps; same integers; experiment)
 HTHR = int(os.environ.get("IV_HTHR", "0"))            # head_cdf: logit max / far-below-max weights from t = a hm with one threshold per row (same integers; experiment)
 HSKIP = int(os.environ.get("IV_HSKIP", "1"))          # head_cdf: count / found loops only where the monotone test can change (same integers)
 REGN = int(os.environ.get("IV_REGN", "0"))            # register-resident res_norm8 / res_norm8b norms (same arithmetic), 0 = the device-memory loops
@@ -3228,6 +3229,43 @@ class IV2Metal:
                 self.lib0.head_cdf(*pa, dlb, threads=n * 1024, group_size=1024)
         self._pm("head_cdf")
         return out
+
+    def head_cdf_np(self, Xh, key, mode, rows, dl=None):
+        """head_cdf with host-side plumbing (IV_HPLUMB; Fable v20 item 2, same integers): key / rows / dl numpy int64, one upload
+        (flat [key | rows | dl]), packed-key and symbol maps in numpy (no MPSGraph gathers / where around the kernel) -> numpy
+        int64 [n, 3]. Packed int-v3 head path (set_vpack) only."""
+        pk, m = self._pk, self.m
+        assert pk is not None and not HCDF2
+        if not hasattr(self, "_pk_np") or self._pk_np[0] is not pk:
+            self._pk_np = (pk, pk["inv"].cpu().numpy(), pk["ok"].cpu().numpy(), pk["cols"].cpu().numpy())
+        _, inv, okv, cols = self._pk_np
+        key = np.asarray(key, np.int64); n = key.shape[0]
+        kp = inv[np.clip(key, 0, pk["Vid"])] if mode == 1 else key
+        flat = np.empty(4 * n, np.int64)
+        flat[:n] = kp; flat[n:2 * n] = rows
+        if dl is not None:
+            flat[2 * n:] = np.asarray(dl, np.int64).reshape(-1)
+        t = torch.from_numpy(flat).to(self.dev)
+        kt, rt, dt = t[:n], t[n:2 * n], t[2 * n:]
+        self._pm("host_between")
+        if Xh is not None:
+            B = Xh.shape[0]
+            self._hacc, self._hld = self._head16(Xh, B), pk["Np"]
+        acc = self._hacc
+        out = self._buf("hout1", (n, 3), torch.int64)
+        self.lib0.head_cdf(acc, pk["mv"], pk["mv"], pk["mv"], m.exp_cdf, kt, out,
+                           prm((pk["P"], mode, 1, 1, m.mh, m.shh, self._hld, 0, int(dl is not None)), self.dev),
+                           rt, self._hrs, self._hrs0, self._vmask_buf(), dt if dl is not None else out,
+                           threads=n * 1024, group_size=1024)
+        self._pm("head_cdf")
+        r = out.cpu().numpy().copy()
+        if mode == 1:
+            r[:, 0] = key
+            bad = ~okv[np.clip(key, 0, pk["Vid"])]
+            r[bad, 2] = r[bad, 1]
+        else:
+            r[:, 0] = cols[r[:, 0]]
+        return r
 
     def _head16(self, Xh, B):
         """int-v3 head X8 . W8 with the fp16 tile kernels, one K chunk of dm <= 1,024 (|sum| <= 127 * 127 * 1024 < 2^24: exact in

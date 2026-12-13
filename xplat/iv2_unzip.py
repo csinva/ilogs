@@ -267,6 +267,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     draft is verified whose token would lie at or past the next marker; cache positions count the markers.
     nm (v20 n-gram mixture): dict(lam, segment): per predicting row the draft column and weight (xplat/nmix_mac.Tracker) go into
     both head_cdf calls."""
+    HPL = bool(getattr(sys.modules.get(type(e).__module__), "HPLUMB", 0)) and getattr(e, "_pk", None) is not None
     D0 = D                                        # drafts per stream while most slots are busy
     D = max(D, D2 or 0)                           # D2: the cap once fewer than half the slots are alive (the drain)
     E = D + 1
@@ -373,7 +374,10 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             if trk is not None:
                 ix = np.array([nroff[k] + j for k, n in enumerate(nrow) for j in range(n - 1)], np.int64)
                 dl1 = torch.from_numpy(np.stack([NDR[ix], NLM[ix]], 1))
-            r1 = e.head_cdf(hx, key, 1, rows=rsel, dl=dl1).cpu().numpy()
+            if HPL:
+                r1 = e.head_cdf_np(hx, key.numpy(), 1, rsel.numpy(), None if dl1 is None else dl1.numpy())
+            else:
+                r1 = e.head_cdf(hx, key, 1, rows=rsel, dl=dl1).cpu().numpy()
             hx = None
             tg += time.perf_counter() - g0; tsplit["head1"] += time.perf_counter() - g0
             N.decoders_accept(ld, cnt, np.ascontiguousarray(r1[:, 1]), np.ascontiguousarray(r1[:, 2]))
@@ -385,7 +389,10 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         if trk is not None:
             ix2 = np.array([nroff[k] + int(cnt[k]) for k in range(len(ids))], np.int64)
             dl2 = torch.from_numpy(np.stack([NDR[ix2], NLM[ix2]], 1))
-        r2 = e.head_cdf(hx, bs, 0, rows=rsel2, dl=dl2).cpu().numpy()
+        if HPL:
+            r2 = e.head_cdf_np(hx, bs.numpy(), 0, rsel2.numpy(), None if dl2 is None else dl2.numpy())
+        else:
+            r2 = e.head_cdf(hx, bs, 0, rows=rsel2, dl=dl2).cpu().numpy()
         tg += time.perf_counter() - g1; tsplit["head2"] += time.perf_counter() - g1
         if REPLAY and steps == REPLAY and cnt.any():   # probes/step_replay.py: this step's rows and head calls, timed by kernel group
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probes"))
