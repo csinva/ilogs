@@ -24,10 +24,14 @@ exact = every input decodes byte for byte.
 | gptzip SmolLM2-135M | pairlogs | own batch API, 32 chunks | 7.64 | 8.66 | 1,422.6 | 111.5 | 1,288.1 | 116.4 | yes | yes |
 | gptzip Qwen3-0.6B-Base | enwik8 | own batch API, 16 chunks | 9.58 | 10.57 | 1,322.9 | 206.8 | 1,291.9 | 215.4 | yes | yes |
 | gptzip Qwen3-0.6B-Base | pairlogs | own batch API, 16 chunks | 9.22 | 10.39 | 1,358.3 | 232.3 | 1,228.4 | 254.8 | yes | yes |
+| Nacrith | enwik8 | 4 processes on the GPU | 7.99 | 7.99 | 147.2 | 84.7 | 151.2 | 85.5 | yes | yes |
+| Nacrith | pairlogs | 3 processes on the GPU | 9.25 | 9.25 | 190.1 | 93.9 | 194.1 | 93.1 | yes | yes |
 | FineZip | enwik8 | c128: one shared adapter per GB | 5.11 | 5.47 | 3.9 | 3.9 | 3.6 | 3.6 | yes | yes |
 | FineZip | enwik8 | c512: one shared adapter per GB | 6.04 | 6.23 | 10.9 | 11.0 | 10.6 | 10.6 | yes | yes |
+| FineZip | enwik8 | c2048: one shared adapter per GB | 6.53 | 6.59 | 39.9 | 39.8 | 39.5 | 39.4 | yes | yes |
 | FineZip | pairlogs | c128: one shared adapter per GB | 4.31 | 4.95 | 4.6 | 4.7 | 4.3 | 4.4 | yes | yes |
 | FineZip | pairlogs | c512: one shared adapter per GB | 5.63 | 6.19 | 12.9 | 13.0 | 12.6 | 12.6 | yes | yes |
+| FineZip | pairlogs | c2048: one shared adapter per GB | 7.08 | 7.42 | 46.8 | 46.9 | 46.5 | 46.5 | yes | yes |
 | TRACE | enwik8 | 4 processes, batch 512 | 2.97 | 2.97 | 6.7 | 3.4 | 10.5 | 3.6 | yes | yes |
 | TRACE | enwik8 | 4 processes, batch 128 | 2.97 | 3.13 | 6.7 | 5.2 | 10.5 | 5.9 | yes | yes |
 | TRACE | pairlogs | 3 processes, batch 512 | 4.11 | 4.11 | 6.5 | 3.4 | 10.2 | 4.1 | yes | yes |
@@ -47,6 +51,20 @@ exact = every input decodes byte for byte.
 | LogShrink | pairlogs | decoder bugs fixed (lossless patch) | - | 3.08 | - | 0.5 | - | 0.3 | - | yes |
 | LogShrink | enwik8 | decoder bugs fixed (lossless patch) | 2.97 | 2.96 | 0.10 | 0.1 | 0.03 | 0.00 | no | yes |
 | Logzip | loghub | lzma kernel (paper's best) | 15.33 | 17.12 | 0.5 | 0.7 | - | - | n/a | n/a |
+| cmix | enwik8 | 24 processes at once | 5.48 | 5.48 | 55.1 | 16.8 | 47.7 | 13.9 | yes | yes |
+| cmix | pairlogs | 24 processes at once | 11.20 | 11.20 | 54.2 | 19.2 | 39.3 | 18.8 | yes | yes |
+| cmix | loghub | 28 processes at once | 54.48 | 54.48 | 66.6 | 20.3 | 57.3 | 19.1 | yes | yes |
+| cmix | pairlogs | no dictionary | 11.20 | 10.66 | 54.2 | 86.9 | 39.3 | 83.9 | yes | yes |
+| cmix | loghub | no dictionary | 54.48 | 53.19 | 66.6 | 33.7 | 57.3 | 33.1 | yes | yes |
+| NNCP | enwik8 | --profile lstm | 2.98 | 3.71 | 129.7 | 15.5 | 129.3 | 15.5 | yes | yes |
+| NNCP | enwik8 | --profile lstm_fast | 2.98 | 2.95 | 129.7 | 1.7 | 129.3 | 1.9 | yes | yes |
+| ts_zip | enwik8 | full 1 MB inputs, 1-thread processes filling 64 cores | 7.02 | 6.88 | 142.8 | 16.5 | 142.1 | 14.9 | yes | yes |
+| NNCP | pairlogs | --profile lstm | 3.94 | 5.71 | 128.5 | 15.4 | 127.6 | 15.6 | yes | yes |
+| NNCP | pairlogs | --profile lstm_fast | 3.94 | 4.03 | 128.5 | 1.9 | 127.6 | 1.9 | yes | yes |
+| ts_zip | pairlogs | full 1 MB inputs, 1-thread processes filling 64 cores | 5.97 | 5.72 | 152.4 | 19.3 | 145.6 | 17.3 | yes | yes |
+| NNCP | loghub | --profile lstm | 6.10 | 16.26 | 61.0 | 15.4 | 61.0 | 15.4 | yes | yes |
+| NNCP | loghub | --profile lstm_fast | 6.10 | 6.83 | 61.0 | 2.1 | 61.0 | 2.2 | yes | yes |
+| ts_zip | loghub | full 1 MB inputs, 1-thread processes filling 64 cores | 9.42 | 9.18 | 179.5 | 23.3 | 176.8 | 20.5 | yes | yes |
 <!-- table:end -->
 
 ## Language model baselines (one H100)
@@ -78,7 +96,10 @@ exact = every input decodes byte for byte.
   fill the GPU. Running several files at once is what a user with 1 GB of 1 MB files would do.
 - Tweak `procs4`: 4 processes at once on one H100 (8 workers each). Smoke (first 150 KB of 4 inputs vs 1 input alone): wall clock
   per GB (zip + unzip) 471k vs 777k s, 1.65x, exact. Full sets: `results/nacrith/<part>_procs<N>.json` (enwik8 4 processes,
-  PairLogs 3), per GB = per-file times under contention / bytes / N, with `wall_per_GB_both` as the wall-clock check.
+  PairLogs 3), per GB = per-file times under contention / bytes / N. Both jobs were preempted after 68 min, when 4 of 8 enwik8 and
+  4 of 6 PairLogs inputs had finished, all coded while every process was running; their archives are byte-identical to the
+  single-process run, so the files take times from those inputs and ratio / round trip from all inputs of the old run
+  (`ratio_from`). Result: 1.7x (enwik8) and 2.0x (PairLogs) faster, same ratio.
 
 ### FineZip (fazalmittu/FineZip, reimplemented on Qwen3-0.6B-Base)
 - Checked: rank coding + bzip2, 512-token "dynamic context" chunks behind an EOS, coded token by token with a KV cache (needed for
@@ -114,7 +135,18 @@ exact = every input decodes byte for byte.
 
 ## cmix, NNCP, ts_zip
 
-SUBAGENT_BELLARD
+Numbers from `data/benchmarks/bellard_compare.py`; tweak notes per file from `data/benchmarks/bellard_tweak_notes.py`.
+- **cmix**: build and English dictionary as the README; 1 thread per process. The node has 176 cores and ~944 GB and a process
+  peaks at ~16-20 GB, so 8 at once was too few: 24-28 processes at once (identical copies of the inputs to fill the node) give the
+  same archives at 3.0x to 3.3x the throughput. Without a dictionary the ratio is lower on PairLogs and Loghub (10.66 vs 11.20,
+  53.19 vs 54.48), so english.dic stays. Files: `results/cmix/{enwik8_24proc,pairlogs_24proc,loghub_28proc}.json`.
+- **NNCP**: the enwik8 profile (+ word preprocessor) is tuned for 100 MB. NNCP's own `--profile lstm` (its small LSTM profile)
+  beats it on every part (2.98 to 3.71, 3.94 to 5.71, 6.10 to 16.26) and is 4x to 8x faster; `lstm_fast` is 30x to 75x faster
+  at about the old ratio. Files: `results/nncp/<set>_lstm.json`, `<set>_lstm_fast.json`.
+- **ts_zip**: GPU retried with the documented `-b`, `-l`, `-T` options and CUDA loader / cuBLAS 12.9 settings
+  (`results/ts_zip/status_gpu_probe2.json`): every `--cuda` variant still stores raw on our H100s (driver 580). On the CPU,
+  1-thread processes filling 64 cores have about 8x the throughput of 4 x 16 threads, which made the full 1 MB inputs affordable
+  (the plotted point was 100 KB slices). Files: `results/ts_zip/<set>_cpu1m_64p.json`.
 
 ## Log compressors (Logzip, LogReducer, LogShrink, Denum, LogLite)
 
@@ -144,11 +176,26 @@ Details are in each tool's README (audit section).
 
 ## Which numbers to plot
 
-PLOT_LIST
+Exact and faithful to the authors; use these in place of the plotted files:
+- gptzip: keep the naive singleton-loop rows (`gptzip_estimate/<model>_<chunk>.json`) as their own line, and add the batched rows
+  (`gptzip_estimate/<model>_<chunk>_batch<B>.json`) separately: their times with the old ratios (the new ratio is input 0 only).
+- tufazip: unchanged (`tufazip/<part>.json`).
+- Nacrith: `nacrith/enwik8_procs4.json`, `nacrith/pairlogs_procs3.json`.
+- FineZip: `finezip/<part>_c{128,512,2048}_shared.json` (line over chunk lengths) instead of `_none`.
+- TRACE: `trace/<set>_b128mp.json` (batch 128, 3-7 processes).
+- ilogs-gpu-v1: unchanged (`vllm_long_1m/`); the gpu_mem 0.9 runs gain at most 3%.
+- cmix: `cmix/{enwik8_24proc,pairlogs_24proc,loghub_28proc}.json`.
+- NNCP: `nncp/<set>_lstm.json` (higher ratio and faster on every part); `<set>_lstm_fast.json` as an extra fast point.
+- ts_zip: `ts_zip/<set>_cpu1m_64p.json` (full 1 MB inputs).
+- LogReducer, LogShrink: `<tool>/<set>_fix.json`. Logzip Loghub: `logzip/loghub_lzma.json` (no round trip, as before).
+- Denum, LogLite: unchanged.
 
 ## Cost
 
-COST
+About 7.5 H100-hours for the language model baselines (gptzip batch 0.8, TRACE 0.6, ilogs-gpu-v1 0.6, tufazip and Nacrith smokes
+0.6, Nacrith 4-process runs 2.3, FineZip shared adapters 2.0, the cancelled first Nacrith run 0.3), plus the cmix / NNCP / ts_zip
+GPU probes and NNCP runs (within their 2 GPU-h) and CPU-only jobs (cmix, ts_zip CPU, log compressors, about 1 node-hour for the
+log tools).
 
 ## Reproducibility
 

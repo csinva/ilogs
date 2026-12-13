@@ -1,0 +1,60 @@
+{
+ "tool": "NNCP 2024-06-05",
+ "set": "enwik8",
+ "input": "enwik8_0.xml (999,702 bytes, Table 1 1 MB input)",
+ "slurm_job": 2680162,
+ "hardware": "NVIDIA H100 80GB HBM3, one process",
+ "what": "zip only (nncp -q --cuda <opts> c), archive size and wall time; screening to pick a small-input setting",
+ "tweak": "setting screen",
+ "note": "--profile lstm (NNCP's own LSTM profile; readme: 'LSTM (faster)') gives the best ratio and is 9x faster than the enwik8 profile at 1 MB; --preprocess 4096,16 is a scaled-down word preprocessor (not an author setting), kept only as a probe. Last config (enwik8 + --preprocess 4096,16) cancelled to save GPU time.",
+ "rows": [
+  {
+   "opts": "--profile lstm",
+   "size": 257546,
+   "ratio": 3.8816,
+   "zip_s": 49.7
+  },
+  {
+   "opts": "--profile lstm_fast",
+   "size": 323233,
+   "ratio": 3.0928,
+   "zip_s": 7.4
+  },
+  {
+   "opts": "--batch_size 4",
+   "size": 294300,
+   "ratio": 3.3969,
+   "zip_s": 285.6
+  },
+  {
+   "opts": "--preprocess 4096,16",
+   "size": 317934,
+   "ratio": 3.1444,
+   "zip_s": 25.8
+  },
+  {
+   "opts": "--profile lstm --preprocess 4096,16",
+   "size": 261027,
+   "ratio": 3.8299,
+   "zip_s": 17.5
+  },
+  {
+   "opts": "--profile enwik8",
+   "size": 332554,
+   "ratio": 3.0061,
+   "zip_s": 480.4
+  },
+  {
+   "opts": "--profile enwik8 --preprocess 4096,512 (plotted setting; from enwik8.json)",
+   "size": null,
+   "ratio": 3.0999,
+   "zip_s": 457.0
+  },
+  {
+   "opts": "(default profile, no preprocess; from enwik8_default_smoke.json)",
+   "size": null,
+   "ratio": 2.96,
+   "zip_s": 86.0
+  }
+ ]
+}

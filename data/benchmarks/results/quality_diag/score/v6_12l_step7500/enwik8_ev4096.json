@@ -1,0 +1,53 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v6_12l/merged_step7500",
+ "name": "v6_12l_step7500",
+ "set": "enwik8",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  117,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 2012,
+ "bytes": 34593884,
+ "orig_tokens": 9265386,
+ "events": 8240105,
+ "bits": 35749063.3,
+ "bpb": 1.033393,
+ "by_position": {
+  "0-64": {
+   "events": 128754,
+   "bits_per_event": 5.93752
+  },
+  "64-256": {
+   "events": 386271,
+   "bits_per_event": 4.5516
+  },
+  "256-1024": {
+   "events": 1545066,
+   "bits_per_event": 4.31543
+  },
+  "1024-2048": {
+   "events": 2060057,
+   "bits_per_event": 4.3009
+  },
+  "2048-4096": {
+   "events": 4119957,
+   "bits_per_event": 4.29585
+  }
+ },
+ "seconds": 99
+}

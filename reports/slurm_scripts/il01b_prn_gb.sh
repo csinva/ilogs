@@ -46,13 +46,14 @@ elif [ "$MODE" = nmix ]; then
     for v in $C $P13 $P12; do (export GB_VERSION=$v GB_TAG=t128-${v#ilogs-gpu-}; $PY $B rate_pairlogs 128 48/128/mk --no-base 2>&1 | grep -E '^\{|Error' | cut -c1-300); done
   fi
 elif [ "$MODE" = r2 ]; then
-  C=ilogs-gpu-v19.11
+  C=${CTRL:-ilogs-gpu-v19.11}  # CTRL: another control version; HELD: held-out sets run after the bench sets (control, candidates)
   for v in $CANDS; do
     out=$(run $v t1_pairlogs; run $v t1_pairlogs); echo "$out"
     echo "$out" | $PY -c "import re,sys; L=[l for l in sys.stdin if l.startswith('{')]; s=[re.search(r'\"sha\": \"(\w+)\"',l)[1] for l in L]; print('SMOKE', '$v', 'OK' if len(L)==2 and all('\"roundtrip\": true' in l for l in L) and s[0]==s[1] else 'FAIL', s)"
   done
   for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run $C $s; for v in $CANDS; do run $v $s; done; done
   for s in rate_pairlogs rate_enwik8; do for v in $CANDS; do run $v $s; done; run $C $s; done
+  for s in ${HELD:-}; do run $C $s; for v in $CANDS; do run $v $s; done; done
   if [ "$SEG" = 4096 ]; then
     for v in $C $CANDS $C $CANDS; do (export GB_VERSION=$v GB_TAG=t128-${v#ilogs-gpu-}; $PY $B rate_pairlogs 128 48/128/mk --no-base 2>&1 | grep -E '^\{|Error' | cut -c1-300); done
   fi

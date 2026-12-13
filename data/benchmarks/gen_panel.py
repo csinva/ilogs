@@ -54,6 +54,7 @@ RA_CAP, LOGHUB_CAP, HADOOP_CAP, ML_CAP, ENWIK_CAP = 3_000_000, 393_216, 1_500_00
 DOMAINS = ["agent", "ra_blind", "syslog", "loghub", "enwik8", "multiling", "fineweb_val", "code_py", "code_other", "json"]
 BASE = {"v19": "kvw16_B", "v20": "prn13_lr4", "P12_lr4": "prn12_lr4"}  # v20 = P13_lr4 (13L default); P12_lr4 = 12L variant
 FLAG_PCT = 0.3
+RULE_PP = 0.2  # checkpoint rule: keep the last merge unless its macro is worse than 22.5K's by more than this (points of %)
 # Sources left out of their domain's bpb in the table (still scored, still in the per-source lines): gen_panel_leak.py
 # (leak_check.json) found 1.9% of the OpenSSH sample's 32-token windows, all rare, in webserver_logs_id (training system-log
 # source since mix v2, so v19 / P13_lr4 / P12_lr4 saw it too: 0.52% of their tokens, 0.26% of mix v6), above the 1% rule
@@ -275,7 +276,7 @@ def pct(x, y):
 
 
 def cmd_table(a):
-    R = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json") if p.stem not in ("manifest", "table", "leak_check")}
+    R = {p.stem: r for p in OUT.glob("*.json") if p.stem not in ("manifest", "table") for r in [json.loads(p.read_text())] if "domains" in r and "model" in r}
     for r in R.values():  # domain bpb without the SEEN sources
         for d, srcs in SEEN.items():
             dd = r["domains"][d]
@@ -283,8 +284,12 @@ def cmd_table(a):
             dd["bpb_all_sources"] = dd["bpb"]
             dd["bpb"] = sum(v["bits"] for v in k) / sum(v["bytes"] for v in k)
     base = {k: R[v] for k, v in BASE.items() if v in R}
+    la = OUT / "leak_audit_full.json"
+    CLEAN = {(d, s_) for d, v in json.loads(la.read_text())["domains"].items() for s_, x in v["per_panel_source"].items()
+             if x["share"] > 0.01} if la.exists() else set()
     tags = a.tags or sorted(t for t in R if t not in BASE.values())
     out = {}
+    print("DEV data: this panel picks checkpoints (rule below); the frozen FINAL set is separate and not read here")
     print(f"Generalization panel (bits per minified byte, % vs reference; negative = fewer bits). FLAG: worse than v20 by > {FLAG_PCT}%")
     print(f"domain bpb leaves out (seen in training, gen_panel_leak.py): {SEEN}")
     print("baselines: " + "  ".join(f"{k}={v}" for k, v in BASE.items()))
@@ -317,8 +322,30 @@ def cmd_table(a):
                 ps = row["vs"].get("v20", {}).get("per_source", {}).get(d, {})
                 if len(ps) > 1:
                     print(f"  {d} per source vs v20: " + " ".join(f"{s}={y:+.2f}%" for s, y in ps.items()))
+        if CLEAN and "v20" in base:  # leak-clean view: panel sources with > 1% of windows found in training left out
+            def cb(rr):
+                o = {}
+                for d in DOMAINS:
+                    k = [v for s_, v in rr["domains"][d]["sources"].items() if (d, s_) not in CLEAN]
+                    if k:
+                        o[d] = sum(v["bits"] for v in k) / sum(v["bytes"] for v in k)
+                return o
+            xb, bb = cb(r), cb(base["v20"])
+            v = {d: pct(xb[d], bb[d]) for d in xb}
+            row["clean_vs_v20"] = dict(per_domain={d: round(y, 3) for d, y in v.items()}, macro=round(float(np.mean(list(v.values()))), 3),
+                                       worst=round(max(v.values()), 3), domains=len(v))
+            print(f"{'clean macro':12s} {'':8s} {row['clean_vs_v20']['macro']:+10.2f}%  worst {row['clean_vs_v20']['worst']:+.2f}% "
+                  f"over {len(v)} domains (leak audit: {len(CLEAN)} panel sources with > 1% shared windows left out)")
         out[t] = row
-    (OUT / "table.json").write_text(json.dumps(dict(base=BASE, flag_pct=FLAG_PCT, rows=out), indent=1) + "\n")
+    rule = {}
+    for run in ("v6_13l", "v6_12l"):  # checkpoint rule fixed in advance (ilogs-main, 2026-12-13): the last merge unless its DEV
+        # macro (% vs v20) is worse than the 22.5K merge's by more than RULE_PP points; never chosen on Fig. 2a
+        last, prev = out.get(run), out.get(f"{run}_step22500")
+        if last and prev:
+            dl, dp = last["vs"]["v20"]["macro"], prev["vs"]["v20"]["macro"]
+            rule[run] = dict(last_macro=dl, step22500_macro=dp, pick=run if dl - dp <= RULE_PP else f"{run}_step22500")
+            print(f"\ncheckpoint rule {run}: last macro {dl:+.2f}% vs 22.5K {dp:+.2f}% -> {rule[run]['pick']}")
+    (OUT / "table.json").write_text(json.dumps(dict(label="DEV data", base=BASE, flag_pct=FLAG_PCT, checkpoint_rule=rule, rows=out), indent=1) + "\n")
     if a.fig2a:  # in-distribution context: Fig. 2a (quality_diag score at 4K events, as v28q_table), below the held-out view
         print("\nIn-distribution context (quality_diag ev4096, Fig. 2a = geometric 3/4 PairLogs + 1/4 enwik8; % vs v20 = prn13_lr4, v19 = kvw16_B):")
         QS = ROOT / "data/benchmarks/results/quality_diag/score"

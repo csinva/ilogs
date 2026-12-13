@@ -1,0 +1,54 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v6_13l/merged_step22500",
+ "name": "v6_13l_step22500",
+ "set": "syslog",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 311,
+ "bytes": 5449561,
+ "orig_tokens": 1985511,
+ "events": 1265567,
+ "bits": 2569052.9,
+ "bpb": 0.471424,
+ "by_position": {
+  "0-64": {
+   "events": 19808,
+   "bits_per_event": 5.84609
+  },
+  "64-256": {
+   "events": 59464,
+   "bits_per_event": 2.96885
+  },
+  "256-1024": {
+   "events": 237802,
+   "bits_per_event": 2.00616
+  },
+  "1024-2048": {
+   "events": 316760,
+   "bits_per_event": 1.89224
+  },
+  "2048-4096": {
+   "events": 631733,
+   "bits_per_event": 1.89995
+  }
+ },
+ "seconds": 47
+}

@@ -1,0 +1,82 @@
+{
+ "type": "docs",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2682566",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 09:44:07 UTC",
+ "arms": [
+  "ilogs-gpu-v21-cand-s30000",
+  "ilogs-gpu-v20.2"
+ ],
+ "load_s": {
+  "ilogs-gpu-v21-cand-s30000": 1.9019865989685059,
+  "ilogs-gpu-v20.2": 1.926995038986206
+ },
+ "files": {
+  "docs/cpython_doc.rst": {
+   "bytes": 4194277,
+   "sha256": "e6973bbb658ba5502175c80b0c81a9a19504460c77300cd18a43bcc4a7123af8",
+   "source": "cpython",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 345400,
+     "zip_s": 2.6695995330810547,
+     "unzip_s": 13.070878028869629,
+     "exact": true,
+     "archive_sha": "209f99cfcda018ca"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 350086,
+     "zip_s": 2.6728615760803223,
+     "unzip_s": 13.039053916931152,
+     "exact": true,
+     "archive_sha": "92d61075f8199488"
+    }
+   }
+  },
+  "docs/peps.rst": {
+   "bytes": 4194288,
+   "sha256": "90f3df4e86b969306e52a4e4aa3ee2eb8d61908e7a92bbc9eae2a61165027db3",
+   "source": "peps",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 438161,
+     "zip_s": 2.6058623790740967,
+     "unzip_s": 12.656574964523315,
+     "exact": true,
+     "archive_sha": "7fe7636f30fc7d8c"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 443058,
+     "zip_s": 2.613039255142212,
+     "unzip_s": 12.585180282592773,
+     "exact": true,
+     "archive_sha": "f77427464a0649b5"
+    }
+   }
+  },
+  "docs/rust_book.md": {
+   "bytes": 2763469,
+   "sha256": "ac211a1b443224d97afc2ecd499d4d29eb9ba68af739e88e829e5516315e10c4",
+   "source": "rust_book",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 171368,
+     "zip_s": 1.2882001399993896,
+     "unzip_s": 9.831874132156372,
+     "exact": true,
+     "archive_sha": "40929eb04ae1134f"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 172941,
+     "zip_s": 1.2725348472595215,
+     "unzip_s": 9.76491117477417,
+     "exact": true,
+     "archive_sha": "a23e9bae0399d5f7"
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 09:45:35 UTC"
+}

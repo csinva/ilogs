@@ -17,8 +17,9 @@ the paper's segments are 2,048 tokens (Sec. 3, Table 4), about 8 KB of English, 
 (ratio <= 1.05 to zstd; no text block of ours is that incompressible) and the distributed version's context grafting.
 Adjustments: the text is passed in-process (the CLI reads files in text mode, which would turn \r\n into \n); the tokenizer's
 clean_up_tokenization_spaces is set to False on the loaded tokenizer (their decode left it at Llama-3.1's default True, which
-drops spaces before punctuation: Loghub HealthApp failed the round trip by 2 bytes with it).
-Per file: zip = HybridCompressor.compress, unzip = HybridCompressor.decompress (+ UTF-8 encode), byte-compared. The model load
+drops spaces before punctuation: Loghub HealthApp failed the round trip by 2 bytes with it). Decode joins the blocks as bytes
+(decompress_bytes): their decompress() decodes zstd blocks with errors='replace', which breaks blocks cut inside a character.
+Per file: zip = HybridCompressor.compress, unzip = decompress_bytes (their per-block calls, joined as bytes), byte-compared. The model load
 and torch.compile warm-up (one compress + decompress of a 2 KB block) are timed once per job as load_s.
 Run: /data20/chandan.singh/baselines/hybridllm/venv/bin/python data/benchmarks/hybridllm_bench.py --part enwik8 --names a,b
 Writes data/benchmarks/results/hybridllm/<part>.json (records in /data20/chandan.singh/runs/llm_baselines/hybridllm/)."""
@@ -56,6 +57,18 @@ def main():
     # before punctuation and broke the round trip (Loghub HealthApp, 2 bytes short); we turn it off on the tokenizer object
     engine.tokenizer.clean_up_tokenization_spaces = False
     hybrid = HybridCompressor(engine, threshold=3.0, scout_block_size=a.block_bytes)
+
+    def decompress_bytes(data):
+        """Their decompress() decodes each zstd block to str with errors='replace' and joins strings; a block cut inside a
+        UTF-8 character (such blocks fall back to zstd at zip time) then gains U+FFFD characters (enwik8_4, job 2680103:
+        4 bytes too many at byte 122,879). Same archive and the same calls, joined as bytes; zip is unchanged."""
+        out, off = [], 0
+        while off < len(data):
+            flag, ln, aux = struct.unpack_from(hybrid.HEADER_FORMAT, data, off)
+            chunk = data[off + hybrid.HEADER_SIZE:off + hybrid.HEADER_SIZE + ln]
+            off += hybrid.HEADER_SIZE + ln
+            out.append(__import__("zstd").decompress(chunk) if flag == hybrid.FLAG_ZSTD else engine.decompress(chunk, aux).encode("utf-8"))
+        return b"".join(out)
     warm = next(iter(files.values()))[:2048].decode("utf-8", "ignore")
     c, n = engine.compress(warm)
     engine.decompress(c, n)
@@ -76,7 +89,7 @@ def main():
         with LB.Timer() as tz, contextlib.redirect_stderr(quiet):
             comp, stats = hybrid.compress(text)
         with LB.Timer() as tu, contextlib.redirect_stderr(quiet):
-            back = hybrid.decompress(comp).encode("utf-8")
+            back = decompress_bytes(comp)
         # token count: sum of the LLM blocks' header token fields (format '>BII': flag, length, tokens)
         off, ntok = 0, 0
         while off < len(comp):
@@ -88,13 +101,16 @@ def main():
             mode="exact", bytes=len(data), tokens=ntok, size=len(comp), ratio=len(data) / len(comp), zip_s=tz.s, unzip_s=tu.s,
             roundtrip=back == data, first_diff_byte=first_diff, file_bytes=full, decoded_bytes=len(back), blocks_llm=stats["llm"],
             blocks_zstd=stats["zstd"], slurm_job=LB.job_id(), gpu=gpu, peak_gpu_gb=torch.cuda.max_memory_reserved() / 1e9), a.tag)
-    meta = dict(method="Hybrid-LLM (zstd scout routing + Llama-3.1-8B-Instruct range coding of 2 KB blocks; author's code, one GPU)",
+    meta = dict(method=f"Hybrid-LLM (zstd scout routing + Llama-3.1-8B-Instruct range coding of {a.block_bytes // 1024} KB blocks; author's code, one GPU)",
                 paper="arXiv 2603.25526", code=f"github.com/marcarmstrong1/llm-hybrid-compressor@{LB.git_head(SRC)} (no licence; research use)",
                 commit=LB.git_head(LB.ROOT), model="meta-llama/Llama-3.1-8B-Instruct, fp16 (the code's default model)",
-                config=f"threshold 3.0 (zstd-1 ratio), {a.block_bytes:,}-byte blocks coded independently, tokenizer clean_up_tokenization_spaces off, logits rounded to 1e-3, constriction "
+                config=f"threshold 3.0 (zstd-1 ratio), {a.block_bytes:,}-byte blocks coded independently, tokenizer clean_up_tokenization_spaces off, decode joined as bytes, logits rounded to 1e-3, constriction "
                        "RangeEncoder, StaticCache + torch.compile, batch 1"
-                       + (f"; each file's first {a.prefix_bytes:,} bytes only (cut at a newline): the 2 KB blocks are coded "
-                          "independently, so the prefix samples per-block ratio and speed" if a.prefix_bytes else ""), hardware=gpu, torch=torch.__version__)
+                       + (f"; each file's first {a.prefix_bytes:,} bytes only (cut at a newline): the blocks are coded "
+                          "independently, so the prefix samples per-block ratio and speed" if a.prefix_bytes else ""), hardware=gpu, torch=torch.__version__, prefix_bytes=a.prefix_bytes or None,
+                subset=(f"each file's first {a.prefix_bytes:,} bytes (cut at a newline)" if a.prefix_bytes else "whole files")
+                       + (f", files {', '.join(names)}" if a.names else ", all files of the set"),
+                extrapolation="per GB = load_s + (seconds / bytes coded) x 1e9 over the exact records")
     if not a.max_bytes:
         LB.merge(METHOD, a.part, meta, a.tag)
 

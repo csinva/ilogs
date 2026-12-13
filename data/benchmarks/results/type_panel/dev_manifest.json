@@ -1,0 +1,867 @@
+{
+ "what": "DEV type panel (fable_overfit_critique.md Sec. 2); every file here is DEV once scored",
+ "root": "/data20/chandan.singh/data/type_panel_dev",
+ "seed": 20261213,
+ "licences": {
+  "usgs_quakes": "USGS earthquake feed, public domain (US Government work)",
+  "ghcn_2026": "NOAA GHCN-Daily by_year/2026.csv.gz (first 24 MB of the gzip stream), public domain (US Government work)",
+  "pageviews": "Wikimedia pageviews 2026-12-12 12:00, CC0",
+  "gharchive": "GH Archive 2026-12-12 hours 12-17 (public GitHub events; gharchive.org)",
+  "tatoeba": "Tatoeba per-language sentences (deu, jpn, eng), CC-BY 2.0 FR",
+  "wikinews": "Wikinews dumps (ja, zh, ar, de, ko) pages-articles, CC-BY 2.5 / 4.0",
+  "oasst2": "OpenAssistant oasst2 ready messages, Apache-2.0",
+  "peps": "python/peps, public domain / CC0-1.0",
+  "rust_book": "rust-lang/book, MIT / Apache-2.0",
+  "cpython": "CPython 3.14.2 source tarball, PSF-2.0 (Lib, Modules, Objects, Doc)",
+  "cdnjs_min": "cdnjs minified bundles (React, three.js, Bootstrap, jQuery, lodash, d3, Vue, ECharts, plotly.js, Chart.js, moment, TensorFlow.js, Font Awesome free CSS, MathJax, Leaflet, Ace, Mermaid): MIT / BSD / Apache-2.0",
+  "ubuntu_irc": "Ubuntu IRC logs 2026-11-15 .. 2026-12-12 (irclogs.ubuntu.com, public)",
+  "sessions": "tokenizer-only sources on disk (data/agent_logs/catalog.py TOKENIZER_ONLY), in no training mix or held-out set",
+  "synthetic": "seeded generators in this script"
+ },
+ "types": [
+  "code",
+  "json",
+  "csv",
+  "multiling",
+  "logs",
+  "docs",
+  "chat",
+  "binary",
+  "repetitive",
+  "minified",
+  "short",
+  "ref"
+ ],
+ "files": [
+  {
+   "type": "code",
+   "file": "code/code2_c.txt",
+   "source": "heldout_code2",
+   "bytes": 512702,
+   "sha256": "cc76a4f719d2735e94c43ed040212f5a09cbb98c31b32531967b77c5253f928f",
+   "how": "on disk (DEV, reserved stackv2 shard 763)"
+  },
+  {
+   "type": "code",
+   "file": "code/code2_cpp.txt",
+   "source": "heldout_code2",
+   "bytes": 520435,
+   "sha256": "a0d295efcf688a21b76faa4e48d714960b95ff8bbe965c0547b196e0673161d6",
+   "how": "on disk (DEV, reserved stackv2 shard 763)"
+  },
+  {
+   "type": "code",
+   "file": "code/code2_go.txt",
+   "source": "heldout_code2",
+   "bytes": 518519,
+   "sha256": "ae0bdfc0c4085f6feb88ba1d87e89ff5eed08c78d18bfbcced11bbab02a0c567",
+   "how": "on disk (DEV, reserved stackv2 shard 763)"
+  },
+  {
+   "type": "code",
+   "file": "code/code2_java.txt",
+   "source": "heldout_code2",
+   "bytes": 515757,
+   "sha256": "2b3016d1566b8927f28ae0cdbf0124aa0605aa2292b3d31363a7deb4832a6d9d",
+   "how": "on disk (DEV, reserved stackv2 shard 763)"
+  },
+  {
+   "type": "code",
+   "file": "code/code2_javascript.txt",
+   "source": "heldout_code2",
+   "bytes": 513649,
+   "sha256": "f2ee8181143225fa8eff6800eb0ec1d34452d94c75f6f016ede23f94a8838b85",
+   "how": "on disk (DEV, reserved stackv2 shard 763)"
+  },
+  {
+   "type": "code",
+   "file": "code/code2_typescript.txt",
+   "source": "heldout_code2",
+   "bytes": 512081,
+   "sha256": "3d0fb85c76bcc1a3738a3c348702926790cc113cf9aa29f4aa2bc81bbe5457f7",
+   "how": "on disk (DEV, reserved stackv2 shard 763)"
+  },
+  {
+   "type": "code",
+   "file": "code/code_numpy.py.txt",
+   "source": "heldout_code",
+   "bytes": 3684588,
+   "sha256": "9351a85d83f9c271d1b1a744f31d1485ee0d36fafbc9eac726c5e29f2804358f",
+   "how": "on disk (DEV)"
+  },
+  {
+   "type": "code",
+   "file": "code/cpython_c.txt",
+   "source": "cpython",
+   "bytes": 4194277,
+   "sha256": "5db586e8300b61f553c53a5f9b57eaa1895f3bb998c9177d243f59cebfccda39",
+   "how": "seeded draw of .c files of Lib/Modules/Objects/Python (no tests), 4 MB"
+  },
+  {
+   "type": "code",
+   "file": "code/cpython_misc.txt",
+   "source": "cpython",
+   "bytes": 395281,
+   "sha256": "78944b9c2b63f90581cd00d1fcaefbadc3acc567ef205a492ea7fc256a5beb42",
+   "how": "shell / asm / m4 / js / css files, 1 MB"
+  },
+  {
+   "type": "code",
+   "file": "code/cpython_py.txt",
+   "source": "cpython",
+   "bytes": 4194290,
+   "sha256": "bd0153a594b5dfbe33beec2481febcc47f228a126a59cc62175a3f597e0e94b4",
+   "how": "seeded draw of .py files of Lib/Modules/Objects/Python (no tests), 4 MB"
+  },
+  {
+   "type": "code",
+   "file": "code/rust_book_rs.txt",
+   "source": "rust_book",
+   "bytes": 407577,
+   "sha256": "bb54a8b8220cf5b9f8ce0cc458b77f0d9f974c82b66097cd9eba60a7ef72db69",
+   "how": "all .rs listings in seeded order (up to 2 MB)"
+  },
+  {
+   "type": "json",
+   "file": "json/gharchive_8m.jsonl",
+   "source": "gharchive",
+   "bytes": 8373150,
+   "sha256": "9f68879d2858839bbd58ee8af437c5ed0426cf66fd9c6499b9e0e8eb6f375581",
+   "how": "first 8 MB of 2026-12-12 hours 12-17, compact JSON lines as served"
+  },
+  {
+   "type": "json",
+   "file": "json/gharchive_compact_2m.jsonl",
+   "source": "gharchive",
+   "bytes": 2089671,
+   "sha256": "3e2e3b43f048572d600449b96a3a0604f8d1c26eadc26c404caa32274cac4cb8",
+   "how": "2 MB from the middle of the hours (compact)"
+  },
+  {
+   "type": "json",
+   "file": "json/gharchive_pretty.json",
+   "source": "gharchive",
+   "bytes": 2475879,
+   "sha256": "d1fb6b1c78fb7dc0c3b5c07f76ac43e311063401d3ed84ed904520631d5f6931",
+   "how": "the same records as gharchive_compact_2m, pretty-printed (indent 2, ensure_ascii off)"
+  },
+  {
+   "type": "json",
+   "file": "json/sample_guides.planets.jsonl",
+   "source": "mongodb_sample",
+   "bytes": 1467,
+   "sha256": "7b9ab08f76bb77027c9555325a00e55135db9f6a290748b1119c6f978e492fa5",
+   "how": "MongoDB collection not in the panel (on disk)"
+  },
+  {
+   "type": "json",
+   "file": "json/sample_mflix.sessions.jsonl",
+   "source": "mongodb_sample",
+   "bytes": 560,
+   "sha256": "8f6d458e3942bea573e443e5560009b162128d6c0560dd0b5cdfc4d398f34da6",
+   "how": "MongoDB collection not in the panel (on disk)"
+  },
+  {
+   "type": "json",
+   "file": "json/sample_mflix.users.jsonl",
+   "source": "mongodb_sample",
+   "bytes": 33082,
+   "sha256": "9a207ab50339261d53f10a4420e2b55c8b23173e2d9ef01acf2654ffc69315c6",
+   "how": "MongoDB collection not in the panel (on disk)"
+  },
+  {
+   "type": "csv",
+   "file": "csv/ghcn_2026_6m.csv",
+   "source": "ghcn_2026",
+   "bytes": 6291428,
+   "sha256": "f0f2f512c4c3a018e86e7f5c03ddc629feb0f7c586fbe167ae3793fbfb821f8b",
+   "how": "first 6 MB (numeric station-day table)"
+  },
+  {
+   "type": "csv",
+   "file": "csv/pageviews_4m.txt",
+   "source": "pageviews",
+   "bytes": 4194298,
+   "sha256": "929104ab594a8e17b9fced0ac6408e8b71f3e76d5dae11bdaf876a891251412d",
+   "how": "first 4 MB (space-separated: project, title, views, 0)"
+  },
+  {
+   "type": "csv",
+   "file": "csv/tatoeba_deu_2m.tsv",
+   "source": "tatoeba",
+   "bytes": 2097099,
+   "sha256": "e6700a4ef5750f577b049e569e7449d0c40d3014c72e059d1fdd3f40f631b3aa",
+   "how": "first 2 MB (id, lang, German sentence)"
+  },
+  {
+   "type": "csv",
+   "file": "csv/usgs_all_month.csv",
+   "source": "usgs_quakes",
+   "bytes": 2112181,
+   "sha256": "027767d3f1f3beca503d5da9f2c5ac05ad0668f087d759ccb76653c941f9418c",
+   "how": "whole feed (numeric table + place names)"
+  },
+  {
+   "type": "multiling",
+   "file": "multiling/tatoeba_jpn_1m.tsv",
+   "source": "tatoeba",
+   "bytes": 1048493,
+   "sha256": "0e12f9c42e81446efb557154c386c24bf2fe1add55d31b42487fee99ab5aa484",
+   "how": "first 1 MB (Japanese sentences TSV)"
+  },
+  {
+   "type": "multiling",
+   "file": "multiling/wikinews_ar.txt",
+   "source": "wikinews",
+   "bytes": 2096659,
+   "sha256": "f913e02004a1390cc12be3f1a60adbc91ac22169061e1424134c35843f89f45e",
+   "how": "ar articles (namespace 0, no redirects) in seeded order, wikitext, up to 2 MB"
+  },
+  {
+   "type": "multiling",
+   "file": "multiling/wikinews_de.txt",
+   "source": "wikinews",
+   "bytes": 2097143,
+   "sha256": "e6352a0c7c6953f03383015448db54f127b0d281cdd3ddf2c36d9a5a72227c2d",
+   "how": "de articles (namespace 0, no redirects) in seeded order, wikitext, up to 2 MB"
+  },
+  {
+   "type": "multiling",
+   "file": "multiling/wikinews_ja.txt",
+   "source": "wikinews",
+   "bytes": 2097104,
+   "sha256": "1d09346409169d934ea36066c3e788f0b268ecf4fa710f3ba05ddfab3ad9a8df",
+   "how": "ja articles (namespace 0, no redirects) in seeded order, wikitext, up to 2 MB"
+  },
+  {
+   "type": "multiling",
+   "file": "multiling/wikinews_ko.txt",
+   "source": "wikinews",
+   "bytes": 1048545,
+   "sha256": "089f3fa8be0c1aa2e001a482bf9ece6ae340bc7190de5afb5393cd5c0c1e15cd",
+   "how": "ko articles (namespace 0, no redirects) in seeded order, wikitext, up to 2 MB"
+  },
+  {
+   "type": "multiling",
+   "file": "multiling/wikinews_zh.txt",
+   "source": "wikinews",
+   "bytes": 2097080,
+   "sha256": "ab216625770837eaff06c347c06e78daecc68672df84083970c813d369e338eb",
+   "how": "zh articles (namespace 0, no redirects) in seeded order, wikitext, up to 2 MB"
+  },
+  {
+   "type": "logs",
+   "file": "logs/clp_hadoop_part1.log",
+   "source": "clp_hadoop_part1",
+   "bytes": 4194291,
+   "sha256": "49e0e7159981e747c6edfc27f73bd9d0e717585144ff354dfc4089ee6f907485",
+   "how": "1 non-secret sessions (rows) in stored order from a seeded start, joined with newlines, cut at a line end"
+  },
+  {
+   "type": "logs",
+   "file": "logs/deepresearchgym_logs.log",
+   "source": "deepresearchgym_logs",
+   "bytes": 4194200,
+   "sha256": "82b87229ab4eb4ab62c3d9a38adf396d1eba8ef2c19f4dd77b67ee5ce5229176",
+   "how": "1 non-secret sessions (rows) in stored order from a seeded start, joined with newlines, cut at a line end"
+  },
+  {
+   "type": "logs",
+   "file": "logs/zeek_iscx2017.log",
+   "source": "zeek_iscx2017",
+   "bytes": 6291049,
+   "sha256": "ac1f58f9f148d174edea20739e63162947dfd2fca9d23a0ff50f0658ad188810",
+   "how": "9996 non-secret sessions (rows) in stored order from a seeded start, joined with newlines, cut at a line end"
+  },
+  {
+   "type": "docs",
+   "file": "docs/cpython_doc.rst",
+   "source": "cpython",
+   "bytes": 4194277,
+   "sha256": "e6973bbb658ba5502175c80b0c81a9a19504460c77300cd18a43bcc4a7123af8",
+   "how": "Doc/*.rst in seeded order, 4 MB"
+  },
+  {
+   "type": "docs",
+   "file": "docs/peps.rst",
+   "source": "peps",
+   "bytes": 4194288,
+   "sha256": "90f3df4e86b969306e52a4e4aa3ee2eb8d61908e7a92bbc9eae2a61165027db3",
+   "how": "PEP sources in seeded order, 4 MB"
+  },
+  {
+   "type": "docs",
+   "file": "docs/rust_book.md",
+   "source": "rust_book",
+   "bytes": 2763469,
+   "sha256": "ac211a1b443224d97afc2ecd499d4d29eb9ba68af739e88e829e5516315e10c4",
+   "how": "Markdown chapters in seeded order (up to 3 MB)"
+  },
+  {
+   "type": "chat",
+   "file": "chat/amongus_x.txt",
+   "source": "amongus_x",
+   "bytes": 3145669,
+   "sha256": "44100679a79b45b71ff77ab884c6c7d7ca6d218b5cd30951a53e346dbc927c30",
+   "how": "74 whole non-secret sessions (<= file size) in seeded order"
+  },
+  {
+   "type": "chat",
+   "file": "chat/nebius_openhands.txt",
+   "source": "nebius_openhands",
+   "bytes": 2095189,
+   "sha256": "53de14297a0a1b7e2365a55414bd81f29068f7f460850162a6b3104de8ae577b",
+   "how": "8 whole non-secret sessions (<= file size) in seeded order"
+  },
+  {
+   "type": "chat",
+   "file": "chat/oasst2_4m.jsonl",
+   "source": "oasst2",
+   "bytes": 4193214,
+   "sha256": "07646ed2b09ca4fcc38153f44bad5fdbf05d8c78601f6b54f5bb60327a8b47ae",
+   "how": "messages JSONL in seeded order, 4 MB (LLM chat with metadata)"
+  },
+  {
+   "type": "chat",
+   "file": "chat/openhands_evals.txt",
+   "source": "openhands_evals",
+   "bytes": 3051044,
+   "sha256": "238061df3b3dd1d850579588aa9857e3808b866183223fdf4bd86a571df151ed",
+   "how": "57 whole non-secret sessions (<= file size) in seeded order"
+  },
+  {
+   "type": "chat",
+   "file": "chat/swarmworld_repl.txt",
+   "source": "swarmworld_repl",
+   "bytes": 1798007,
+   "sha256": "392e57175577364cca021ae746630dad4cbb631faa20c7a958e0712038d956b7",
+   "how": "1 non-secret sessions in seeded order, cut at a line end (all sessions exceed 2,097,152 B)"
+  },
+  {
+   "type": "chat",
+   "file": "chat/ubuntu_irc.txt",
+   "source": "ubuntu_irc",
+   "bytes": 340907,
+   "sha256": "c6e0e32dd1caa801c73d0b516ba7f0a655d303f2b7687a7dbd0445d9b326f102",
+   "how": "398 channel-day logs in date order (human IRC chat)"
+  },
+  {
+   "type": "binary",
+   "file": "binary/agent_with_b64.txt",
+   "source": "openhands_evals+synthetic",
+   "bytes": 1437641,
+   "sha256": "7e919b48ec161b9c93b34870c6313e695c06237f305e9c3ec98c0ff227109037",
+   "how": "2 MB of sessions with 12 base64 image blobs as JSON lines"
+  },
+  {
+   "type": "binary",
+   "file": "binary/agent_with_b64_blobs_only.txt",
+   "source": "synthetic",
+   "bytes": 651660,
+   "sha256": "0fe07051997f513c09472f15e994e5123c32d12166182d520c5deecf702a9a97",
+   "how": "the blob lines of agent_with_b64 alone"
+  },
+  {
+   "type": "binary",
+   "file": "binary/agent_with_b64_text_only.txt",
+   "source": "openhands_evals",
+   "bytes": 785981,
+   "sha256": "ee0785ac43aaa2807ce9f02b8b4679216c827e5d6622e62c21cff90eac0a5a1a",
+   "how": "the text part of agent_with_b64 alone"
+  },
+  {
+   "type": "binary",
+   "file": "binary/b64_png.txt",
+   "source": "rust_book",
+   "bytes": 372385,
+   "sha256": "f0e5ddae5a80d8dcae0e47ae9b79162d42d5abbc682fbbab1b9c8ca4e410d12a",
+   "how": "base64 of the largest PNG in the rust book (275,661 B)"
+  },
+  {
+   "type": "binary",
+   "file": "binary/b64_random.txt",
+   "source": "synthetic",
+   "bytes": 4249493,
+   "sha256": "04139c78c949859dbb457c62e910f019d7e2041512623322012dc802e972a62e",
+   "how": "base64 (76-char lines) of 3 MiB of seeded random bytes; entropy bound ratio 1.351"
+  },
+  {
+   "type": "binary",
+   "file": "binary/b64_zip.txt",
+   "source": "cpython",
+   "bytes": 175954,
+   "sha256": "c73a09be21c8eb518db3343ecb85a2acc0466b051dc450ba456f2861e73bd9f7",
+   "how": "base64 of a deflate zip of cpython Lib/json + Lib/email (130,249 B)"
+  },
+  {
+   "type": "binary",
+   "file": "binary/ca_bundle.pem",
+   "source": "ca_bundle",
+   "bytes": 208567,
+   "sha256": "a05874e84b34854233e5b108db750ebdf06742a000b5f8b30922b101525d3d4e",
+   "how": "system CA bundle (PEM, Mozilla roots)"
+  },
+  {
+   "type": "binary",
+   "file": "binary/hexdump_random.txt",
+   "source": "synthetic",
+   "bytes": 2228224,
+   "sha256": "9710f069e10be0d1b73d36ebf01c41e44b139688b40e785cc8da08e440ba2a5b",
+   "how": "xxd-style hex dump of 0.5 MiB of random bytes"
+  },
+  {
+   "type": "repetitive",
+   "file": "repetitive/block100k_x80.log",
+   "source": "zeek_iscx2017",
+   "bytes": 8370768,
+   "sha256": "79088dd6b424ac5d626c3da47ef5603b16f18f61717324dd4a0ab52722e16954",
+   "how": "a 100 KB real log block repeated to 8 MB"
+  },
+  {
+   "type": "repetitive",
+   "file": "repetitive/one_line.txt",
+   "source": "synthetic",
+   "bytes": 4194300,
+   "sha256": "cf884a108969b273b8e500929a1cf24e39041b300883616ae5edfe654bc568b5",
+   "how": "one 66-byte line repeated to 4 MB"
+  },
+  {
+   "type": "repetitive",
+   "file": "repetitive/template_counter.log",
+   "source": "synthetic",
+   "bytes": 8388630,
+   "sha256": "e8aad1a6a3bcb3b11d496da9624906266040c71c5516d0ccdef1f88a3e9ae087",
+   "how": "template log: only a counter and a timestamp change, 8 MB"
+  },
+  {
+   "type": "minified",
+   "file": "minified/bundle_misc.min.js",
+   "source": "cdnjs_min",
+   "bytes": 2985958,
+   "sha256": "152eaf377f6ee6fc7a59434a8fb285716b2733ebfe4bfbfd4034d4a9a4bd7bdc",
+   "how": "14 smaller minified files joined with newlines"
+  },
+  {
+   "type": "minified",
+   "file": "minified/echarts.min.js",
+   "source": "cdnjs_min",
+   "bytes": 1030855,
+   "sha256": "e84270bd0cd5bdf60fefc26d00c2a391cb2e81f4d26a7a9ee16185a54773a3cf",
+   "how": "one minified bundle as served"
+  },
+  {
+   "type": "minified",
+   "file": "minified/one_line.json",
+   "source": "gharchive",
+   "bytes": 7283983,
+   "sha256": "8f9660e66ecb7057dd5df7c02fad500a3f01e08dafaf80875a9d2f53b11dc3e6",
+   "how": "6 MB JSON array of GH events on one line, no newline at all"
+  },
+  {
+   "type": "minified",
+   "file": "minified/plotly.min.js",
+   "source": "cdnjs_min",
+   "bytes": 4558696,
+   "sha256": "6d21266ce1bd7d9e5ab4e115989c70c20de0382fd973a8f26ab58619eba4d603",
+   "how": "one minified bundle as served"
+  },
+  {
+   "type": "minified",
+   "file": "minified/tex-mml-chtml.min.js",
+   "source": "cdnjs_min",
+   "bytes": 1140869,
+   "sha256": "11d5c53772a9eb9b95a26d6df0cd8bc4b93d6e305dea4407e611f7e2a7c68657",
+   "how": "one minified bundle as served"
+  },
+  {
+   "type": "minified",
+   "file": "minified/tf.min.js",
+   "source": "cdnjs_min",
+   "bytes": 1469843,
+   "sha256": "300dfae273d20b4046f46a06d735688f03675a807561e9bcb5f664eb2f3d2831",
+   "how": "one minified bundle as served"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_0.txt",
+   "source": "short:chat",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "how": "first 0 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_1.txt",
+   "source": "short:chat",
+   "bytes": 1,
+   "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+   "how": "first 1 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_10.txt",
+   "source": "short:chat",
+   "bytes": 10,
+   "sha256": "d01f10ee87782eacccd9e9dbae1300ae6d4e793d90f6ac2bbc6c90194074c296",
+   "how": "first 10 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_100.txt",
+   "source": "short:chat",
+   "bytes": 100,
+   "sha256": "67405fd4f37a532077860da63faceb76e31c3dc96d3901730f89caf0ee1fb139",
+   "how": "first 100 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_1000.txt",
+   "source": "short:chat",
+   "bytes": 1000,
+   "sha256": "c8f820d2a684d2a01a6566626358667dda0fbff200a5b00dc1446c76c8eedda9",
+   "how": "first 1000 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_10000.txt",
+   "source": "short:chat",
+   "bytes": 10000,
+   "sha256": "7fe38dac1b49e5958222754bc9ae1989854d510ba1b144a4c006e651a740304c",
+   "how": "first 10000 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_1048575.txt",
+   "source": "short:chat",
+   "bytes": 1048575,
+   "sha256": "1032deccd57f637c85db14c7ba86a325d390653451ed3c9b44309035139af449",
+   "how": "first 1048575 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_1048577.txt",
+   "source": "short:chat",
+   "bytes": 1048577,
+   "sha256": "51128c8ab0886343f88971484ed592fe5c732bba37f17bbaec6dc832a1f14c62",
+   "how": "first 1048577 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_4194303.txt",
+   "source": "short:chat",
+   "bytes": 4194303,
+   "sha256": "553225501d5650466f96fb28659efa8bb7dcf27f77ff25f0575dbefff5fa3d74",
+   "how": "first 4194303 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_4194305.txt",
+   "source": "short:chat",
+   "bytes": 4194305,
+   "sha256": "478ada7489a1ba6aeb154f987dbf886f52e9e711e66c7a9cf579a05cc790f2fe",
+   "how": "first 4194305 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_65535.txt",
+   "source": "short:chat",
+   "bytes": 65535,
+   "sha256": "003015a246fb80c30942c21a00777a92329e21a9712f23eb9506747e0dc9d8c1",
+   "how": "first 65535 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_65536.txt",
+   "source": "short:chat",
+   "bytes": 65536,
+   "sha256": "705da446576d29e6a47bd127e4d089809523ecba605e930928cc7db05eaafac9",
+   "how": "first 65536 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/chat_65537.txt",
+   "source": "short:chat",
+   "bytes": 65537,
+   "sha256": "c900e3425f931a3f66de0bdca97bf77f7fecf9e3898042c9abf24c60031b9dba",
+   "how": "first 65537 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_0.txt",
+   "source": "short:code",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "how": "first 0 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_1.txt",
+   "source": "short:code",
+   "bytes": 1,
+   "sha256": "8a331fdde7032f33a71e1b2e257d80166e348e00fcb17914f48bdb57a1c63007",
+   "how": "first 1 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_10.txt",
+   "source": "short:code",
+   "bytes": 10,
+   "sha256": "ee59f22d69efd992a3927da733bed54af48b4e2e27863a3b7693236cd64faef6",
+   "how": "first 10 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_100.txt",
+   "source": "short:code",
+   "bytes": 100,
+   "sha256": "e625cb2c3b37815baad1c0a96c0f26f28cbbdd03c40c56ae79ae9fd1e324810b",
+   "how": "first 100 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_1000.txt",
+   "source": "short:code",
+   "bytes": 1000,
+   "sha256": "0c01bef17bea7ea648e84ea9e867221f299f0bc45957a985288fed5038442cbf",
+   "how": "first 1000 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_10000.txt",
+   "source": "short:code",
+   "bytes": 10000,
+   "sha256": "1c691a2d6f2a4e4aa254e7b720d5b8faa1212fbb673aafff3fe86f023fbb99a4",
+   "how": "first 10000 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_1048575.txt",
+   "source": "short:code",
+   "bytes": 1048575,
+   "sha256": "ad37e573a14a563c88362894907c3046cc9917c03d1f45d1e8660030f833ca76",
+   "how": "first 1048575 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_1048577.txt",
+   "source": "short:code",
+   "bytes": 1048577,
+   "sha256": "4ee0f2a65dc8db4719d9d276d351b6920395fbe4004514a3c3b448b246cab890",
+   "how": "first 1048577 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_4194303.txt",
+   "source": "short:code",
+   "bytes": 4194303,
+   "sha256": "1eaba1a159ce9606574fa62589a7e623eecfe9daa9efcea40d8f10f7667f5ad4",
+   "how": "first 4194303 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_4194305.txt",
+   "source": "short:code",
+   "bytes": 4194305,
+   "sha256": "e330eb1ac592c97cc9eb6cc5354e5564ee5e7cbdb00c9c30605684ae19d06a71",
+   "how": "first 4194305 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_65535.txt",
+   "source": "short:code",
+   "bytes": 65535,
+   "sha256": "50dfada210193804ef012380d4b1e4a8c9b24811229808f3a092b4ed6c3c67de",
+   "how": "first 65535 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_65536.txt",
+   "source": "short:code",
+   "bytes": 65536,
+   "sha256": "427dfc41b8a1ba7d6903d88399ac7dae7bd824a6b1068ed5de49d7db164fe327",
+   "how": "first 65536 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/code_65537.txt",
+   "source": "short:code",
+   "bytes": 65537,
+   "sha256": "dfa662449ded9aa4f9a2e34f65626f8cf363f39907ddd40839198c77cc27fda2",
+   "how": "first 65537 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/crlf_1m.txt",
+   "source": "short:chat",
+   "bytes": 1049080,
+   "sha256": "de56299cb7c83e7f416a693d7a6c4ce594e20f0eaea3cf4d63a9b72546e4f9e7",
+   "how": "1 MiB of chat text with CRLF line ends"
+  },
+  {
+   "type": "short",
+   "file": "short/invalid_utf8_1pct.txt",
+   "source": "short:chat",
+   "bytes": 1048576,
+   "sha256": "0030cbfd3ddd191a791e466c416dd5fbc3c24248cdcf0049ef96612395c5c855",
+   "how": "1 MiB of chat text with 1% of bytes set to invalid UTF-8 lead / continuation bytes"
+  },
+  {
+   "type": "short",
+   "file": "short/log_0.txt",
+   "source": "short:log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "how": "first 0 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_1.txt",
+   "source": "short:log",
+   "bytes": 1,
+   "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+   "how": "first 1 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_10.txt",
+   "source": "short:log",
+   "bytes": 10,
+   "sha256": "879eb1312c6b1585a9d8265042866bcff07b3ee1347e480f8fa75b74d79abcfc",
+   "how": "first 10 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_100.txt",
+   "source": "short:log",
+   "bytes": 100,
+   "sha256": "8099ab95fc0ab02c2bf1c89c3148c06ae2ce1bdb2df0fd0bdcb45d888cad42bb",
+   "how": "first 100 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_1000.txt",
+   "source": "short:log",
+   "bytes": 1000,
+   "sha256": "863aaf9452383c48cdbb0a1c99f9921822834508a1e77c7de03c2c9e552cdbcf",
+   "how": "first 1000 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_10000.txt",
+   "source": "short:log",
+   "bytes": 10000,
+   "sha256": "7570583cd7036bc332d70823e7d6d58ff427cbeca0501263ab8e4019acb85e2b",
+   "how": "first 10000 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_1048575.txt",
+   "source": "short:log",
+   "bytes": 1048575,
+   "sha256": "16b4e1c3797d6b230fdd9576ba1e6a5f911459eb0980b1a62c7dfa4bcbb2bad8",
+   "how": "first 1048575 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_1048577.txt",
+   "source": "short:log",
+   "bytes": 1048577,
+   "sha256": "7d2579956da78c3480ef86f1579c1ea7b97131036f9b5c1186aef43ce51b340b",
+   "how": "first 1048577 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_33554431.txt",
+   "source": "short:log",
+   "bytes": 33554431,
+   "sha256": "16c6ab3d43085e95af2d3d67164655b55fbf2e78f030d06464da1fb2143eb1ed",
+   "how": "first 33554431 bytes (byte cut; compact layout edge 32 MiB)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_33554433.txt",
+   "source": "short:log",
+   "bytes": 33554433,
+   "sha256": "7f7ee25e3979b52870dd0a3144eda7c8fcc0b433b6d8226a85bc9ab3f93bfaaa",
+   "how": "first 33554433 bytes (byte cut; compact layout edge 32 MiB)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_4194303.txt",
+   "source": "short:log",
+   "bytes": 4194303,
+   "sha256": "9e45009d126c4d26ee33c976c0173d29478cdc66a26d0e6cff2f2ce35b65a394",
+   "how": "first 4194303 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_4194305.txt",
+   "source": "short:log",
+   "bytes": 4194305,
+   "sha256": "b9c58566c653b9ce983f42ce416eaa955d0e34ac30a0a83d06bca3ba45ac5550",
+   "how": "first 4194305 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_65535.txt",
+   "source": "short:log",
+   "bytes": 65535,
+   "sha256": "5ceb63174d89ce5cf3a4d043cc56b2a89b944c38c8d2966089b4b1b8a31f9dff",
+   "how": "first 65535 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_65536.txt",
+   "source": "short:log",
+   "bytes": 65536,
+   "sha256": "a5ded990d0f1e7172b1b13655485121845167b04fe1f7a833d6004d6fa8a002b",
+   "how": "first 65536 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/log_65537.txt",
+   "source": "short:log",
+   "bytes": 65537,
+   "sha256": "ffab3fc7542343f7e8f1f8e32dd1c6126c80e8e675ca2b5e3328da65a35fb4a2",
+   "how": "first 65537 bytes (byte cut)"
+  },
+  {
+   "type": "short",
+   "file": "short/no_trailing_newline.txt",
+   "source": "short:chat",
+   "bytes": 524288,
+   "sha256": "47f3253fb28b4bd19e1049e7ade1dad3288330c65d7b11679cb3648b0096091c",
+   "how": "512 KiB of chat text without a final newline"
+  },
+  {
+   "type": "ref",
+   "file": "ref/enwik8_8m.txt",
+   "source": "t1_enwik8",
+   "bytes": 7996899,
+   "sha256": "255e2377156366b41944dc3db5bb744e5a60de6242ec55ddbb547855c0549c1b",
+   "how": "Table 1 input files concatenated in name order (DEV; headline workload reference)"
+  },
+  {
+   "type": "ref",
+   "file": "ref/pairlogs.txt",
+   "source": "t1_pairlogs",
+   "bytes": 5961042,
+   "sha256": "d2166c143651903b0481b16997519e565d87682190dcc03a2a18e36a18d0f31d",
+   "how": "Table 1 input files concatenated in name order (DEV; headline workload reference)"
+  }
+ ],
+ "bytes_by_type": {
+  "code": 15969156,
+  "json": 12973809,
+  "csv": 14695006,
+  "multiling": 10485024,
+  "logs": 14679540,
+  "docs": 11152034,
+  "chat": 14624030,
+  "binary": 10109905,
+  "repetitive": 20953698,
+  "minified": 18470204,
+  "short": 101811245,
+  "ref": 13957941
+ }
+}

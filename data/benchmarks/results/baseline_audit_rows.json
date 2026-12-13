@@ -47,5 +47,103 @@
   "lzma kernel (paper's best)",
   "logzip/loghub.json",
   "logzip/loghub_lzma.json"
+ ],
+ [
+  "cmix",
+  "enwik8",
+  "24 processes at once",
+  "cmix/enwik8.json",
+  "cmix/enwik8_24proc.json"
+ ],
+ [
+  "cmix",
+  "pairlogs",
+  "24 processes at once",
+  "cmix/pairlogs.json",
+  "cmix/pairlogs_24proc.json"
+ ],
+ [
+  "cmix",
+  "loghub",
+  "28 processes at once",
+  "cmix/loghub.json",
+  "cmix/loghub_28proc.json"
+ ],
+ [
+  "cmix",
+  "pairlogs",
+  "no dictionary",
+  "cmix/pairlogs.json",
+  "cmix/pairlogs_nodict.json"
+ ],
+ [
+  "cmix",
+  "loghub",
+  "no dictionary",
+  "cmix/loghub.json",
+  "cmix/loghub_nodict.json"
+ ],
+ [
+  "NNCP",
+  "enwik8",
+  "--profile lstm",
+  "nncp/enwik8.json",
+  "nncp/enwik8_lstm.json"
+ ],
+ [
+  "NNCP",
+  "enwik8",
+  "--profile lstm_fast",
+  "nncp/enwik8.json",
+  "nncp/enwik8_lstm_fast.json"
+ ],
+ [
+  "ts_zip",
+  "enwik8",
+  "full 1 MB inputs, 1-thread processes filling 64 cores",
+  "ts_zip/enwik8_cpu100k.json",
+  "ts_zip/enwik8_cpu1m_64p.json"
+ ],
+ [
+  "NNCP",
+  "pairlogs",
+  "--profile lstm",
+  "nncp/pairlogs.json",
+  "nncp/pairlogs_lstm.json"
+ ],
+ [
+  "NNCP",
+  "pairlogs",
+  "--profile lstm_fast",
+  "nncp/pairlogs.json",
+  "nncp/pairlogs_lstm_fast.json"
+ ],
+ [
+  "ts_zip",
+  "pairlogs",
+  "full 1 MB inputs, 1-thread processes filling 64 cores",
+  "ts_zip/pairlogs_cpu100k.json",
+  "ts_zip/pairlogs_cpu1m_64p.json"
+ ],
+ [
+  "NNCP",
+  "loghub",
+  "--profile lstm",
+  "nncp/loghub.json",
+  "nncp/loghub_lstm.json"
+ ],
+ [
+  "NNCP",
+  "loghub",
+  "--profile lstm_fast",
+  "nncp/loghub.json",
+  "nncp/loghub_lstm_fast.json"
+ ],
+ [
+  "ts_zip",
+  "loghub",
+  "full 1 MB inputs, 1-thread processes filling 64 cores",
+  "ts_zip/loghub_cpu100k.json",
+  "ts_zip/loghub_cpu1m_64p.json"
  ]
 ]

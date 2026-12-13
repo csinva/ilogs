@@ -24,7 +24,8 @@ Model: openai-community/gpt2-xl (1.5B; the paper's Table 8 shows compression imp
 default is gpt2), TF weights (tf_model.h5), context 100 characters (the paper's setting; larger was slower), Brotli 11 (the
 paper's best rank compressor; their code has gzip and Brotli only). Not used: per-file fine-tuning / distillation on the test
 text (paper Sec. 4.5-4.6), which trains on the data being compressed. TensorFlow 2.17.1 + tf-keras (their pin 2.11 has no H100 kernels), transformers 4.44.2 (pin 4.38.2 lacks tf-keras)
-Per file: zip = run_test + brotli; unzip = our decoder + detokenize; byte-compared.
+Per file: zip = run_test + brotli; unzip = our decoder + detokenize (clean_up_tokenization_spaces=False: with the GPT-2 default,
+True, " ." became "." and enwik8_2 failed the round trip in job 2680408 although every token id matched); byte-compared.
 Run: /data20/chandan.singh/baselines/alphazip/venv/bin/python data/benchmarks/alphazip_bench.py --part enwik8 --names a,b
 Writes data/benchmarks/results/alphazip/<part>[_<tag>].json (records in /data20/chandan.singh/runs/llm_baselines/alphazip/)."""
 import argparse, ast, contextlib, io, os, struct, sys, time
@@ -130,7 +131,7 @@ def main():
             ctx = arc[4:4 + n].decode("utf-8")
             ranks = [int(r) for r in brotli.decompress(arc[4 + n:]).decode().split(".")[:-1]]
             ids = mirror_decode(model, tokenizer, ranks, ctx, csize)
-            back = (ctx + tokenizer.decode(ids)).encode("utf-8")
+            back = (ctx + tokenizer.decode(ids, clean_up_tokenization_spaces=False)).encode("utf-8")  # GPT-2 default True drops spaces before "."
         first_diff = next((i for i, (x, y) in enumerate(zip(back, data)) if x != y),
                           None if len(back) == len(data) else min(len(back), len(data)))
         LB.record(METHOD, a.part, name, dict(mode="exact", bytes=len(data), tokens=ntok, size=len(arc), ratio=len(data) / len(arc),
@@ -144,6 +145,10 @@ def main():
                 config=f"context_size {csize} characters (the paper's setting), rank string compressed with Brotli quality 11 (the paper's best "
                        "compressor; it beat gzip by about 20%)" + (f"; each file's first {a.prefix_bytes:,} bytes (cut at a newline)" if a.prefix_bytes
                        else "; whole file (their default reads 10,000 chars)"),
+                prefix_bytes=a.prefix_bytes or None, files_per_part=len(names),
+                subset=(f"each file's first {a.prefix_bytes:,} bytes (cut at a newline)" if a.prefix_bytes else "whole files")
+                       + (f", {len(names)} of {len(files)} files ({', '.join(names)})" if a.names else ", all files of the set"),
+                extrapolation="per GB = load_s + (seconds / bytes coded) x 1e9 over the exact records",
                 hardware=gpu, tensorflow=tf.__version__, transformers=transformers.__version__)
     if not a.max_bytes:
         LB.merge(METHOD, a.part, meta, a.tag)
