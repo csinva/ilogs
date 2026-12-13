@@ -256,6 +256,47 @@ All are exact: the archive bytes and the decoded text do not change. J gains are
 
 Each is one version step (same bytes, sha checks on the 64 MB sets, per-GB estimate from the same job as its control).
 
+## 5. Results of the implementation (2026-12-13 ET)
+
+Same-job A/B on one H100 per job (`reports/slurm_scripts/il01b_overlap_ab.sh`, table `data/benchmarks/overlap_ab_table.py`, results
+`data/benchmarks/results/overlap_ab/<job>.json`). Each arm runs t1_pairlogs, t1_enwik8 and xcode (held-out code, 28 MB: the 1 MB
+`h100eval/x1_code` and `/data20/chandan.singh/data/heldout/code*.txt`) once and the 64 MB rate sets twice in alternating order; the
+per-GB numbers use the warm replicate. Every (set, segment) archive was byte-identical across arms and every round trip exact.
+
+| lever | flags | job | 16K zip min/GB | 16K unzip | 16K J | 4K J | verdict |
+|---|---|---|---|---|---|---|---|
+| reference (v20) | none | 2680414 | 8.21 | 12.08 | 21.94 | 21.13 | |
+| 2: pipelined zip edges | ILOGS_ZIP_STREAM=1, ILOGS_ZIP_UP32=1 | 2680414 | 7.95 (-3.2%) | 12.08 | 21.62 (-1.5%) | 20.81 (-1.5%) | banked as ilogs-gpu-v20.2 = v20.1 + coder zip_stream, zip_up32 |
+| 1a: no np.unique | ILOGS_CPU_FAST=2 | 2680150 | 8.22 | 12.01 (+0.1%) | 21.88 (+0.1%) | 21.08 (+0.1%) | no gain, not banked |
+| 1b: helper thread for the draft pull | + ILOGS_CPU_THREAD=1 | 2680414 | (zip flags on) | 12.11 (+0.2%) | | | no gain, not banked |
+| 5: load overlapped with prep | | | | | | | not counted (below) |
+
+**Lever 1, why no gain although the profile showed a saturated host.** The profile (job 2680023) ran on voyage-gpu-4 with six
+other jobs on the node, where the pull took 140-159 ms per 200 ms chunk. The A/B jobs ran on voyage-gpu-7: there the 4K PairLogs
+98 MiB steady rate was 287.7K tok/s without and 287.0K with CPU_FAST=2 (enwik8 268.7K / 268.1K), so the GPU step, not the host,
+bounds the steady phase on a node whose CPUs are not shared. At 16K the 64 MB runs have no steady phase at all (the estimator
+takes the steady rate from 4K) and the drain is GPU-latency bound. The flags stay in the code (off): re-test lever 1 only after a
+GPU step speedup of 10% or more, or on a node with shared CPUs, and look at the steady gap (ILOGS_UNZIP_IDLE=1) before timing.
+
+**Lever 5 does not move J as measured.** `long_bench_table.gb_estimate` charges the load once per side from the bench row's
+`load_s`, which `gb_archive_bench.py` times on its own (coder build plus a tiny warm-up, before any zip). Overlapping the engine
+build with prep in `api.py` would not change any input of the estimator; it would show only in a fresh-process end-to-end timing.
+Not implemented.
+
+**Lever 3 precondition (CPU only, `data/benchmarks/parse_prefix_check.py`, tokens from the p1 tokenizer).** `parse(G[:offs[i]])` equals the first
+copies of `parse(G)` at every checked input boundary except where a copy runs over the boundary: rate_pairlogs 64 MB 4 of 266
+boundaries, rate_enwik8 64 MB 1 of 65. In all five the prefix parse ends the last copy 3 tokens early (the last m_far - 1
+positions of a prefix have no window), and copies cross inputs because the parse sees one token array. An incremental parse is
+therefore exact if it pauses while a match touches the end of the tokens it has and while i > available - m_far, and resumes
+with its table, prefix hashes and residual index kept; that needs a resumable `dedup_fast.c`. Expected gain stays -0.15 to
+-0.22 J (under 1%), so it was not started.
+
+Size tiers (job 2680944, no GB_FMT0, so the (1, 4] MiB 8K tier and the <= 1 MiB 2K tier are used): ilogs-gpu-v20.1 and v20.2 give
+the same archive sha on t1_pairlogs, t1_enwik8 and xcode at 0.9, 3 and 6 MB (9 of 9), all round trips exact.
+
+Cost: jobs 2680150 (0.69 GPU-h), 2680414 (1.03), smoke and check jobs 2680172, 2680377, 2680944 (0.25), two jobs cancelled for
+a script bug (2680192, 2680244: 0.60); 2.57 GPU-h in all.
+
 ## Reproducibility
 
 Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs (read AGENTS.md first), rerun the GPU idle map of
