@@ -306,6 +306,12 @@ JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
+# The final release in Fig. 1 (Linux panel) and report 00: (short-window kind, long-window kind or None), kinds as in NEWGB.
+# None: v19.7. Set, its per-GB rows take the v19.7 slots ("v197sgb" / "v197lgb"), so every Fig. 1 consumer follows. Dry runs:
+# ILOGS_FIG1_FINAL=v21w53bgb (or "short,long") without editing this line.
+FIG1_FINAL = None
+if os.environ.get("ILOGS_FIG1_FINAL"):
+    FIG1_FINAL = tuple((os.environ["ILOGS_FIG1_FINAL"].split(",") + [None])[:2])
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 # Fig. 2a: every v19 series, and only the best series of each earlier major version (user, 2026-12-12). Best: the largest area its
 # points dominate in Fig. 2a's axes (ratio from 6x up, against log10 time per GB to a common right edge), zip panel plus unzip panel;
@@ -628,6 +634,13 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     what.update({k: f"{v}: {d} (GB archive on Table 1&rsquo;s files, one star per segment length; ratio on Table 1&rsquo;s scale)" for k, v, d, _, _ in NEWGB})
     what["v21w53bgb"] += _v21_note()  # the other v21 candidates: hover only (not in the legend)
+    if FIG1_FINAL and not gpu_only:  # Fig. 1: the final release's rows in v19.7's slots (a slot without a final kind keeps v19.7)
+        for slot, src in zip(("v197sgb", "v197lgb"), FIG1_FINAL):
+            rows = {lab: d for (k, lab), d in per.items() if k == src} if src else {}
+            if rows:
+                for key in [key for key in per if key[0] == slot]:
+                    del per[key]
+                per.update({(slot, lab): d for lab, d in rows.items()})
     pts = []
     for (kind, label), d in per.items():
         if gpu_only and kind in ("classical", "cpu", "cmix") + NEURAL_KINDS:
@@ -1089,6 +1102,8 @@ def fig1_mac(pts):
             mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip, glabel=FIG1_GLABEL_MAC["gpu"], gany=True, lpos="below", noleader=True))  # label at a free point of the curve, below it; no leader line
             v05_own.append(own)
         elif kind in MAC_MODEL:
+            if FIG1_FINAL:  # the Mac rows are v19.7's runs: no Mac ilogs line until the final release has its own (MAC_MODEL's files)
+                continue
             mdl, sg = MAC_MODEL[kind], int(re.findall(r"(\d+)K$", lab)[0]) * 1024
             want[(mdl, sg)] = lab
             tm, rows = {}, []
@@ -1144,6 +1159,7 @@ def fig1_mac(pts):
            'same model and segment length (same bytes).'
            + (" Other baselines on the Mac: their authors&rsquo; code, " + (CPU_MAC := "CPU tools as 6 single-thread processes at once on the 6 performance cores, times per GB divided by 6") + "; "
               + ", ".join(sorted({k[1] if k[0] == "classical" else NAME.get(k[0], k[0]) for k in mac_base})) + (" (hollow: only the decode path restores the input on MPS)" if mac_dp else "") + "." if mac_base else "")
+           + (" The final release&rsquo;s Mac runs are pending (the ilogs line here is left out until then)." if FIG1_FINAL else "")
            + (" Not runnable on macOS: " + " ".join(v["reason"] for v in mac_cant.values()) if mac_cant else "")
            + (f' Pending: {"; ".join(pend)}.' if pend else ""))
     return mpts, cap

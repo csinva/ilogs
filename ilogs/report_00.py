@@ -24,7 +24,7 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
 _LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
 MORE_LOGHUB = (("cmix", "loghub_28proc"), ("nncp", "loghub_lstm"), ("trace", "loghub_b128mp"), ("ts_zip", "loghub_cpu1m_64p"),
-               ("statesmix", "t1_loghub"), ("lstmcompress", "t1_loghub"), ("hybridllm", "t1_loghub"), ("llamazip", "t1_loghub"),
+               ("statesmix", "t1_loghub"), ("lstmcompress", "t1_loghub"), ("hybridllm", "t1_loghub"), ("llamazip", "t1_loghub__phi", "Phi"), ("llamazip", "t1_loghub__llama8b", "Llama-3.1-8B"), ("llamazip", "t1_loghub", "Qwen"),
                ("alphazip", "t1_loghub"), ("lmic", "t1_loghub"), ("llmzip", "t1_loghub"), ("adams", "t1_loghub_c512"),
                ("yan", "t1_loghub_b1024", "batch 1,024"), ("yan", "t1_loghub", "Yan et al., batch 256"), ("yan", "t1_loghub_7b", "7B"))  # the audited runs (authors' best settings for 1 MB inputs)  # Fig. 2 Loghub view
 LOGTOOL_COLOR = "#a08a5c"  # the log compressors (Fig. 2's Loghub view)
@@ -85,6 +85,13 @@ def data(series=None, segment_k=8):
     small = bench.MB10.get(default, {})
     small_times = bench.wmean(small)[1:] if set(small) == set(bench.PARTS) else None
     overview, _, _ = bench.figure_points({}, gb=releases, overview_series=series)
+    global ABL_OVERVIEW
+    if bench.FIG1_FINAL:  # Fig. 3's ablations were measured on v19.7: keep its v19.7 points when Fig. 1 shows the final release
+        final, bench.FIG1_FINAL = bench.FIG1_FINAL, None
+        try:
+            ABL_OVERVIEW = bench.figure_points({}, gb=releases, overview_series=series)[0]
+        finally:
+            bench.FIG1_FINAL = final
     return rows, current, small_times, version, overview, ablation_points(bench, releases, series, version)
 
 
@@ -159,8 +166,11 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
         f'and <a href="{HF}Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a>',
         "Original loop: one forward pass per token, no batching, on one H100",
         "Time estimated from a sample of each input set")),
-    "gptzipb": ("gptzip, batched", "https://github.com/jxmorris12/gptzip", (
-        "The same three models, with gptzip's own batch API (128, 32 & 16 chunks per batch)",
+    "gptzipb": ("gptzip", "https://github.com/jxmorris12/gptzip", (
+        "A minimal coder: a pretrained language model & an arithmetic coder",
+        f'Swept three Hugging Face models: <a href="{HF}openai-community/gpt2">GPT-2</a>, <a href="{HF}HuggingFaceTB/SmolLM2-135M">SmolLM2-135M</a> '
+        f'& <a href="{HF}Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a>',
+        "Its own batch API (128, 32 & 16 chunks per batch)",
         "One H100; timed on the first input of each set")),
     "tufazip": ("tufazip v2", "https://tufalabs.ai/research/tufazip/", (
         "Built for enwik9 (1 GB of Wikipedia) in the Large Text Compression Benchmark", "Published code: trains a 163M Transformer as it compresses", "One H100")),
@@ -203,6 +213,12 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
     "yan": ("Yan et al.", "https://arxiv.org/abs/2611.05871", (
         "Speeds up LLM coding with batching & arithmetic coding on the GPU", "Authors' code: arithmetic coding on the GPU",
         "Qwen2.5-0.5B-Instruct at batch 1,024 & 256 (the paper's setting), & Qwen2.5-7B at 256")),
+    "ilogs": ("ilogs-v1 (ours)", f"https://github.com/{REPO}", (
+        "Qwen3-0.6B-Base pruned & healed on logs & prose, with copies for long repeats & drafts for short ones, in our own integer GPU kernels",
+        "Two models: the main model (lower line) & a model whose attention looks further back (upper line), which is slower & compresses more",
+        "Each point is one segment length (2K to 16K events for the main model, 8K to 32K for the other): longer segments give "
+        "the model more context, raising the ratio & the time",
+        "One H100 with 8 CPU cores (16 threads); every archive restored exactly")),
     "gpu": ("ilogs-v0.5 (our early version)", f"https://github.com/{REPO}", (
         "Stock Qwen3-0.6B-Base with FP8 weights in batch-invariant vLLM 0.31",
         "No fine-tuning & no custom engine; swept the segment length, 512 to 8,192 tokens")),
@@ -227,6 +243,8 @@ LABELLED = {"gptzip", "gptzipb", "tufazip", "cmix", "nncp", "ts_zip", "llamazip"
 
 def card_key(p):
     kind, label = p["src"]
+    if kind in ("v197sgb", "v197lgb"):  # both ilogs-v1 lines share one card
+        return "ilogs"
     return label.split()[0] if kind in ("classical", "logtools") else kind
 
 
@@ -265,6 +283,8 @@ def with_cards(points, unit):
         for pre in (name + ", ", "gptzip, batched, ", "gptzip, ", "Yan et al., ", "FineZip, "):
             setting = setting[len(pre):] if setting.startswith(pre) else setting
         setting = re.sub(r"^([\d,]+) seg\.$", r"\1-token segments", setting)
+        if k == "ilogs":  # "v19.7 8K" / "v19.7-long-window-model 16K": which model and segment length
+            setting = ("long-window model" if p["src"][0] == "v197lgb" else "main model") + f", {setting.split()[-1]}-event segments"
         setting = "" if setting in (name, CARDS[k][0].split()[0]) or k in ("tufazip", "cmix", "nncp") else setting + " · "
         z, u = p.get("zip"), p.get("unzip")
         times = f" · zip {fmt(z)} · unzip {fmt(u)}" if z and u else ""
@@ -282,16 +302,17 @@ document.addEventListener("pointerover",e=>{const g=e.target.closest&&e.target.c
 document.addEventListener("pointerout",e=>{const g=e.target.closest&&e.target.closest("[data-card]");if(g||c.contains(e.target))hide()});
 document.addEventListener("click",e=>{const g=e.target.closest&&e.target.closest("[data-card]");if(g){show(g);e.stopPropagation()}else if(!c.contains(e.target)){c.hidden=true;cur=null}});
 })()</script>"""
-CARD_CSS = """#cite ~ pre code{background:none;border:0;padding:0;font-size:inherit}
+CARD_CSS = """:root{--accent:#1864ab}  /* one blue across the page: links, buttons, the ilogs-v1 line (user, 2026-12-13) */
+#cite ~ pre code{background:none;border:0;padding:0;font-size:inherit}
 #cite + p + pre{font-size:12.5px;background:#f3f5f7;border:1px solid #e1e5ea;border-radius:6px;padding:10px 12px;overflow-x:auto}
 sup.fn{font-size:.72em;line-height:0;margin-left:1px}sup.fn a{font-weight:700}
 .footnotes{font-size:.78em;line-height:1.45;color:var(--text-2)}.footnotes h2{font-size:1.15rem}.footnotes ol{padding-left:20px}.footnotes li{margin:6px 0}.fn-back{margin-left:2px}
 a, a:hover, a:visited {text-decoration:none}  /* this page: links are not underlined (user, 2026-12-13) */
 #bcard{position:fixed;z-index:50;max-width:330px;background:#fff;border:1px solid #d5dbe0;border-radius:8px;
 box-shadow:0 6px 22px rgba(20,40,60,.16);padding:9px 12px 8px;font-size:13px;line-height:1.4;color:var(--text-2,#333)}
-#bcard .bc-name{font-weight:700;color:#1f5f86;text-decoration:none}
+#bcard .bc-name{font-weight:700;color:#1864ab;text-decoration:none}
 #bcard .bc-num{color:var(--text-3,#666);font-size:12px;margin:2px 0 4px}#bcard ul{margin:0;padding-left:16px}#bcard li{margin:1px 0}
-#bcard a{color:#1f5f86}
+#bcard a{color:#1864ab}
 """
 
 
@@ -336,6 +357,8 @@ def benchmark_charts(overview, ablations):
     zip_ = [dict(p, x=p["zip"]) for p in overview]
 
     def panel(points, title, xlabel, width, height, *, zoom=False):
+        points = [p for p in points if p.get("src", ("",))[0] not in ("gpu", "gptzip")]  # no ilogs-v0.5 and no unbatched gptzip in the blog's figures (user, 2026-12-13)
+        points = [dict(p, **{k: "gptzip" for k in ("glabel", "label") if p.get(k) and "batched" in p[k]}) for p in points]  # batched gptzip is the only gptzip: plain name
         desktop = scatter(points, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                           W=width, H=height, xfmt=fmt, left=58 if zoom else 46,
                           notes=() if zoom else notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
@@ -406,8 +429,7 @@ def benchmark_charts(overview, ablations):
                             tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB · '
                                 f'{"every file restored exactly" if ok == len(fs) else f"{ok} of {len(fs)} files restored exactly"}'))
         return out
-    views = (("total", "Zip + unzip", total, "Zip + unzip time per GB"),
-             ("zip", "Zip", zip_, "Zip time per GB"),
+    views = (("zip", "Zip", zip_, "Zip time per GB"),  # no zip + unzip view: Fig. 1 shows it (user, 2026-12-13)
              ("unzip", "Unzip", unzip, "Unzip time per GB"),
              ("maczip", "Mac zip", [dict(p, x=p["zip"]) for p in mac if p.get("zip")], "Zip time per GB on a Mac"),
              ("macunzip", "Mac unzip", [dict(p, x=p["unzip"]) for p in mac if p.get("unzip")], "Unzip time per GB on a Mac"),
@@ -423,11 +445,11 @@ def benchmark_charts(overview, ablations):
     panels = "".join(f'<div class="view view-{k}">{panel(with_cards(pts, UNIT.get(k, "per GB")), f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290)}</div>'
                      for k, name, pts, xl in views)
     rules = "".join(f"figure:has(#fig3-{k}:checked) .vsub-{k} {{display:block}} "
-                    f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
-                    f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #315a72; outline-offset:2px}} "
+                    f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#1864ab; color:#fff}} "
+                    f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #1864ab; outline-offset:2px}} "
                     f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n"
                     f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}]::after {{content:''; position:absolute; inset:-4px; border-radius:9px; "
-                    f"border:1.5px solid #4f8fb8; pointer-events:none; animation:seg-pulse 2.4s ease-in-out infinite}}\n" for k, *_ in views)
+                    f"border:1.5px solid #74b3ef; pointer-events:none; animation:seg-pulse 2.4s ease-in-out infinite}}\n" for k, *_ in views)
     toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="views">{panels}</div>'
               f'<div class="segmented" role="radiogroup" aria-label="View">{labels}</div></div>')  # buttons below the chart
     return hero, ablation, toggle
@@ -496,6 +518,9 @@ def measured_factors(tag):
     return out
 
 
+ABL_OVERVIEW = None  # data(): the v19.7 points for Fig. 3 while Fig. 1 shows the final release (bench.FIG1_FINAL)
+
+
 def ablation_chart(overview):
     """Ours (ilogs-v1, the short-window model over segment lengths) and, per group of GROUPS, the same curve with that group's
     changes taken out: an ESTIMATE until measured, from report 01 Sec. 3's accounting (data/benchmarks/sec3_overview.py: each
@@ -503,6 +528,8 @@ def ablation_chart(overview):
     ilogs-v0.5 (all three out), measured. Returns (chart html, {group: (ratio %, zip x, unzip x)})."""
     import math
     import sec3_overview as S3
+    overview = ABL_OVERVIEW or overview
+    OURS = "ilogs-v19.7 (ours)" if ABL_OVERVIEW else "ilogs-v1 (ours)"  # Fig. 3 stays on v19.7, named as such, once Fig. 1 moves on
     import long_bench_table as bench
     from svg_scatter import scatter
     from long_bench_table import fmt, tick
@@ -512,8 +539,8 @@ def ablation_chart(overview):
     blue = bench.ILOGS_BLUE
     pts, factors = [], {}
     for p in ours:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,
-                        tip=f'ilogs-v1 (ours), {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=OURS, marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,
+                        tip=f'{OURS}, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
         meas = measured_factors(MEASURED[key]) if key in MEASURED else {}
@@ -549,10 +576,9 @@ def ablation_chart(overview):
                                 f'zip + unzip {duration(z + u)} per GB'))
     for p in (p for p in overview if p["src"][0] == "v197lgb"):  # the curve's upper part: the long-window model (8K-32K),
         pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=None, label=None, marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,  # one label (the lower part's); not ablated
-                        tip=f'ilogs-v1 (ours), long-window model, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
+                        tip=f'{OURS}, long-window model, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
                             f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
-    for p in v05:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three reverted, measured)", marker="circle", mr=5, gany=True, lpos="right"))
+    # ilogs-v0.5 is not drawn in the blog's figures (user, 2026-12-13); its runs still set the kernel factor above
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # Fig. 1's dotted join only within ilogs-v1
     chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")
@@ -579,8 +605,8 @@ article details.more {margin-block:.7rem}
 .abstract .cta-row .contents {border-top:0; padding:0; margin:0}
 .gh {display:inline-flex; align-items:center; gap:.55rem; padding:.45rem .85rem; border-radius:7px; background:#182e3b; color:#fff;
   font-size:.9rem; font-weight:600; text-decoration:none; transition:background .15s}
-.gh:hover {background:#315a72; color:#fff}
-.gh:focus-visible {outline:2px solid #315a72; outline-offset:2px}
+.gh:hover {background:#1864ab; color:#fff}
+.gh:focus-visible {outline:2px solid #1864ab; outline-offset:2px}
 .gh svg {width:18px; height:18px; fill:currentColor}
 .gh .repo {padding-left:.6rem; border-left:1px solid rgba(255,255,255,.28); color:#c3d3db; font-weight:500;
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.8rem}
@@ -589,7 +615,7 @@ article details.more {margin-block:.7rem}
   text-wrap:balance; color:#182e3b}
 .abstract .box {margin:.65rem 0 .4rem}
 .abstract ul {padding-left:1.2em; margin:.4em 0 .7em}
-.abstract li::marker {color:#315a72}
+.abstract li::marker {color:#1864ab}
 .abstract ul li + li {margin-top:.3em}
 .abstract #fig-1 {background:white; border-color:#d6e0e4}
 .abstract .contents {border-top:1px solid #cbd8de; padding:.5rem 0; margin:.6rem 0 0}
@@ -603,14 +629,14 @@ article figure > figcaption {margin-top:.5rem}
 article figcaption .sub {font-weight:normal}
 .view-toggle {text-align:center}
 .view-toggle input {position:absolute; opacity:0; pointer-events:none}
-.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; margin:.5rem 0 .2rem; font-size:.82rem}
-.view-toggle .segmented label {position:relative; padding:.28rem .85rem; cursor:pointer; color:#315a72; user-select:none; transition:background .15s, color .15s}
+.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #a5c8ec; border-radius:6px; margin:.5rem 0 .2rem; font-size:.82rem}
+.view-toggle .segmented label {position:relative; padding:.28rem .85rem; cursor:pointer; color:#1864ab; user-select:none; transition:background .15s, color .15s}
 .view-toggle .segmented label:first-child {border-radius:5px 0 0 5px}
 .view-toggle .segmented label:last-child {border-radius:0 5px 5px 0}
-.view-toggle .segmented label:hover {background:#e6eef2}
+.view-toggle .segmented label:hover {background:#e7f1fb}
 @keyframes seg-pulse {0%, 100% {opacity:.55; transform:scale(1)} 50% {opacity:.15; transform:scale(1.03, 1.1)}}
 @media (prefers-reduced-motion:reduce) {.view-toggle .segmented label::after {animation:none !important; opacity:.55}}
-.view-toggle .segmented label + label {border-left:1px solid #b8c7cf}
+.view-toggle .segmented label + label {border-left:1px solid #a5c8ec}
 .view-toggle .view {display:none}
 figcaption .vsub {display:none}
 .chart-mobile {display:none}
@@ -689,7 +715,8 @@ def values(series=None, segment_k=8):
     nums.update(zip_cal=_lbt.ZIP_CAL, unzip_cal=_lbt.UNZIP_CAL)  # the per-GB estimator's calibration to real 1 GB archives (footnote)
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
                     for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress", "hybridllm",
-                                                         "llamazip", "alphazip", "lmic", "llmzip", "adams")}
+                                                         "llamazip", "alphazip", "lmic", "llmzip", "adams")
+                    and (p["src"][0] != "llamazip" or "Qwen" in p["src"][1])}  # llama-zip: a line over three models; the text quotes its 35B (Qwen) point
     nums["yan"] = {p["src"][1].split(", ", 1)[1]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600) for p in overview if p["src"][0] == "yan"}
     lm = [p for p in overview if p["src"][0] in ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "cmix", "nncp", "ts_zip", "trace", "statesmix",
                                                    "lstmcompress", "hybridllm", "llamazip", "alphazip", "lmic", "llmzip", "adams", "yan")]  # every language model baseline in Fig. 1
