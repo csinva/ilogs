@@ -67,7 +67,7 @@ FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PATCH = 0.01  # a frame with more non-UTF-8 bytes than this fraction goes to xz
 MIN_FREE_GB = 12  # free GPU memory the coder needs (weights, kernels and a few hundred KV slots)
-ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH"}
+ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH", "ILOGS_GPU_GB"}  # ILOGS_GPU_GB: cap on this process's KV cache (same bytes)
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
 # known-answer self-test, measured on H100 2026-12-12/13: coder -> (_identity: hash of its weights and its versions.py entry,
 # sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path, and for
@@ -99,6 +99,7 @@ class CoderMismatch(RuntimeError):
 _lock = threading.RLock()
 _cur = None  # (coder name, EngineCoder, archive options, pid)
 _kv_scale = [1.0]  # halved after a CUDA out-of-memory error (KV slots do not change archive bytes)
+_orphans = []  # coders inherited through fork: kept alive, since collecting one would run the parent's cleanup
 
 
 def _home():
@@ -258,7 +259,8 @@ def _coder(name):
     most of the GPU's memory), so loading another version frees the current one."""
     global _cur
     if _cur is not None and _cur[3] != os.getpid():
-        _cur = None  # forked child: the parent's CUDA context is unusable here
+        _orphans.append(_cur)  # forked child: the parent's CUDA context is unusable here, and the coder must not be
+        _cur = None  # collected (its finalizers would stop the parent's workers and free its shared memory)
         raise RuntimeError("ilogs: the coder was loaded before this process forked; CUDA cannot be shared across fork "
                            "(load ilogs in each worker, or use the 'spawn' start method)")
     if _cur is not None and _cur[0] == name:
@@ -287,7 +289,10 @@ def _coder(name):
         if free < MIN_FREE_GB:
             raise RuntimeError(f"ilogs needs about {MIN_FREE_GB} GB of free GPU memory; {free:.1f} GB is free on "
                                f"{torch.cuda.get_device_name()} (pick another GPU with CUDA_VISIBLE_DEVICES)")
-        kw["kv_gb"] = max(2.0, min(float(kw.get("kv_gb", 40.0)), 0.6 * free) * _kv_scale[0])
+        total = torch.cuda.mem_get_info()[1] / 2**30
+        share = 0.6 if free > 0.9 * total else 0.4  # another process holds memory on this GPU: leave room for more
+        cap = float(os.environ.get("ILOGS_GPU_GB") or kw.get("kv_gb", 40.0))
+        kw["kv_gb"] = max(2.0, min(float(kw.get("kv_gb", 40.0)), cap, share * free) * _kv_scale[0])
         coder, opts = EngineCoder(str(model), **kw), dict(v.get("archive", {}))
         _cur = (name, coder, opts, os.getpid())
         try:

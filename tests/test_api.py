@@ -179,13 +179,18 @@ def test_research_flags(monkeypatch):
         api._check_env()
     monkeypatch.setenv("ILOGS_RESEARCH", "1")
     api._check_env()
+    monkeypatch.delenv("ILOGS_HEAD_WINDOWS"); monkeypatch.delenv("ILOGS_RESEARCH")
+    monkeypatch.setenv("ILOGS_GPU_GB", "8")  # a memory cap does not change bytes: allowed
+    api._check_env()
 
 
 def test_fork_guard(monkeypatch):
-    monkeypatch.setattr(api, "_cur", ("c", None, {}, -1))  # loaded by another pid
+    inherited = ("c", object(), {}, -1)  # loaded by another pid
+    monkeypatch.setattr(api, "_cur", inherited)
+    monkeypatch.setattr(api, "_orphans", [])
     with pytest.raises(RuntimeError, match="fork"):
         api._coder("c")
-    assert api._cur is None
+    assert api._cur is None and api._orphans == [inherited]  # kept alive: collecting it would run the parent's cleanup
 
 
 def test_short_reads(fake, monkeypatch):

@@ -59,7 +59,8 @@ ilogs.decompress_file("large_text.txt.ilog")
   self-test: the coder must reproduce a known archive on first load on each machine setup, or ilogs refuses to run.
   `verify=True` / `--verify` decodes each archive before writing it (it costs a decode; always on with `--rm`). Archives
   record the weight and tokenizer hashes and the writer's environment (`ilogs -l -v`), so a mismatched install fails at once. `ILOGS_*` research flags, which can change archive bytes, are refused unless
-  `ILOGS_RESEARCH=1`.
+  `ILOGS_RESEARCH=1`. Several processes can share one GPU (each needs about 8 GB); `ILOGS_GPU_GB` caps one process's KV
+  cache (same bytes).
 - **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v20.2`, `ilogs/versions.py`), and
   decompress loads that coder.
 - **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
