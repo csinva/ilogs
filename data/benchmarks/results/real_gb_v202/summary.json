@@ -1,0 +1,819 @@
+{
+ "note": "Real 1 GB archives, one H100 per job, zip and unzip each in a fresh process (interpreter start, CUDA init, model load, input read, archive call and write included; kernels already compiled by the same job's estimator runs). Times in minutes; J = 1.2 zip + unzip. Estimate = long_bench_table.gb_estimate (calibrated, ZIP_CAL 1.09 / UNZIP_CAL 0.93) from the same job's Table 1 and 64 MB rate cuts; factor = measured / estimated.",
+ "arms": [
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v19.10",
+   "segment": 8192,
+   "rep": 1,
+   "ratio": 8.90226642355764,
+   "zip_min": 10.183610292275747,
+   "unzip_min": 15.95119690100352,
+   "J": 28.171529251734416,
+   "exact": true,
+   "sha": "09d5f0f269f79828",
+   "in_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "restored_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "bytes": 1000000000,
+   "archive_bytes": 112330945,
+   "host": "voyage-gpu-17.eu-iceland1-a.compute.internal",
+   "job": "2682432",
+   "zip_parts": {
+    "init_s": 2.99,
+    "load_s": 1.49,
+    "read_s": 6.95,
+    "zip_s": 598.64
+   },
+   "unzip_parts": {
+    "init_s": 3.5,
+    "load_s": 1.51,
+    "read_s": 0.47,
+    "unzip_s": 951.59
+   },
+   "estimate": {
+    "ratio": 8.20381735597491,
+    "rate_ratio": 8.160322462784489,
+    "zip_min": 10.816648451704042,
+    "unzip_min": 15.842344183132688,
+    "J": 28.822322325177538,
+    "zip_raw_min": 9.923530689636733,
+    "unzip_raw_min": 17.034778691540524,
+    "J_raw": 28.943015519104605,
+    "job": "2682432",
+    "steady_from": "rate_enwik8",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0851370815897117,
+    "zip": 0.9414755723776372,
+    "unzip": 1.0068709981687387,
+    "J": 0.9774205192038038,
+    "zip_vs_raw": 1.0262083738916248,
+    "unzip_vs_raw": 0.936390028296927
+   }
+  },
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v19.10",
+   "segment": 8192,
+   "rep": 2,
+   "ratio": 8.90226642355764,
+   "zip_min": 10.18404772679011,
+   "unzip_min": 16.10031939347585,
+   "J": 28.32117666562398,
+   "exact": true,
+   "sha": "09d5f0f269f79828",
+   "in_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "restored_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "bytes": 1000000000,
+   "archive_bytes": 112330945,
+   "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+   "job": "2682434",
+   "zip_parts": {
+    "init_s": 3.13,
+    "load_s": 1.68,
+    "read_s": 3.37,
+    "zip_s": 601.91
+   },
+   "unzip_parts": {
+    "init_s": 4.56,
+    "load_s": 1.93,
+    "read_s": 0.22,
+    "unzip_s": 959.31
+   }
+  },
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 16384,
+   "rep": 1,
+   "ratio": 9.01466875915158,
+   "zip_min": 9.51768244902293,
+   "unzip_min": 15.36187117099762,
+   "J": 26.783090109825135,
+   "exact": true,
+   "sha": "bb77f45449a35929",
+   "in_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "restored_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "bytes": 1000000000,
+   "archive_bytes": 110930310,
+   "host": "voyage-gpu-17.eu-iceland1-a.compute.internal",
+   "job": "2682432",
+   "zip_parts": {
+    "init_s": 3.25,
+    "load_s": 1.58,
+    "read_s": 8.39,
+    "zip_s": 556.91
+   },
+   "unzip_parts": {
+    "init_s": 3.09,
+    "load_s": 1.51,
+    "read_s": 0.3,
+    "unzip_s": 916.81
+   },
+   "estimate": {
+    "ratio": 8.195443486824999,
+    "rate_ratio": 8.162598083049488,
+    "zip_min": 10.022071479738297,
+    "unzip_min": 16.41564647095367,
+    "J": 28.44213224663963,
+    "zip_raw_min": 9.194560990585593,
+    "unzip_raw_min": 17.651232764466315,
+    "J_raw": 28.68470595316903,
+    "job": "2682432",
+    "steady_from": "rate_enwik8",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.099961066615073,
+    "zip": 0.9496721778790846,
+    "unzip": 0.9358066524019854,
+    "J": 0.9416695583007667,
+    "zip_vs_raw": 1.0351426738882024,
+    "unzip_vs_raw": 0.8703001867338463
+   }
+  },
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 16384,
+   "rep": 2,
+   "ratio": 9.01466875915158,
+   "zip_min": 9.699393626054128,
+   "unzip_min": 15.417756835619608,
+   "J": 27.057029186884563,
+   "exact": true,
+   "sha": "bb77f45449a35929",
+   "in_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "restored_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "bytes": 1000000000,
+   "archive_bytes": 110930310,
+   "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+   "job": "2682434",
+   "zip_parts": {
+    "init_s": 3.14,
+    "load_s": 1.59,
+    "read_s": 16.14,
+    "zip_s": 560.31
+   },
+   "unzip_parts": {
+    "init_s": 3.13,
+    "load_s": 1.61,
+    "read_s": 0.4,
+    "unzip_s": 919.93
+   }
+  },
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 8192,
+   "rep": 1,
+   "ratio": 8.93986551188159,
+   "zip_min": 9.416993856430054,
+   "unzip_min": 15.300406527519225,
+   "J": 26.60079915523529,
+   "exact": true,
+   "sha": "9c7a2dea6d2876d7",
+   "in_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "restored_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "bytes": 1000000000,
+   "archive_bytes": 111858506,
+   "host": "voyage-gpu-17.eu-iceland1-a.compute.internal",
+   "job": "2682432",
+   "zip_parts": {
+    "init_s": 3.96,
+    "load_s": 1.77,
+    "read_s": 5.68,
+    "zip_s": 552.49
+   },
+   "unzip_parts": {
+    "init_s": 3.33,
+    "load_s": 1.62,
+    "read_s": 0.33,
+    "unzip_s": 912.74
+   },
+   "estimate": {
+    "ratio": 8.164176478396598,
+    "rate_ratio": 8.127578489108881,
+    "zip_min": 10.022114389607188,
+    "unzip_min": 16.132898278073107,
+    "J": 28.15943554560173,
+    "zip_raw_min": 9.194600357437785,
+    "unzip_raw_min": 17.347202449540973,
+    "J_raw": 28.380722878466315,
+    "job": "2682432",
+    "steady_from": "rate_enwik8",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0950113015731053,
+    "zip": 0.9396214701156638,
+    "unzip": 0.9483978801449857,
+    "J": 0.94464958689096,
+    "zip_vs_raw": 1.0241874024260735,
+    "unzip_vs_raw": 0.8820100285348369
+   }
+  },
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 8192,
+   "rep": 2,
+   "ratio": 8.93986551188159,
+   "zip_min": 9.434936141967773,
+   "unzip_min": 16.239901800950367,
+   "J": 27.561825171311696,
+   "exact": true,
+   "sha": "9c7a2dea6d2876d7",
+   "in_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "restored_sha256": "159b85351e5f76e60cbe32e04c677847a9ecba3adc79addab6f4c6c7aa3744bc",
+   "bytes": 1000000000,
+   "archive_bytes": 111858506,
+   "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+   "job": "2682434",
+   "zip_parts": {
+    "init_s": 2.93,
+    "load_s": 1.63,
+    "read_s": 3.66,
+    "zip_s": 556.98
+   },
+   "unzip_parts": {
+    "init_s": 3.05,
+    "load_s": 1.68,
+    "read_s": 0.32,
+    "unzip_s": 969.35
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v19.10",
+   "segment": 8192,
+   "rep": 1,
+   "ratio": 26.42330940755451,
+   "zip_min": 8.64303371111552,
+   "unzip_min": 13.48805361588796,
+   "J": 23.859694069226585,
+   "exact": true,
+   "sha": "a02e9eea0305f1ee",
+   "in_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "restored_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "bytes": 999999974,
+   "archive_bytes": 37845372,
+   "host": "voyage-gpu-17.eu-iceland1-a.compute.internal",
+   "job": "2682433",
+   "zip_parts": {
+    "init_s": 2.29,
+    "load_s": 1.62,
+    "read_s": 8.95,
+    "zip_s": 505.41
+   },
+   "unzip_parts": {
+    "init_s": 3.62,
+    "load_s": 1.63,
+    "read_s": 0.18,
+    "unzip_s": 803.85
+   },
+   "estimate": {
+    "ratio": 24.2881364916238,
+    "rate_ratio": 26.325999790515038,
+    "zip_min": 9.995845209638507,
+    "unzip_min": 15.518951635911696,
+    "J": 27.5139658874779,
+    "zip_raw_min": 9.170500192328905,
+    "unzip_raw_min": 16.68704476979752,
+    "J_raw": 27.691645000592207,
+    "job": "2682433",
+    "steady_from": "rate_loghubgb",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0879101168040233,
+    "zip": 0.8646626203036301,
+    "unzip": 0.8691343289372635,
+    "J": 0.8671848386671716,
+    "zip_vs_raw": 0.9424822561309567,
+    "unzip_vs_raw": 0.8082949259116552
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v19.10",
+   "segment": 8192,
+   "rep": 2,
+   "ratio": 26.42330940755451,
+   "zip_min": 8.71552567879359,
+   "unzip_min": 13.52881185611089,
+   "J": 23.9874426706632,
+   "exact": true,
+   "sha": "a02e9eea0305f1ee",
+   "in_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "restored_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "bytes": 999999974,
+   "archive_bytes": 37845372,
+   "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+   "job": "2682435",
+   "zip_parts": {
+    "init_s": 3.82,
+    "load_s": 2.75,
+    "read_s": 7.1,
+    "zip_s": 508.9
+   },
+   "unzip_parts": {
+    "init_s": 2.96,
+    "load_s": 1.6,
+    "read_s": 0.23,
+    "unzip_s": 806.94
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 16384,
+   "rep": 1,
+   "ratio": 29.094758576196746,
+   "zip_min": 8.102439006169638,
+   "unzip_min": 13.046458435058593,
+   "J": 22.769385242462157,
+   "exact": true,
+   "sha": "f32672a0c71299bc",
+   "in_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "restored_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "bytes": 999999974,
+   "archive_bytes": 34370451,
+   "host": "voyage-gpu-17.eu-iceland1-a.compute.internal",
+   "job": "2682433",
+   "zip_parts": {
+    "init_s": 3.29,
+    "load_s": 1.45,
+    "read_s": 4.53,
+    "zip_s": 476.25
+   },
+   "unzip_parts": {
+    "init_s": 3.03,
+    "load_s": 1.48,
+    "read_s": 0.22,
+    "unzip_s": 778.06
+   },
+   "estimate": {
+    "ratio": 26.564614771459198,
+    "rate_ratio": 28.28701984075131,
+    "zip_min": 9.220709818039031,
+    "unzip_min": 13.963584149419981,
+    "J": 25.028435931066817,
+    "zip_raw_min": 8.459366805540395,
+    "unzip_raw_min": 15.01460661227955,
+    "J_raw": 25.16584677892802,
+    "job": "2682433",
+    "steady_from": "rate_loghubgb",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0952448897341405,
+    "zip": 0.8787218301044836,
+    "unzip": 0.9343201785052097,
+    "J": 0.9097406368169979,
+    "zip_vs_raw": 0.9578067948138873,
+    "unzip_vs_raw": 0.8689177660098449
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 16384,
+   "rep": 2,
+   "ratio": 29.094758576196746,
+   "zip_min": 8.025056672096252,
+   "unzip_min": 14.836640898386637,
+   "J": 24.46670890490214,
+   "exact": true,
+   "sha": "f32672a0c71299bc",
+   "in_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "restored_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "bytes": 999999974,
+   "archive_bytes": 34370451,
+   "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+   "job": "2682435",
+   "zip_parts": {
+    "init_s": 3.41,
+    "load_s": 1.62,
+    "read_s": 2.13,
+    "zip_s": 474.06
+   },
+   "unzip_parts": {
+    "init_s": 2.22,
+    "load_s": 1.53,
+    "read_s": 0.27,
+    "unzip_s": 886.18
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 8192,
+   "rep": 1,
+   "ratio": 27.58838585205739,
+   "zip_min": 7.861962501207987,
+   "unzip_min": 12.696053004264831,
+   "J": 22.130408005714415,
+   "exact": true,
+   "sha": "922c3ab114a9883a",
+   "in_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "restored_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "bytes": 999999974,
+   "archive_bytes": 36247136,
+   "host": "voyage-gpu-17.eu-iceland1-a.compute.internal",
+   "job": "2682433",
+   "zip_parts": {
+    "init_s": 3.52,
+    "load_s": 1.51,
+    "read_s": 3.51,
+    "zip_s": 462.82
+   },
+   "unzip_parts": {
+    "init_s": 4.68,
+    "load_s": 2.62,
+    "read_s": 0.08,
+    "unzip_s": 754.38
+   },
+   "estimate": {
+    "ratio": 25.25927874062181,
+    "rate_ratio": 27.087214673984338,
+    "zip_min": 9.203341480375299,
+    "unzip_min": 13.619945431638651,
+    "J": 24.663955208089007,
+    "zip_raw_min": 8.443432550803026,
+    "unzip_raw_min": 14.645102614665214,
+    "J_raw": 24.777221675628844,
+    "job": "2682433",
+    "steady_from": "rate_loghubgb",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0922079816827834,
+    "zip": 0.8542508737693157,
+    "unzip": 0.9321662166701747,
+    "J": 0.8972773352449299,
+    "zip_vs_raw": 0.9311334524085543,
+    "unzip_vs_raw": 0.8669145815032626
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 8192,
+   "rep": 2,
+   "ratio": 27.58838585205739,
+   "zip_min": 7.881114403406779,
+   "unzip_min": 13.877184597651164,
+   "J": 23.3345218817393,
+   "exact": true,
+   "sha": "922c3ab114a9883a",
+   "in_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "restored_sha256": "53dd29dfb1da0a6b76cae4ad9d0e5843aa28dcc73f067f0906a2ab407c6cc1e1",
+   "bytes": 999999974,
+   "archive_bytes": 36247136,
+   "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+   "job": "2682435",
+   "zip_parts": {
+    "init_s": 2.34,
+    "load_s": 1.59,
+    "read_s": 5.89,
+    "zip_s": 462.68
+   },
+   "unzip_parts": {
+    "init_s": 4.46,
+    "load_s": 1.66,
+    "read_s": 0.06,
+    "unzip_s": 826.44
+   }
+  }
+ ],
+ "mean_over_reps": [
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v19.10",
+   "segment": 8192,
+   "reps": 2,
+   "ratio": 8.90226642355764,
+   "same_sha": true,
+   "exact": true,
+   "zip_min": 10.183829009532928,
+   "unzip_min": 16.025758147239685,
+   "J": 28.246352958679196,
+   "spread_pct": {
+    "zip_min": 0.004295383533584153,
+    "unzip_min": 0.9305175524442505,
+    "J": 0.5297937546432253
+   },
+   "per_rep": {
+    "zip_min": [
+     10.184,
+     10.184
+    ],
+    "unzip_min": [
+     15.951,
+     16.1
+    ],
+    "J": [
+     28.172,
+     28.321
+    ]
+   },
+   "estimate": {
+    "ratio": 8.20381735597491,
+    "rate_ratio": 8.160322462784489,
+    "zip_min": 10.816648451704042,
+    "unzip_min": 15.842344183132688,
+    "J": 28.822322325177538,
+    "zip_raw_min": 9.923530689636733,
+    "unzip_raw_min": 17.034778691540524,
+    "J_raw": 28.943015519104605,
+    "job": "2682432",
+    "steady_from": "rate_enwik8",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0851370815897117,
+    "zip": 0.941495792805264,
+    "unzip": 1.011577451037977,
+    "J": 0.9800165524484747,
+    "zip_vs_raw": 1.026230414157738,
+    "unzip_vs_raw": 0.9407670294653185
+   }
+  },
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 8192,
+   "reps": 2,
+   "ratio": 8.93986551188159,
+   "same_sha": true,
+   "exact": true,
+   "zip_min": 9.425964999198914,
+   "unzip_min": 15.770154164234796,
+   "J": 27.081312163273495,
+   "spread_pct": {
+    "zip_min": 0.19034958796520288,
+    "unzip_min": 5.957426057139171,
+    "J": 3.5486685810583003
+   },
+   "per_rep": {
+    "zip_min": [
+     9.417,
+     9.435
+    ],
+    "unzip_min": [
+     15.3,
+     16.24
+    ],
+    "J": [
+     26.601,
+     27.562
+    ]
+   },
+   "estimate": {
+    "ratio": 8.164176478396598,
+    "rate_ratio": 8.127578489108881,
+    "zip_min": 10.022114389607188,
+    "unzip_min": 16.132898278073107,
+    "J": 28.15943554560173,
+    "zip_raw_min": 9.194600357437785,
+    "unzip_raw_min": 17.347202449540973,
+    "J_raw": 28.380722878466315,
+    "job": "2682432",
+    "steady_from": "rate_enwik8",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0950113015731053,
+    "zip": 0.9405166048567084,
+    "unzip": 0.9775152543835641,
+    "J": 0.9617136010918148,
+    "zip_vs_raw": 1.0251630992938123,
+    "unzip_vs_raw": 0.9090891865767148
+   }
+  },
+  {
+   "set": "gb_enwik9",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 16384,
+   "reps": 2,
+   "ratio": 9.01466875915158,
+   "same_sha": true,
+   "exact": true,
+   "zip_min": 9.60853803753853,
+   "unzip_min": 15.389814003308615,
+   "J": 26.92005964835485,
+   "spread_pct": {
+    "zip_min": 1.8911428182028456,
+    "unzip_min": 0.3631341133165932,
+    "J": 1.0176020433749995
+   },
+   "per_rep": {
+    "zip_min": [
+     9.518,
+     9.699
+    ],
+    "unzip_min": [
+     15.362,
+     15.418
+    ],
+    "J": [
+     26.783,
+     27.057
+    ]
+   },
+   "estimate": {
+    "ratio": 8.195443486824999,
+    "rate_ratio": 8.162598083049488,
+    "zip_min": 10.022071479738297,
+    "unzip_min": 16.41564647095367,
+    "J": 28.44213224663963,
+    "zip_raw_min": 9.194560990585593,
+    "unzip_raw_min": 17.651232764466315,
+    "J_raw": 28.68470595316903,
+    "job": "2682432",
+    "steady_from": "rate_enwik8",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.099961066615073,
+    "zip": 0.9587377277206801,
+    "unzip": 0.9375088596443525,
+    "J": 0.946485285101485,
+    "zip_vs_raw": 1.0450241232155415,
+    "unzip_vs_raw": 0.8718832394692477
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v19.10",
+   "segment": 8192,
+   "reps": 2,
+   "ratio": 26.42330940755451,
+   "same_sha": true,
+   "exact": true,
+   "zip_min": 8.679279694954555,
+   "unzip_min": 13.508432735999424,
+   "J": 23.923568369944892,
+   "spread_pct": {
+    "zip_min": 0.8352302290731741,
+    "unzip_min": 0.3017244192533956,
+    "J": 0.5339863997759836
+   },
+   "per_rep": {
+    "zip_min": [
+     8.643,
+     8.716
+    ],
+    "unzip_min": [
+     13.488,
+     13.529
+    ],
+    "J": [
+     23.86,
+     23.987
+    ]
+   },
+   "estimate": {
+    "ratio": 24.2881364916238,
+    "rate_ratio": 26.325999790515038,
+    "zip_min": 9.995845209638507,
+    "unzip_min": 15.518951635911696,
+    "J": 27.5139658874779,
+    "zip_raw_min": 9.170500192328905,
+    "unzip_raw_min": 16.68704476979752,
+    "J_raw": 27.691645000592207,
+    "job": "2682433",
+    "steady_from": "rate_loghubgb",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0879101168040233,
+    "zip": 0.8682887252581252,
+    "unzip": 0.8704475052773654,
+    "J": 0.8695063615250369,
+    "zip_vs_raw": 0.9464347105313564,
+    "unzip_vs_raw": 0.8095161799079499
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 8192,
+   "reps": 2,
+   "ratio": 27.58838585205739,
+   "same_sha": true,
+   "exact": true,
+   "zip_min": 7.871538452307384,
+   "unzip_min": 13.286618800957998,
+   "J": 22.732464943726857,
+   "spread_pct": {
+    "zip_min": 0.24330570592814726,
+    "unzip_min": 8.889632577561194,
+    "J": 5.296890939920555
+   },
+   "per_rep": {
+    "zip_min": [
+     7.862,
+     7.881
+    ],
+    "unzip_min": [
+     12.696,
+     13.877
+    ],
+    "J": [
+     22.13,
+     23.335
+    ]
+   },
+   "estimate": {
+    "ratio": 25.25927874062181,
+    "rate_ratio": 27.087214673984338,
+    "zip_min": 9.203341480375299,
+    "unzip_min": 13.619945431638651,
+    "J": 24.663955208089007,
+    "zip_raw_min": 8.443432550803026,
+    "unzip_raw_min": 14.645102614665214,
+    "J_raw": 24.777221675628844,
+    "job": "2682433",
+    "steady_from": "rate_loghubgb",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0922079816827834,
+    "zip": 0.8552913601100449,
+    "unzip": 0.9755265810458867,
+    "J": 0.9216877322365279,
+    "zip_vs_raw": 0.932267582519949,
+    "unzip_vs_raw": 0.9072397203726748
+   }
+  },
+  {
+   "set": "gb_loghub",
+   "version": "ilogs-gpu-v20.2",
+   "segment": 16384,
+   "reps": 2,
+   "ratio": 29.094758576196746,
+   "same_sha": true,
+   "exact": true,
+   "zip_min": 8.063747839132944,
+   "unzip_min": 13.941549666722615,
+   "J": 23.61804707368215,
+   "spread_pct": {
+    "zip_min": 0.9596323647157406,
+    "unzip_min": 12.840627520777472,
+    "J": 7.18655381261955
+   },
+   "per_rep": {
+    "zip_min": [
+     8.102,
+     8.025
+    ],
+    "unzip_min": [
+     13.046,
+     14.837
+    ],
+    "J": [
+     22.769,
+     24.467
+    ]
+   },
+   "estimate": {
+    "ratio": 26.564614771459198,
+    "rate_ratio": 28.28701984075131,
+    "zip_min": 9.220709818039031,
+    "unzip_min": 13.963584149419981,
+    "J": 25.028435931066817,
+    "zip_raw_min": 8.459366805540395,
+    "unzip_raw_min": 15.01460661227955,
+    "J_raw": 25.16584677892802,
+    "job": "2682433",
+    "steady_from": "rate_loghubgb",
+    "rate4_used": true
+   },
+   "factor": {
+    "ratio": 1.0952448897341405,
+    "zip": 0.8745257142088287,
+    "unzip": 0.9984220038020625,
+    "J": 0.9436485419516764,
+    "zip_vs_raw": 0.9532330284876235,
+    "unzip_vs_raw": 0.928532463535918
+   }
+  }
+ ],
+ "segment_16k_vs_8k": {
+  "gb_enwik9": {
+   "ratio_16k_vs_8k": 0.00836737948356947,
+   "J_16k_vs_8k": -0.0059543833750170805,
+   "better_J": "16K",
+   "better_ratio": "16K"
+  },
+  "gb_loghub": {
+   "ratio_16k_vs_8k": 0.05460169841821383,
+   "J_16k_vs_8k": 0.03895671376366394,
+   "better_J": "8K",
+   "better_ratio": "16K"
+  }
+ }
+}
