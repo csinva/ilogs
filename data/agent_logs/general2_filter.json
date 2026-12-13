@@ -94,6 +94,40 @@
    "secret_docs": 127
   }
  },
+ "code_python2": {
+  "raw_files": 23,
+  "kept_before_fingerprint": 382452,
+  "drops": {
+   "in_code_python": 221177,
+   "not_py": 8230,
+   "licence": 7236,
+   "generated": 643,
+   "heldout_path": 464,
+   "wikipedia": 350,
+   "vendored": 183,
+   "canary": 2
+  },
+  "fingerprint": {
+   "docs_before": 382452,
+   "docs_after": 381457,
+   "fingerprint_dropped": 995,
+   "matched_hashes": 558,
+   "rare_hashes": 535,
+   "boilerplate_hashes": 23,
+   "rule": "any matched hash"
+  },
+  "kept_bytes_by_language": {
+   "Python": 2075742974
+  },
+  "tokens": {
+   "docs": 381457,
+   "tokens": 575669784,
+   "train_tokens": 573421801,
+   "val_tokens": 2247983,
+   "bytes": 2051543950,
+   "secret_docs": 199
+  }
+ },
  "multiling_fw2": {
   "raw_files": 1029,
   "kept_before_fingerprint": 1025559,
@@ -133,6 +167,47 @@
    "val_tokens": 6736948,
    "bytes": 4737824698,
    "secret_docs": 22
+  }
+ },
+ "multiling_fw2b": {
+  "raw_files": 1027,
+  "kept_before_fingerprint": 1024497,
+  "drops": {
+   "wikipedia": 2503
+  },
+  "fingerprint": {
+   "docs_before": 1024497,
+   "docs_after": 1024466,
+   "fingerprint_dropped": 31,
+   "matched_hashes": 54,
+   "rare_hashes": 54,
+   "boilerplate_hashes": 0,
+   "rule": "any matched hash"
+  },
+  "kept_bytes_by_language": {
+   "tha": 321163401,
+   "rus": 318637276,
+   "hin": 318419249,
+   "ell": 317495692,
+   "cmn": 317223881,
+   "kat": 314896589,
+   "tur": 314679168,
+   "jpn": 314667778,
+   "vie": 314214358,
+   "spa": 313483208,
+   "deu": 313161063,
+   "kor": 312850240,
+   "fra": 312723466,
+   "arb": 311582318,
+   "heb": 310569268
+  },
+  "tokens": {
+   "docs": 1024466,
+   "tokens": 1305677751,
+   "train_tokens": 1299013203,
+   "val_tokens": 6664548,
+   "bytes": 4725103129,
+   "secret_docs": 21
   }
  },
  "struct_csv": {

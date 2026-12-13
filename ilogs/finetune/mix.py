@@ -20,6 +20,17 @@ Versions (--version; the default v1 is the mix of the step 2 runs, unchanged):
       Water-filling over 65 agent sources keeps each v4 source near its v4 cap (94M at 5.9e9 -> 108M at 11.8e9) while the new
       sources add the rest: after data.Corpus's filters 5.81B agent tokens, 3.22B from v4's sources and 2.59B new. code_python is
       used whole (331M of code's 965M; 50% in v4). qwen3 roots only: --tok-prefix p1 needs retok.py of the 25 new sources first
+  v6  (2026-12-13, corpus 2x v5; run at --tokens 23.6e9) v4's shares; agent = v5's 65 sources + the 48 promoted tokenizer-only agent
+      sources heldout_eval.AGENT_TRAIN_V6 (tokens/qwen3_zip32, reports/slurm_scripts/il02_data_v6_agent.sbatch after
+      agent_train_xfilter.py --version v6); code = code_python + code_python2 (more stackv2 Python) + code_permissive; multilingual =
+      multiling_fw2 + multiling_fw2b (more FineWeb-2 row groups); built by il02_data_v6_general.sbatch; syslog =
+      heldout_eval.SYSLOG_TRAIN_V6 (SYSLOG_TRAIN_V3 + clp_mongodb, secrepo_logs, splunk_attack_data). New sources live in their
+      own directories, so v1-v5 read the same shards as before. Agent sources are water-filled on the tokens data.Corpus keeps
+      (sessions with tool calls, or a NO_TOOLS_OK source; shards whose session file exists), so the agent share is met after its
+      filters; the other domains count as before. At 23.6e9: agent 11.80B over 101 sources with tokens (cap 202M, top-5 8.6%),
+      syslog 4.72B over 20 (cap 316M, top-5 33.5%), code_python + code_python2 used whole (904M of code's 1,931M), multilingual
+      643M from each FineWeb-2 source, no source read more than once. Seed-54 4K-unit cache (il02_prn.sh): 23.46B tokens,
+      lp03_ft/data_cache/88beefce6d03bef1.pkl (job 2679803); data/agent_logs/results/mix_v6_summary.json
 """
 import argparse, glob, json, sys
 from pathlib import Path
@@ -39,6 +50,10 @@ VERSIONS["v5"] = dict(VERSIONS["v4"], agent="AGENT_V5")  # AGENT_V5 = sorted(cat
 VERSION_SHARES = {"v3": dict(SHARES, agent=0.31, syslog=0.14)}
 VERSION_SHARES["v4"] = dict({k: round(v * 0.30 / 0.55, 4) for k, v in VERSION_SHARES["v3"].items() if k not in AGENT_KIND}, agent=0.50, syslog=0.20)  # default shares of a version (else SHARES)
 VERSION_SHARES["v5"] = VERSION_SHARES["v4"]
+VERSIONS["v6"] = dict(VERSIONS["v5"], agent="AGENT_V6", code=["code_python", "code_python2", "code_permissive"],
+                      multilingual=["multiling_fw2", "multiling_fw2b"], syslog="SYSLOG_TRAIN_V6")  # AGENT_V6 = AGENT_V5 + heldout_eval.AGENT_TRAIN_V6
+VERSION_SHARES["v6"] = VERSION_SHARES["v4"]
+KEPT_COUNT = {"v6"}  # versions whose agent sources count only the tokens data.Corpus keeps
 
 
 def main():
@@ -62,13 +77,20 @@ def main():
         srcs = VERSIONS[a.version].get(dom, srcs)
         root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root).replace("qwen3", a.tok_prefix, 1)
         srcs = (sorted(catalog.SOURCES) if srcs is None else sorted(catalog.SOURCES) + H.AGENT_TRAIN_V5 if srcs == "AGENT_V5"
+                else sorted(catalog.SOURCES) + H.AGENT_TRAIN_V5 + H.AGENT_TRAIN_V6 if srcs == "AGENT_V6"
                 else getattr(H, srcs) if isinstance(srcs, str) else srcs)  # SYSLOG_TRAIN(_V3)
+        kept = a.version in KEPT_COUNT and dom == "agent"
         have = {}
         for s in srcs:
             n = 0
             for f in glob.glob(str(root / s / "part-*.docs.npy")):
+                if kept and not (D.SESS_ROOT / s / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
+                    continue  # stale shard: data.Corpus skips it
                 d = np.load(f)
-                n += int(d["ntok"][(d["split"] == 0) & ~d["secret"]].sum())
+                m = (d["split"] == 0) & ~d["secret"]
+                if kept:
+                    m &= (d["ntok"] > 0) & (d["agentic"] | (s in D.NO_TOOLS_OK))
+                n += int(d["ntok"][m].sum())
             if n:
                 have[s] = n
         want, left = share / tot * a.tokens, dict(have)
@@ -85,7 +107,7 @@ def main():
         general += [] if dom in AGENT_KIND else list(have)
         tokonly += list(have) if "tokonly" in str(root) else []
     print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAP_UNITS=1; CAPS='{json.dumps(caps)}'")
-    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V3}, file=sys.stderr) if a.version in ("v3", "v4", "v5") else None
+    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V6}, file=sys.stderr) if a.version in ("v3", "v4", "v5", "v6") else None
     print("# tokens per domain:", {k: f"{v / 1e6:.0f}M ({v / max(1, sum(got.values())):.0%})" for k, v in got.items()}, file=sys.stderr)
 
 

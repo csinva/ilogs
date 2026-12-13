@@ -1,0 +1,16 @@
+{
+ "source": "secrepo_logs",
+ "docs_before": 50,
+ "docs_after": 45,
+ "dropped": 5,
+ "docs_with_any_hit": 5,
+ "matched_hashes": 7,
+ "rare_hashes": 7,
+ "boilerplate_hashes": 0,
+ "dropped_by_target": {
+  "heldout_syslog:elastic_examples_logs": 4,
+  "heldout_syslog:attackmate_robotdog": 1
+ },
+ "kept_boilerplate_docs_by_target": {},
+ "rule": "drop a document with a matched hash found in <= 20 documents of the source"
+}

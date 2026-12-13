@@ -234,10 +234,16 @@ ROTATED_SOURCES = {"clp_openstack", "clp_mongodb", "clp_hadoop_part1"}
 SOURCE_CAP = {"clp_openstack": dict(text=2_200_000_000, member=4 << 20), "pkgforge_logs": dict(text=1_800_000_000, member=4 << 20),
               "cam_lds": dict(text=2_300_000_000, member=4 << 20), "multisource_openstack": dict(text=2_300_000_000, member=4 << 20)}
 XF_SOURCES = {"clp_openstack", "pkgforge_logs", "cam_lds", "multisource_openstack", "witfoo_syslog", "beats_fixtures"}
+# mix v6 (2026-12-13): new syslog training sources, same caps and strict filter as round 7
+SOURCE_CAP.update({s: dict(text=2_300_000_000, member=4 << 20) for s in ("clp_mongodb", "secrepo_logs", "splunk_attack_data")})
+XF_SOURCES |= {"clp_mongodb", "secrepo_logs", "splunk_attack_data"}
 # members never read (held-out types: auditd is attackmate_robotdog's type, AttackMate is the same tool; beats: x-pack is
 # under the Elastic License, *-expected.json are parser outputs, not logs)
 MEMBER_SKIP = {"cam_lds": re.compile(r"(^|/)audit\.log|attackmate|(^|/)output\.log$", re.I),
                "beats_fixtures": re.compile(r"/module/auditd/|/x-pack/|-expected\.json$", re.I)}
+# mix v6 syslog: provenance logs and held-out types never read (also filtered at download)
+MEMBER_SKIP["secrepo_logs"] = re.compile(r"_download_log\.json$|(^|/)auth\.log|(^|/)ssh\.log|honeypot", re.I)
+MEMBER_SKIP["splunk_attack_data"] = re.compile(r"_download_log\.json$|windows|sysmon|powershell|(^|/)audit\.log|honeypot", re.I)
 _SRC = None  # source of the current work unit (set in work(); read by the generic handler)
 ARCH = (".zip", ".eval", ".tar", ".tgz", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".7z")
 DOC_MAX = 64 << 20          # documents are cut into pieces of at most 64 MB (at a newline)
@@ -371,16 +377,16 @@ def generic_file(src, f):
 
 
 # ---------------------------------------------------------------- catalog.GENERAL2: code, structured files, multilingual web text
-_PB = None
+_PB = {}
 
 
-def _permissive_blobs():
-    """Blob ids (git content hashes) of every code_permissive document: code_python drops exact copies of them."""
-    global _PB
-    if _PB is None:
-        _PB = {sid.split("#")[0] for f in sorted((OUT / "code_permissive").glob("part-*.parquet"))
-               for sid in pq.read_table(f, columns=["session_id"]).column("session_id").to_pylist()}
-    return _PB
+def _permissive_blobs(src="code_permissive"):
+    """Blob ids (git content hashes) of every document of src (code_permissive; code_python for code_python2): code_python drops
+    exact copies of code_permissive files, code_python2 of both."""
+    if src not in _PB:
+        _PB[src] = {sid.split("#")[0] for f in sorted((OUT / src).glob("part-*.parquet"))
+                    for sid in pq.read_table(f, columns=["session_id"]).column("session_id").to_pylist()}
+    return _PB[src]
 
 
 def stack_file(src, f):
@@ -390,6 +396,7 @@ def stack_file(src, f):
     import gzip
     import general2 as G
     rel = str(Path(f).relative_to(RAW))
+    shard = int(Path(f).name.split("_")[0])
     drops, lb, kept = collections.Counter(), collections.Counter(), 0
     links_max = G.LINKS_MAX.get(src, 3)
     for line in gzip.open(f, "rt", encoding="utf-8"):
@@ -404,13 +411,16 @@ def stack_file(src, f):
         text, repo, path, lic = r["text"], m.get("repo_name") or "", m.get("path") or "", m.get("detected_licenses") or []
         if m.get("is_generated"):
             drops["generated"] += 1; continue
-        if src == "code_python":  # .py files only (no .ipynb / .pyi), not vendored, not already in code_permissive
+        if src in ("code_python", "code_python2"):  # .py files only (no .ipynb / .pyi), not vendored, not already in code_permissive
             if not path.endswith(".py"):
                 drops["not_py"] += 1; continue
             if m.get("is_vendor"):
                 drops["vendored"] += 1; continue
             if m["blob_id"] in _permissive_blobs():
                 drops["dup_code_permissive"] += 1; continue
+            if src == "code_python2" and (G.sampled(m["blob_id"], G.stack_rate("code_python", lang)) and shard in G.PY_SHARDS
+                                          or m["blob_id"] in _permissive_blobs("code_python")):  # mix v6: none of code_python's files
+                drops["in_code_python"] += 1; continue
         if not lic or not set(lic) <= G.LICENCES:
             drops["licence"] += 1; continue
         if G.WIKI_PATH.search(repo) or G.WIKI_PATH.search(path) or WIKI_TEXT.search(text) or len(G.WIKI_LINKS.findall(text)) > links_max:
@@ -513,14 +523,17 @@ SOURCES = {  # source -> (file globs, handler)
 sys.path.insert(0, str(HERE)); import catalog as _C  # noqa: E402
 for _n in list(_C.R5) + list(_C.R6) + ["amongus_x"]:  # round 5 tokenizer-only sources (catalog.R5): generic handler
     SOURCES.setdefault(_n, (["**/*"], generic_file))
-for _n in _C.R7:  # round 7 syslog sources (2026-12-08)
+for _n in list(_C.R7) + list(_C.R8):  # round 7 syslog sources (2026-12-08); mix v6 syslog sources (2026-12-13)
     SOURCES.setdefault(_n, (["**/*"], generic_file))
+SOURCES["splunk_attack_data"] = (["datasets/**/*"], generic_file)  # mix v6: not the provenance file _download_log.json
+SOURCES["secrepo_logs"] = (["maccdc2012/*", "tg/*", "squid/*", "scada/*", "self.logs/**/*"], generic_file)
 SOURCES["beats_fixtures"] = (["filebeat/module/*/*/test/*", "filebeat/module/*/test/*"], generic_file)
 SOURCES["mas_sys"] = (SOURCES["mas_sys"][0] + ["supplementary/**/*.json", "supplementary/**/*.jsonl"], native_file)  # + the supplementary part
 import general2 as _G  # noqa: E402  catalog.GENERAL2: the stackv2 shards are shared by the code and struct_* sources
 for _n in _G.STACK_CAP:  # code_python: its own shards (general2.PY_SHARDS)
     SOURCES[_n] = ([str(RAW / "stackv2_cp" / "documents" / f"{i:05d}_stackv2.jsonl.gz") for i in _G.shards(_n)], stack_file)
 SOURCES["multiling_fw2"] = (["*/*.parquet"], fw2_file)
+SOURCES["multiling_fw2b"] = (["*/*.parquet"], fw2_file)  # mix v6
 
 
 def by_ext(src, f):

@@ -1,0 +1,1700 @@
+{
+ "pause_swe": {
+  "repos": {
+   "pause-fse27-artifacts/PAUSE-trajectories": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "c4a0c678b82af42d8e36eee37b9b3155515de609",
+    "card_chars": 6290,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "deepswe11": {
+  "repos": {
+   "kaitchup/DeepSWE1.1-trajectories-Qwen3.8-27B": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "e58b83310346104971fd17c42f9955e7cd5e3b25",
+    "card_chars": 5574,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "swe_next": {
+  "repos": {
+   "TIGER-Lab/SWE-Next-SFT-Trajectories": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "e378a60ddd7050fe9519a31a4d41d4872eeec6ac",
+    "card_chars": 4886,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "codex_swebenchpro": {
+  "repos": {
+   "Inferact/codex_swebenchpro_traces": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "0d52ae8c75738117be9e58c7071bd9a5b43ff78f",
+    "card_chars": 8163,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "liveclaw": {
+  "repos": {
+   "Mosi-AI/LiveClawbench-trajectories": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "c3cfa229a90a8d540c88b9c490ac3dd88db1425a",
+    "card_chars": 14227,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "pupno_rebench": {
+  "repos": {
+   "pupno/swe-rebench-v2.1-deepseek-v4.1-flash-pi-agent-successful-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "2f1a50631f3a62cf3e94dce2e3b4ce91d936da62",
+    "card_chars": 2174,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "pupno/swe-rebench-v2.1-deepseek-v4.1-flash-a11-agent-successful-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "ead47faebbd0a43641acb6f2e94441c5f8588ec0",
+    "card_chars": 2200,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "deepswe_kimi": {
+  "repos": {
+   "SWE-Factory/DeepSWE-Agent-Kimi-K2-Trajectories-2.8K": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "2a2175e291a0606376592af08b64c25afabe72a9",
+    "card_chars": 21,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "share_codex": {
+  "repos": {
+   "nmuendler/share-codex": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "368d63924356a773add5fe73f31ec014642ed0f1",
+    "card_chars": 5611,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "mcphunt": {
+  "repos": {
+   "mcphunt-benchmark/mcphunt-agent-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "062bb343fe890ae3018222c7ebe44dbd49ea76d0",
+    "card_chars": 3815,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "mustier_pi": {
+  "repos": {
+   "thomasmustier/pi-for-excel-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "c56d6623ec2f558737ad804dd9f36163dbd0860d",
+    "card_chars": 2916,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-nes-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "47d55a2545e0db79909b74f61e3a5dd06fcf8680",
+    "card_chars": 2060,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-mono-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "c69a50cb9b94463768ae94eda88d946c5d0be937",
+    "card_chars": 2079,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-extensions-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "d72eff68eac647517921989b250bb0b9475e2968",
+    "card_chars": 2114,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/economist-tui-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "4677c01face70c24a104c85dd5bb2f42052e46b0",
+    "card_chars": 2113,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/clean-slides-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "5e53f2d2805c7a64fb2a723dd81601e504629c87",
+    "card_chars": 2090,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pine-of-glass-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "6a335bccb1b5558ed48f11af5f3bd6c36ab4aa87",
+    "card_chars": 2921,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-session-hud-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "30c913878e1090972daa8b80d04d71bf21e33615",
+    "card_chars": 2120,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-computer-use-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "8353644936ee6cf1a718aec251c250a5773fd257",
+    "card_chars": 2005,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-symphony-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "0697350f9654d0cd98cc81c37aab1ab8d58d345e",
+    "card_chars": 1993,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/heypocket-reader-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "70f6d07dfb7b0617098e4082702a5e8e091a95d9",
+    "card_chars": 2008,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/codex-computer-use-mcp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "d68cdd44ef0939f30d3e2de21caaf9783651f20f",
+    "card_chars": 2175,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-auto-compact-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "01dd15a1dba7c1d5c1e932736ecbbac841f2dcc3",
+    "card_chars": 1918,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pinet-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "687928bb07eb417a048a90a4e4e9a93cd2683ec7",
+    "card_chars": 2851,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/superhuman-mail-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "e8ba544d954c754f0cf0ec9aeeeba00f1a1bc28a",
+    "card_chars": 2126,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "thomasmustier/pi-queue-steer-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "ed8b99c81570649fa67dca0bd7ed1cad88c13006",
+    "card_chars": 2119,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "mindforge": {
+  "repos": {
+   "centre-for-swe/MindForge-27B-Training-Trajectories": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "110407739408831dd2b093f16e3beb7ad6f54100",
+    "card_chars": 7736,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "swe_lite_trace": {
+  "repos": {
+   "JitaiHao/SWE-lite-trace100": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "6bce0bb91ba68948248fd44b914ef77664b6b4e6",
+    "card_chars": 3417,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "dtap": {
+  "repos": {
+   "AI-Secure/DTap-Bench-Agent-Trajectories": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "836caf2fdd78b888ddd14fb62dc038e932e17898",
+    "card_chars": 5655,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "menvdata": {
+  "repos": {
+   "ernie-research/MEnvData-SWE-Trajectory": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "7da0792504710d476297936765e40de3fd387097",
+    "card_chars": 3813,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "codetoolsmith": {
+  "repos": {
+   "jwu323/CodeToolSmith-GPT55-Traces": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "b3ed467a90a4b90adfb388703741a7cb7ab4947a",
+    "card_chars": 6530,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "pankaj_swe": {
+  "repos": {
+   "pankajmathur/nemotron-nano-swebench-verified-traj": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "2f03661f4defe925424b07609901773d9056386e",
+    "card_chars": 3115,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "pankajmathur/devstral-24b-swebench-verified-traj": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "4d403b885a40d648d63db1493083e9c36989d76d",
+    "card_chars": 1563,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "pankajmathur/devstral2-123b-swebench-verified-traj": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "d159b42a372985a36c6e227d5910c44b707551ca",
+    "card_chars": 2727,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "c2a": {
+  "repos": {
+   "observeai/c2a-bench-runs": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "9fb1d84cd4f02140a400efe223c445b254869060",
+    "card_chars": 5988,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "almogtavor": {
+  "repos": {
+   "almogtavor/agent-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "fc0591bfd9ac20ca01c12b91c9aba61242d29f8c",
+    "card_chars": 5078,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "o1_swe": {
+  "repos": {
+   "AlexCuadron/SWE-Bench-Verified-O1-reasoning-high-results": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "a57cfefbb319d0119bb92b3c81d150653747d12e",
+    "card_chars": 8237,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "AlexCuadron/SWE-Bench-Verified-O1-native-tool-calling-reasoning-high-results": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "1467c51c3b4f506d212509489704a1f2934843a1",
+    "card_chars": 8286,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "logitraj": {
+  "repos": {
+   "Linmumu009/LogiTraj-Trajectories": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "1f5f23f21d52f46b39636f1c85f83ca432ed12b2",
+    "card_chars": 2029,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "naturebench": {
+  "repos": {
+   "FrontisAI/NatureBench-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "40beb74d21412655a5471b1032ec91256b40e55b",
+    "card_chars": 8171,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "mcpmark": {
+  "repos": {
+   "Jakumetsu/mcpmark-trajectory-log": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "e50578f0ab904d8e6a7c576c387c1e76ae482c89",
+    "card_chars": 1029,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "agent_risk": {
+  "repos": {
+   "yzhao062/agent-risk-logs": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "2ac68ae898f4874d3cb45f9f7e527222a60025ea",
+    "card_chars": 11092,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "discovery_eval": {
+  "repos": {
+   "IMJOHNADAMS/discovery-agent-eval-trajectories": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "33e338ee23836d0a36db7afb2822ae23bab856da",
+    "card_chars": 4140,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "sera_lite": {
+  "repos": {
+   "allenai/SERA-4.6-Lite-Best-Subset": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "ffcce5f9c258294705ef8dfccd593255d3ea013f",
+    "card_chars": 1440,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "denovoswe": {
+  "repos": {
+   "AweAI-Team/DeNovoSWE-Trajectory-Raw": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "779e725994adf678bb5c7849a7d833c3f04bb2c5",
+    "card_chars": 3215,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "codex_personal_pom": {
+  "repos": {
+   "peteromallet/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "8c9543389161e80628dcb183b30f8c6be04f627a",
+    "card_chars": 2491,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "dataclaw_march": {
+  "repos": {
+   "MRiabov/dataclaw-march-26": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "3fcd9d92ca9eaf2d5b8377a7c505626880249171",
+    "card_chars": 2103,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "launchpad": {
+  "repos": {
+   "AlexWortega/agent-launch-pad-trajectories": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "23abf32576c54734c2b0ca5df0c5843a338eefac",
+    "card_chars": 3838,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "opentraces": {
+  "repos": {
+   "OpenTraces/opentraces-devtime": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "22b0d09856d7f59d3de034682e8f5daac5780db8",
+    "card_chars": 3473,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "OpenTraces/opentraces-runtime": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "778faed3c7d7a36089324f4f3f5bab66bf77f2ad",
+    "card_chars": 3363,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "d3gym": {
+  "repos": {
+   "osunlp/D3-Gym-Trajectories": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "b21b5006956d7d246cf3e35277b13323780a45b2",
+    "card_chars": 1230,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "entity_native": {
+  "repos": {
+   "rs545837/entity-native-agent-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "d5575a8e0d85d3f41071d27c4e587b5a0807f3b4",
+    "card_chars": 5879,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "snmp_agent": {
+  "repos": {
+   "shaunak1234/snmp-diagnostic-agent-traces": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "e94b9727c55639fc7fa449225cc2e87eb550baf1",
+    "card_chars": 7611,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "memgpt_calls": {
+  "repos": {
+   "MemGPT/function-call-traces": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "9ac95bf9e34daf587f9a7de70d6604a21e93541f",
+    "card_chars": 27021,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "weave_agent": {
+  "repos": {
+   "jdpressman/weave-agent-traces-2025-11-05": {
+    "licence": [
+     "cc0-1.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "108092e26221b2fb01938a58cfed813e46ce414b",
+    "card_chars": 2385,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "mcp_universe": {
+  "repos": {
+   "Shuibai12138/mcp-universe-trajectories": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "ab896077ba07ac0331082a01ac87f6813f72d965",
+    "card_chars": 5539,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "mimo_cc": {
+  "repos": {
+   "choucsan/mimo-claude-code-traces-1k": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "39cc3fc3ed608fff800220445bad9eb1738516f8",
+    "card_chars": 12866,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "eto_expert": {
+  "repos": {
+   "agent-eto/eto-sft-trajectory": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "a8f745ef799a5201d2288b9c2a47e40a0ff70a4c",
+    "card_chars": 4520,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "fable5_cc": {
+  "repos": {
+   "armand0e/claude-fable-5-claude-code": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "7388ef96f3179f23b6b3618b96572f1aa9b84510",
+    "card_chars": 33687,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "libredb_runs": {
+  "repos": {
+   "libredb/database-agent-runs": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "b3659a704037b47993403eb7742ad67ebb671278",
+    "card_chars": 14342,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "livesweagent": {
+  "repos": {
+   "livesweagent/gpt-5-mini_swebench_verified_traj": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "f96c33525e1d1983ed50cf13e23ab986be5c1e2f",
+    "card_chars": 1024,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "gptoss_sweagent": {
+  "repos": {
+   "zanderjiang/gpt-oss-120b-SWE-Agent": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "23b2738fc75a04fd927c138402109b0ba139e04c",
+    "card_chars": 1720,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "kimi_k2p6_swe": {
+  "repos": {
+   "MemoryAsModality/swebench-verified-kimi-k2p6-traces": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "b5d3ff4a3aa1d9cc267a0d078496962e47d28010",
+    "card_chars": 1928,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "dataclaw_more": {
+  "repos": {
+   "tillg/dataclaw-tillg": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "a89cd3eae680c7e6bf56bbba3a6e4c300f8848f9",
+    "card_chars": 1943,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "athenaresearch/dataclaw": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "fd6ee0f00777ad973855063590db1d7412df4e2a",
+    "card_chars": 1803,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "sunsun123new/dataclaw-sunsun123new": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "f93f5476b723ab3a1484cc48cacd1cd761f715ef",
+    "card_chars": 1810,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "DJTRIXUK/dataclaw-DJTRIXUK": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "821048832837a4fb9434994f9211919278093a90",
+    "card_chars": 1758,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "GolienHzmsr/dataclaw-GolienHzmsr": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "1c2289df58a5f77e09a0360956cb72682f4b269d",
+    "card_chars": 1749,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "vaynelee/dataclaw-vaynelee": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "b92d400210a65d6f1f4acc1f9d9f49da9ffd2d02",
+    "card_chars": 1725,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "parani01/dataclaw-parani01": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "98a7d6ffad5b3ea5272df4aab890e4d7ac87976f",
+    "card_chars": 1740,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "A99311/my-dataclaw-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "333b663a87188c1a76f09508b43d80fabc38e11e",
+    "card_chars": 3538,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "woctordho/dataclaw-windows": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "0ffa574690ed44f80648ccee7644fd7665a4d51f",
+    "card_chars": 6498,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "akenove/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "dd4600847b9c56f4d97d8b82d700480b9875817e",
+    "card_chars": 2748,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "sinhaankur/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "50fbf2bd5ac086f8d34554c9fe6a5b464b5991c0",
+    "card_chars": 3380,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "wuuski/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "50d0d82b7867f66ad6ccd1bf004acbe281ea659e",
+    "card_chars": 3375,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "michaelwaves/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "2ac84737812defdc1b3a8482c4897205534ab327",
+    "card_chars": 2571,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "wop/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "22e9073bd7991b4ef27b7660cbf6141106966f71",
+    "card_chars": 4624,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "xuechengjiang/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "44e33a9ba9f261e0c69c00637f42b672cf2f7532",
+    "card_chars": 2579,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "masterda/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "9a2d1c5b25966b5bb865564919d1cfa843262120",
+    "card_chars": 3338,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "REXX-NEW/my-personal-codex-data": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "dda6aeef0fe246389accb238e7942db34e6a3c13",
+    "card_chars": 2240,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "afm_webagent": {
+  "repos": {
+   "PersonalAILab/AFM-WebAgent-SFT-Dataset": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "48bd667e60cfc2ac2988caf11430dc4a2fa80b28",
+    "card_chars": 5260,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "soc_agent": {
+  "repos": {
+   "alirezaaminzadeh/soc-agent-traces-100k": {
+    "licence": [
+     "apache-2.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "fe94a95dadbd188c2bf137a9785b82cb5f7865c2",
+    "card_chars": 5759,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "omp_sessions": {
+  "repos": {
+   "allallallal/alosslessdev-dell-optimizer-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "6e6a739cc80cbeada6b8a0bf4e5472080813765f",
+    "card_chars": 2151,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-gridcraft-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "cf6f9e366bfd90f8f9eeac6d59898881495d709d",
+    "card_chars": 2103,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-ilce-5000-research-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "7a7f0a988bf8fd5e47de7c324b0775c0fd39d223",
+    "card_chars": 2632,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-llama.cpp-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "724581d67375f2e453f86f473603742d4c399ae3",
+    "card_chars": 2295,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-omp-advisor-consensus-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "cc1e0d7b5b079fff9df31c6cb6070fb34df965b9",
+    "card_chars": 2175,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-omp-archive-main-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "cd371129e67e48e2d8ffa84d5cf3cc30d4d9f5d5",
+    "card_chars": 3102,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-omp-peak-gate-main-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "b6799a889e79365a76f05535674591bc6eb6e343",
+    "card_chars": 2444,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-openrgb-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "e5ebc0e14712bfeabf9b194e578badbb55ea16d3",
+    "card_chars": 2188,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-pageflat-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "caa7444c3d644883914d2010889bcaf48becefd2",
+    "card_chars": 2196,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-panama-postal-codes-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "8b690c7ba3b0ec5cb79c07428413b611de77c782",
+    "card_chars": 2163,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-pr-backlog-audit-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "cd8cdbd68ae7abcf2ce40928c1bb07edec8f84c0",
+    "card_chars": 2147,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-screenshot-app-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "76803dfc9666a0754651d605787be31d98ba1763",
+    "card_chars": 2133,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-super-duper-chainsaw-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "babb7c534a5a7125fbce60a9c8733ae215c20b18",
+    "card_chars": 2169,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/alosslessdev-whisper.cpp-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "740b70312e75e5bb5784acecf8a0f9473e366ef5",
+    "card_chars": 2117,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-endlessrecording-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "f27f437f90c5fab279bd74368f45715d95cbd491",
+    "card_chars": 2121,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-j7elte-nura-parity-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "bea856102c55d6e041d212c4b522fba670e42d85",
+    "card_chars": 2423,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-k668-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "d9f7fdc3d0e65f96e0d5f19b4c43beb19a32b880",
+    "card_chars": 2069,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-lenovo-camera-switch-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "f70a1fde55025402c3789f073de548774e11515d",
+    "card_chars": 2163,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-loquendo-tts7-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "acdf519cbdac36fdabe4b4b320a904db9392cdb3",
+    "card_chars": 2216,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-panama-mining-maps-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "9f618173d9710320ee1d0bb73c8d4123335cbb7f",
+    "card_chars": 2135,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-pbix-to-superset-converter-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "84e60c4352e209390a8990b293fed050d0f0210f",
+    "card_chars": 2276,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-rose-petal-file-importer-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "3999e605cf76371b4d654c80895cc5acfbb5d2c2",
+    "card_chars": 2171,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-san-miguelito-unmapped-buildings-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "8e3e6fce43be5477b1aef21825fd7754e6883374",
+    "card_chars": 2217,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/ejrydhfs-sm-g532m-nura-parity-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "189a8b0f8d4c3b4701914442c14efec328297642",
+    "card_chars": 2147,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/fran887-laboratorio-agente-cloud-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "bc6f40e2db3f4ac4fecd774882b643a98eea98af",
+    "card_chars": 2258,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/lallolapalooza-archman-es-1-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "fbc7a23a905ea8514f94de4ba9e0757e62e50e5c",
+    "card_chars": 2133,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/lallolapalooza-dragon16-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "6fdffcb013cdd75c8038c3bd8e02b5641c4a0593",
+    "card_chars": 2127,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/lallolapalooza-neverclick-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "ad1942defc22cfb7e81f7b30284c142a02915e7a",
+    "card_chars": 2234,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/lallolapalooza-poco-f4-camera-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "5755a3dd61685eca396161b09ff045ee2c896984",
+    "card_chars": 2163,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/lallolapalooza-poco-f4-gallery-ocr-re-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "b259974bd8627fca207e1d863dc0bac00789a31d",
+    "card_chars": 2195,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "allallallal/lallolapalooza-xiaomi-notes-handwriting-session-omp-sessions": {
+    "licence": [
+     "mit"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "6e69ba1df82ff39bbf2671208318f9ef6b6291d7",
+    "card_chars": 2255,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "moonshiner": {
+  "repos": {
+   "greghavens/kimi-k3-coding-and-debugging-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "33a874c3affbdb97e142752a9144e6624ef5bd07",
+    "card_chars": 8369,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "greghavens/glm-5.2-coding-and-debugging-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "f115b6689332e3bb2d22c6a42bd22a3ebb95625b",
+    "card_chars": 6771,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   },
+   "greghavens/fable-5-coding-and-debugging-traces": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "021079066945c79b34b3ecd6d47d9f40753e9a2b",
+    "card_chars": 6540,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ },
+ "nemotron_agentic": {
+  "repos": {
+   "nvidia/Nemotron-Agentic-v1": {
+    "licence": [
+     "cc-by-4.0"
+    ],
+    "gated": false,
+    "private": false,
+    "sha": "ea36074628ef1a48692015d15980d3b9525d0b46",
+    "card_chars": 4386,
+    "card_flags": [],
+    "ok": true,
+    "why": ""
+   }
+  },
+  "ok": true,
+  "why": ""
+ }
+}
