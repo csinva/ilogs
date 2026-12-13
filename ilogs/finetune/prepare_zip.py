@@ -163,6 +163,7 @@ def main():
                     "(pass --out-name qwen3_zip32)")
     ap.add_argument("--tokonly-train", action="store_true", help="mix v5: build catalog.TRAIN_V5 (= heldout_eval.AGENT_TRAIN_V5) sources (tokenizer-only, "
                     "promoted) from tokens/qwen3_min_tokonly, with DROP_TEXT and --exclude")
+    ap.add_argument("--train-set", default="v5", choices=["v5", "v6"], help="--tokonly-train: catalog.TRAIN_V5 (mix v5) or TRAIN_V6 (mix v6)")
     ap.add_argument("--exclude", default=None, help="JSON {source: [sha1, ...]} of documents to leave out (agent_train_xfilter.py)")
     ap.add_argument("--summary-only", action="store_true", help="only rewrite prepare_zip.json from the shards on disk")
     a = ap.parse_args()
@@ -172,8 +173,9 @@ def main():
     sources = a.sources or sorted(s for s in catalog.SOURCES if (ROOT / "tokens" / "qwen3_min" / s).is_dir())
     promoted = set()
     if a.tokonly_train:
-        promoted = set(catalog.TRAIN_V5)  # = heldout_eval.AGENT_TRAIN_V5 (asserted there; not imported here: it pulls in torch)
-        sources = a.sources or list(catalog.TRAIN_V5)
+        tset = catalog.TRAIN_V6 if a.train_set == "v6" else catalog.TRAIN_V5  # = heldout_eval.AGENT_TRAIN_V5 / _V6 (not imported here: torch)
+        promoted = set(tset)
+        sources = a.sources or list(tset)
     skip = [s for s in sources if s not in promoted and (s in catalog.TOKENIZER_ONLY or s in catalog.GENERAL or s not in catalog.SOURCES)]
     if skip:
         raise SystemExit(f"not agent training sources: {skip}")

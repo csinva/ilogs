@@ -6,6 +6,8 @@
 # MODE=smoke: t1_pairlogs twice per candidate (round trip + same sha over 2 zips); exits 1 on a failure.
 # MODE=nmix: the same bench for ilogs-gpu-v19.11 (control) and the -nmix candidates, P13 t1_pairlogs zipped twice (same sha), and at
 # 4K rate_pairlogs at 128 MB too (tagged "[t128-<v>]": at 64 MB / 4K the pruned models leave little or no steady phase).
+# MODE=r2: round 2. CANDS (space-separated versions) against ilogs-gpu-v19.11 (control, as shipped); each candidate's t1_pairlogs
+# zipped twice first (warm-up; exact round trip + same sha printed as SMOKE); at 4K also 128 MB PairLogs runs ("[t128-<v>]").
 # sbatch -J il01b-prn-sSEG -p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=240G --time=.. --exclude=.. \
 #   -o reports/slurm_scripts/slurm_logs/%x_%j.out --export=ALL,SEG=8192,MODE=bench reports/slurm_scripts/il01b_prn_gb.sh
 set -eu
@@ -42,6 +44,17 @@ elif [ "$MODE" = nmix ]; then
   for s in rate_pairlogs rate_enwik8; do run $P12 $s; run $P13 $s; run $C $s; done
   if [ "$SEG" = 4096 ]; then
     for v in $C $P13 $P12; do (export GB_VERSION=$v GB_TAG=t128-${v#ilogs-gpu-}; $PY $B rate_pairlogs 128 48/128/mk --no-base 2>&1 | grep -E '^\{|Error' | cut -c1-300); done
+  fi
+elif [ "$MODE" = r2 ]; then
+  C=ilogs-gpu-v19.11
+  for v in $CANDS; do
+    out=$(run $v t1_pairlogs; run $v t1_pairlogs); echo "$out"
+    echo "$out" | $PY -c "import re,sys; L=[l for l in sys.stdin if l.startswith('{')]; s=[re.search(r'\"sha\": \"(\w+)\"',l)[1] for l in L]; print('SMOKE', '$v', 'OK' if len(L)==2 and all('\"roundtrip\": true' in l for l in L) and s[0]==s[1] else 'FAIL', s)"
+  done
+  for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run $C $s; for v in $CANDS; do run $v $s; done; done
+  for s in rate_pairlogs rate_enwik8; do for v in $CANDS; do run $v $s; done; run $C $s; done
+  if [ "$SEG" = 4096 ]; then
+    for v in $C $CANDS $C $CANDS; do (export GB_VERSION=$v GB_TAG=t128-${v#ilogs-gpu-}; $PY $B rate_pairlogs 128 48/128/mk --no-base 2>&1 | grep -E '^\{|Error' | cut -c1-300); done
   fi
 else
   for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run $C $s; run $P13 $s; run $P12 $s; done

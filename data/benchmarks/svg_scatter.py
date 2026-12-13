@@ -274,6 +274,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             cands.insert(0, (x - w / 2, y - 11))
         if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first
             cands.insert(0, (x - w / 2, y + 19))
+        if pts[i].get("lpos") == "left":  # lpos="left": try left of the dot first (level, then lower, then higher)
+            cands[:0] = [(x - 9 - w, y + 4), (x - 9 - w, y + 16), (x - 9 - w, y - 9)]
         if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)
             cands[:0] = [(x + 9, y + 4), (x + 9, y + 16), (x + 9, y - 9)]
         if pts[i].get("lnear"):  # lnear=(key, text): first try right of the point with that key whose tip contains text (e.g. a neighbour's old label spot)

@@ -1195,6 +1195,12 @@ for _n, _d in (("p13", "prn13"), ("p12", "prn12")):
     # -nmix: the same on ilogs-gpu-v19.11's archive (+ the exact n-gram draft mixture, nmix table 1, fit with the v19 model)
     VERSIONS[f"ilogs-gpu-v20-{_n}-nmix-cand"] = dict(VERSIONS[f"ilogs-gpu-v20-{_n}-cand"],
                                                      archive=dict(VERSIONS["ilogs-gpu-v19.10"]["archive"], nmix=1))
+# Round 2 (2026-12-13): the same depth cuts re-healed at LR 1.2e-4 (ilogs-finetune; bits vs v19 +1.03% (P12) at 4K), on
+# ilogs-gpu-v19.11 (nmix=1) with kv_gb 42 (P13 knob sweep, jobs 2679304/05/17: more slots, same bytes, J -0.1 to -0.17).
+for _n, _d in (("p12lr4", "prn12_lr4"), ("p13lr4", "prn13_lr4")):
+    VERSIONS[f"ilogs-gpu-v20-{_n}-cand"] = dict(
+        VERSIONS["ilogs-gpu-v19.11"], model=f"/data20/chandan.singh/runs/lp03_ft/{_d}/merged",
+        coder=dict(VERSIONS["ilogs-gpu-v19.11"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_d}/model.safetensors", kv_gb=42.0))
 
 
 def build(name, model_path=None):

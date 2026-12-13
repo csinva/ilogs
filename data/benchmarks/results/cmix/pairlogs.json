@@ -1,0 +1,103 @@
+{
+ "method": "cmix v21 (English dictionary)",
+ "code": "github.com/byronknoll/cmix@e290217",
+ "licence": "GPL-3.0",
+ "config": "cmix -c dictionary/english.dic (default mode: WRT dictionary preprocessing when the input is text), built with g++ 11 -Ofast -march=native -DP1_MODE=2 -DP3_BATCH -DP2_FASTMATH -DLSTM_QUANT=8 (the makefile's flags)",
+ "commit": "10785de",
+ "set": "pairlogs",
+ "workers": 8,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 1 thread(s) per process, 8 cores in the job",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679779"
+ ],
+ "timing": "wall clock of each zip / unzip process (process start and model / dictionary load included); load_s: the same on a one-line input",
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "size": 116965,
+   "ratio": 8.527764715940666,
+   "zip_s": 1279.688277363981,
+   "unzip_s": 1140.1860715950024,
+   "roundtrip": true,
+   "sha": "5e87e8d70bf08d31",
+   "slurm_job": "2679779"
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "size": 95842,
+   "ratio": 10.384914755535151,
+   "zip_s": 2002.2328515650006,
+   "unzip_s": 1312.5899481710221,
+   "roundtrip": true,
+   "sha": "6c612c16b26e0882",
+   "slurm_job": "2679779"
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "size": 68583,
+   "ratio": 14.484143300817987,
+   "zip_s": 1934.58557600301,
+   "unzip_s": 1285.2303253220161,
+   "roundtrip": true,
+   "sha": "423f284a604b2680",
+   "slurm_job": "2679779"
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "size": 94787,
+   "ratio": 10.390865836032367,
+   "zip_s": 1202.80953340602,
+   "unzip_s": 1245.1849295730062,
+   "roundtrip": true,
+   "sha": "f137c45484bc4bac",
+   "slurm_job": "2679779"
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "size": 74215,
+   "ratio": 13.394273394866268,
+   "zip_s": 1912.1721434500068,
+   "unzip_s": 1285.6523773989757,
+   "roundtrip": true,
+   "sha": "9cbdb4211ff21600",
+   "slurm_job": "2679779"
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "size": 90045,
+   "ratio": 11.06046976511744,
+   "zip_s": 1865.190911865997,
+   "unzip_s": 1366.1089298680017,
+   "roundtrip": true,
+   "sha": "d9c1cd706de127db",
+   "slurm_job": "2679779"
+  }
+ },
+ "load_jobs": {
+  "2679779": {
+   "zip_s": 148.47520203099702,
+   "unzip_s": 150.0081161200069,
+   "bytes": 265,
+   "roundtrip": true
+  }
+ },
+ "load_zip_s": 148.47520203099702,
+ "load_unzip_s": 150.0081161200069,
+ "load_s": 148.47520203099702,
+ "n_files": 6,
+ "bytes": 5961042,
+ "size": 540437,
+ "ratio_gm": 11.200719070154571,
+ "ratio_pooled": 11.03004050425859,
+ "zip_s_per_MB": 1561.1076186794241,
+ "unzip_s_per_MB": 1129.8199014883612,
+ "zip_s_per_GB": 195286.92753695903,
+ "unzip_s_per_GB": 141377.49580216515,
+ "zip_s_per_GB_1stream": 1561256.0938814553,
+ "unzip_s_per_GB_1stream": 1129969.9096044812,
+ "per_GB_formula": "load + (sum of times - inputs x load) / bytes x 1e9 / workers (8)",
+ "roundtrip": true,
+ "done": true,
+ "cpu_s": 17831.63187558204
+}

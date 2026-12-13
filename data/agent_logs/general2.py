@@ -36,7 +36,7 @@ EXTRA_EVAL = sorted(glob.glob("/data20/chandan.singh/data/heldout/code_*.py.txt"
     sorted(glob.glob("/data20/chandan.singh/data/heldout/code2_*.txt")) + \
     sorted(glob.glob("/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl"))
 BOILER = 20  # as eval_overlap.py: a matched hash in more than 20 documents of a source is boilerplate (licence headers)
-FP_ANY = {"multiling_fw2", "code_python"}  # web text and code_python: any matched hash drops the document (no boilerplate exemption)
+FP_ANY = {"multiling_fw2", "code_python", "code_python2", "multiling_fw2b"}  # web text and code_python: any matched hash drops the document (no boilerplate exemption)
 
 # SPDX ids allowed (commercial use and training, no copyleft): MIT, Apache, BSD, CC0, CC-BY, Unlicense (+ ISC, 0BSD, MIT-0,
 # which are MIT-style). Everything else (BSL, Zlib, Artistic, Python-2.0, MS-PL, AFL, ...) is dropped to stay on the list.
@@ -47,7 +47,7 @@ MONGO_NAMES = re.compile(r"sample_(mflix|airbnb|analytics|geospatial|supplies|tr
 WIKI_PATH = re.compile(r"wikipedia|wikimedia|wiktionary|wikisource|wikidata|wikibooks|wikiquote|wikivoyage|wikinews|wikiversity|"
                        r"wikispecies|mediawiki|enwik[89]|dbpedia|wikitext", re.I)
 WIKI_LINKS = re.compile(r"wikipedia\.org|wikimedia\.org|wikidata\.org", re.I)
-LINKS_MAX = {"code_permissive": 10, "code_python": 10}  # more links than this drops a file (structured files: 3)
+LINKS_MAX = {"code_permissive": 10, "code_python": 10, "code_python2": 10}  # more links than this drops a file (structured files: 3)
 WIKI_LOCAL = re.compile(  # "From Wikipedia, the free encyclopedia" in the FineWeb-2 languages, and Wikipedia's local names
     r"Материал из Википедии|Матеріал з Вікіпедії|フリー百科事典『ウィキペディア|维基百科，自由的百科全书|維基百科，自由的百科全書|"
     r"aus Wikipedia, der freien Enzyklopädie|Wikipédia, l'encyclopédie libre|De Wikipedia, la enciclopedia libre|"
@@ -98,11 +98,26 @@ STACK_CAP["code_python"] = {"Python": PY_CAP}
 # be added to STACK_SHARDS, PY_SHARDS or any other training source
 HELDOUT_SHARDS = [763]
 assert not set(HELDOUT_SHARDS) & set(STACK_SHARDS + PY_SHARDS) and not set(STACK_SHARDS) & set(PY_SHARDS)
+# code_python2 (mix v6, 2026-12-13; user: "scale up the data by doubling it again"): more Python, so Python stays about half of
+# the code domain at 2x the tokens. Its own directory (code_python is unchanged, so mixes v2-v5 read the same shards):
+#   (a) the Python files of PY_SHARDS that code_python's sampling left out (sha1(blob id) above PY_CAP / PY_AVAIL), and
+#   (b) every Python file of PY2_NEW, 14 more whole shards (none of STACK_SHARDS / PY_SHARDS / HELDOUT_SHARDS). Shard heads do not
+#       show whether a shard holds Python (files are sorted by language), so they were picked midway between PY_SHARDS; shards
+#       without Python give nothing. Built 2026-12-13 (logs/general2/code_python2): Python in 259 (240 MB kept), 335 (473),
+#       374 (180), 716 (329), 754 (13), 678 (5); none in 297, 412, 450, 488, 507, 545, 602, 640. The PY_SHARDS remainder gave
+#       0.69 GB. 381,457 files, 573M training tokens (995 dropped by the fingerprint filter). 11 more probe shards (10, 49, 87, 125,
+#       164, 202, 431, 469, 508, 546, 622) were downloaded, held no Python worth building (508: 10K files) and were deleted.
+# Same per-file filters as code_python (.py only, not generated / vendored, permissive LICENCES, Wikimedia, held-out paths,
+# canaries, any eval / held-out fingerprint) and exact copies (blob id) of code_permissive or code_python files dropped.
+PY2_NEW = [259, 297, 335, 374, 412, 450, 488, 507, 545, 602, 640, 678, 716, 754]
+PY2_SHARDS = PY_SHARDS + PY2_NEW
+STACK_CAP["code_python2"] = {"Python": None}
+assert not set(HELDOUT_SHARDS) & set(PY2_SHARDS) and not set(PY2_NEW) & set(STACK_SHARDS + PY_SHARDS)
 
 
 def shards(src):
     """stackv2 shard numbers a source is built from."""
-    return PY_SHARDS if src == "code_python" else STACK_SHARDS
+    return PY_SHARDS if src == "code_python" else PY2_SHARDS if src == "code_python2" else STACK_SHARDS
 
 
 # FineWeb-2: 15 languages over 11 scripts; per language, seeded row groups (1,000 pages each) of its train files until
@@ -110,7 +125,10 @@ def shards(src):
 FW2_LANGS = ["rus_Cyrl", "cmn_Hani", "jpn_Jpan", "kor_Hang", "arb_Arab", "hin_Deva", "tha_Thai", "ell_Grek", "heb_Hebr", "kat_Geor",
              "deu_Latn", "fra_Latn", "spa_Latn", "tur_Latn", "vie_Latn"]
 FW2_BYTES, FW2_SEED = 300 << 20, 20261207
-SOURCES = list(STACK_CAP) + ["multiling_fw2"]
+# multiling_fw2b (mix v6, 2026-12-13): as many row groups again, same languages and bytes, another seed; row groups already in
+# multiling_fw2 are skipped (download.fetch_fw2 with exclude), so the two sources share no page
+FW2B_SEED = 20261213
+SOURCES = list(STACK_CAP) + ["multiling_fw2", "multiling_fw2b"]
 
 
 def stack_rate(src, lang):
