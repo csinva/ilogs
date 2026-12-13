@@ -64,11 +64,11 @@ FORMAT = 3  # written; READ_FORMATS are read
 READ_FORMATS = (2, 3)
 # coder ids of format 3 (append-only: an id is never reused or renumbered)
 CODER_IDS = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
-             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9"}
+             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21"}
 NO_CODER, NAMED = 0, 255
 SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
 OLD_SUFFIXES = (".ilg",)
-DEFAULT_CODER = "ilogs-gpu-v20.2"
+DEFAULT_CODER = "ilogs-gpu-v21"
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PUA = 0.05  # a frame with more non-UTF-8 bytes than this fraction goes to xz (binaries, legacy CJK encodings, UTF-16)
@@ -81,9 +81,13 @@ ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH", "ILOGS_GPU_GB"}  # ILOGS_GPU_GB: 
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
 # known-answer self-test, measured on H100 2026-12-12/13: coder -> (_identity: hash of its weights and its versions.py entry,
 # sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path, and for
-# coders with a per-archive n-gram mixture choice (nmix_probe) the same paths again with the mixture forced on). An
+# coders with a per-archive n-gram mixture choice (nmix_probe) the same paths again with the mixture forced on, and for coders
+# with the xz pick the archive of _selftest_xz_text() marked "+xz" when LZMA2 is smaller, as it must be). An
 # entry whose identity no longer matches (a version redefined) is ignored, and the self-test then checks the round trip only.
 SELFTEST = {
+    "ilogs-gpu-v21": ("61dcfb0f60acfc57", ("1b70b54a67842367", "87cece7cf34326fe", "f4b9ed14b6d4c2df",  # probe decides
+                                       "9e8671a603bc6832", "4623820b9e1344e6", "d61c22c9b96d5f14",  # mixture forced
+                                       "cfe9064d2572006d+xz")),  # _selftest_xz_text: the model archive, and LZMA2 wins
     "ilogs-gpu-v20.3": ("e14407681ee0c5b8", ("845b6e212061bcf8", "81c456b773ce17f3", "4b850c23c0636e7d",  # probe: mixture off
                                          "f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # forced = v20.2
     "ilogs-gpu-v20.2": ("b3546ae8a853aff4", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # = v20.1 bytes
@@ -236,12 +240,17 @@ def _selftest_text():
     return "".join(out)
 
 
-def _selftest(name, coder, opts):
+def _selftest_xz_text():
+    """a fixed 97 KB input on which LZMA2 beats the model (a 32 KB block of pseudorandom printable ASCII, written 3 times;
+    on ilogs-gpu-v21 LZMA2 27,226 bytes vs the model's 27,746): coders with the xz pick must choose LZMA2 for it"""
+    raw = b"".join(hashlib.sha256(f"p:{i}".encode()).digest() for i in range(1000))
+    blk = "".join(chr(33 + b % 94) for b in raw)
+    return "\n".join([blk[j:j + 80] for j in range(0, len(blk), 80)] * 3) + "\n"
+
+
+def _selftest_hashes(coder, opts):
+    """sha256 prefixes of the self-test archives of a loaded coder (None when a round trip differs)"""
     from . import gb_archive
-    import torch
-    key = f"{name}|{_env_text()}|cuda {torch.version.cuda}|{SELFTEST.get(name)}|{_identity(name)}"
-    if _cache("selftest.json").get(key) == "ok":
-        return
     text = _selftest_text()
     base = {k: v for k, v in opts.items() if k != "size_tiers" and k not in API_OPTS}  # each size tier forced (its bytes do not depend on the
     variants = [dict(base, size_tiers=[(1 << 62, t)]) for _, t in sorted(opts.get("size_tiers") or [], key=lambda x: x[0])]
@@ -256,6 +265,21 @@ def _selftest(name, coder, opts):
             got = None
             break
         got.append(hashlib.sha256(blob).hexdigest()[:16])
+    if got is not None and opts.get("xz_pick"):  # the xz pick: the model archive of an input where LZMA2 must win
+        xt = _selftest_xz_text()
+        blob = gb_archive.compress_archive(coder, [xt], **{k: v for k, v in opts.items() if k not in API_OPTS})  # the API path
+        (back,) = gb_archive.decompress_archive(coder, blob)
+        x = lzma.compress(xt.encode(), format=lzma.FORMAT_RAW, filters=_L2)
+        got = None if back != xt else got + [hashlib.sha256(blob).hexdigest()[:16] + ("+xz" if len(x) < len(blob) else "")]
+    return got
+
+
+def _selftest(name, coder, opts):
+    import torch
+    key = f"{name}|{_env_text()}|cuda {torch.version.cuda}|{SELFTEST.get(name)}|{_identity(name)}"
+    if _cache("selftest.json").get(key) == "ok":
+        return
+    got = _selftest_hashes(coder, opts)
     entry = SELFTEST.get(name)
     want = entry[1] if entry and entry[0] == _identity(name) else None
     if got is None or (want is not None and tuple(got) != tuple(want)):
