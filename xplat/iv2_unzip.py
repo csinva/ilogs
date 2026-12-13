@@ -479,7 +479,7 @@ def main():
     ap.add_argument("--tokenizer", required=True)
     ap.add_argument("--blobs", required=True)
     ap.add_argument("--device", default="mps")
-    ap.add_argument("--batch", type=int, default=64)
+    ap.add_argument("--batch", type=int, default=768)   # Mac v20 16K: 768 slots -5.1% on all PairLogs, -7.3% steady vs 384 (t198); smaller models / long windows: pass by memory
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--torch", action="store_true", help="the torch forward instead of the Metal decode kernels")
     ap.add_argument("--no-selfcheck", action="store_true")

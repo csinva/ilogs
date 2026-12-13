@@ -95,5 +95,50 @@
   }
  },
  "notes": "rows per step 528 (1.4 per slot), not ~1,500 as assumed in the Fable plan: head/CDF ~10%, slot-grouped attention has little to share (gring slower). Elementwise kernels (res_norm, qkv_post, gu_silu) ~37% of the profiled step.",
- "banked": "fd + hthr + hpl: -7.9% weighted unzip (2.666 -> 2.456 h/GB), now the default (IV_FUSEDOWN=1, IV_HTHR=1, IV_HPLUMB=1); mfast dropped (+1.5% vs fd)"
+ "banked": "fd + hthr + hpl: -7.9% weighted unzip (2.666 -> 2.456 h/GB), now the default (IV_FUSEDOWN=1, IV_HTHR=1, IV_HPLUMB=1); mfast dropped (+1.5% vs fd)",
+ "slots": {
+  "rate_64_weighted_h_per_gb": {
+   "384": 2.446,
+   "512": 2.417,
+   "768": 2.339
+  },
+  "pairlogs_all_103MB_s": {
+   "384": 735.55,
+   "768": 698.05
+  },
+  "pairlogs_all_sha16": "55fbd8b4e0fa6482",
+  "pairlogs_all_ratio": 17.9409,
+  "steady_enwik8_step1500_tok_s": {
+   "384": 20848.7,
+   "768": 22494.4
+  },
+  "zip_slots_768_s": {
+   "rate_pairlogs_64": 343.71,
+   "rate_enwik8_64": 558.95,
+   "note": "no gain vs 384 (341.93 / 546.5); zip stays 384"
+  },
+  "banked": "unzip default --batch 768 (exact by construction; -5.1% all PairLogs, -7.3% steady)"
+ },
+ "prmb": {
+  "unzip_s": [
+   523.49,
+   815.67
+  ],
+  "vs_b1": [
+   521.4,
+   818.4
+  ],
+  "verdict": "null: host work already overlapped (GPU-bound)"
+ },
+ "go32": {
+  "unzip_s": [
+   517.35,
+   817.05
+  ],
+  "vs_b1": [
+   521.4,
+   818.4
+  ],
+  "verdict": "-0.6%, not banked"
+ }
 }
