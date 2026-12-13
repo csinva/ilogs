@@ -15,7 +15,7 @@ LC=/data/chandan.singh/misc/ilogs; X=/data20/chandan.singh/worktrees/ilogs-xplat
 export PYTHONPATH=${SNAP:-$LC} TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor \
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false ILOGS_GAINS_DROP_PCT=100  # keep gains always, as the H100 bench (1 GB case)
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname) main $(git -C $LC rev-parse --short HEAD) code ${SNAP:-live tree} VER=$VER SEG=$SEG SET=$SET"
-git -C $LC merge-base --is-ancestor 140a8b2 HEAD || { echo "main lacks the res64 fix"; exit 1; }
+[ -n "${SNAP:-}" ] || git -C $LC merge-base --is-ancestor 140a8b2 HEAD || { echo "main lacks the res64 fix"; exit 1; }  # SNAP: frozen code (main history was squashed 2026-12-13, so 140a8b2 is no longer an ancestor)
 $LC/.venv/bin/python $X/xplat/iv2_make_gb.py --version $VER ${SEG:+--segment $SEG} --archive-config ${NOGAINS:+--no-gains} ${GFROM:+--gains-from $GFROM} --kb 0 --set $SET \
     $( [ -d /data20/chandan.singh/data/h100eval/$SET ] && echo --files /data20/chandan.singh/data/h100eval/$SET/*.txt || echo --mb ${MB:-64} ) --out $O/$OUT 2>&1 | grep -vE "Token indices|^\s*$|arn" | tail -${TAIL:-2}
 echo "end $(TZ=America/New_York date)"
