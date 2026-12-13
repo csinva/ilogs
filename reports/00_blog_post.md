@@ -23,7 +23,7 @@ Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_
 
 # Way faster lossless text compression with LLMs
 
-We co-designed a small language model and a compression engine for inference-only, lossless text compression.
+We co-designed a language model and a compression engine for inference-only, lossless text compression.
 When a phrase repeats, the engine predicts what follows and our integer GPU kernels score several predicted tokens in one pass.
 
 - On coding-agent logs and Wikipedia, ilogs achieves a **~{{ratio_gain:g}}% higher compression ratio** than the best
@@ -336,7 +336,7 @@ other tools. The same approach, a small model and engine trained and built for o
 other domains, such as biological images; small pretrained transformers already compress images and audio better than
 standard codecs, even with their own size counted ([Heurtel-Depeiges et al., 2024](https://arxiv.org/abs/2410.05078)).
 Check out the code today on
-[GitHub](https://github.com/csinva/ilogs).
+[GitHub](https://github.com/csinva/ilogs)!
 
 ::: details Related work
 
