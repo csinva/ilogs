@@ -1,0 +1,104 @@
+/Users/home/ilogs-xplat/tufazip/preprocess.c:508:20: warning: result of comparison of constant 4294967295 with expression of type 'const DataSymbol' (aka 'const unsigned short') is always true [-Wtautological-constant-out-of-range-compare]
+  508 |         if (buf[i] != CH_CUT) {
+      |             ~~~~~~ ^  ~~~~~~
+/Users/home/ilogs-xplat/tufazip/preprocess.c:900:48: warning: result of comparison of constant 4294967295 with expression of type 'DataSymbol' (aka 'unsigned short') is always true [-Wtautological-constant-out-of-range-compare]
+  900 |             if (buf[i] != CH_CUT && buf[i + 1] != CH_CUT) {
+      |                                     ~~~~~~~~~~ ^  ~~~~~~
+/Users/home/ilogs-xplat/tufazip/preprocess.c:900:24: warning: result of comparison of constant 4294967295 with expression of type 'DataSymbol' (aka 'unsigned short') is always true [-Wtautological-constant-out-of-range-compare]
+  900 |             if (buf[i] != CH_CUT && buf[i + 1] != CH_CUT) {
+      |                 ~~~~~~ ^  ~~~~~~
+3 warnings generated.
+========================================================================
+    - input : /Users/home/ilogs-xplat/runs_tufazip/local_enwik8_slice20k/enwik8_0.xml/in.pp
+    - output : /Users/home/ilogs-xplat/runs_tufazip/local_enwik8_slice20k/enwik8_0.xml/out.bin
+    - decompress : False
+    - no_coding : False
+    - max_tokens : 0
+    - raw_bytes : 20000
+    - vocab_bytes : 34421
+    - vocab_file : /Users/home/ilogs-xplat/tufazip/enwik9.voc
+    - initial_prior : /Users/home/ilogs-xplat/tufazip/weights.bin
+    - external_decompressor_bytes : -1
+    - tokenizer : word
+    - model_backend : transformer
+    - vocab_size : 4097
+    - n_layer : 12
+    - d_model : 1024
+    - n_head : 8
+    - d_inner : 2816
+    - ctx_len : 192
+    - dropout : 0.25
+    - untie_embeddings : True
+    - position_type : rope
+    - no_qk_norm : False
+    - norm_style : peri
+    - ssm_d_state : 128
+    - ssm_expand : 2
+    - ssm_headdim : 64
+    - ssm_d_conv : 4
+    - ssm_chunk_size : 0
+    - mamba3_mimo_rank : 4
+    - kda_head_dim : 128
+    - kda_expand_v : 1.0
+    - kda_conv_size : 4
+    - kda_no_short_conv : False
+    - kda_allow_neg_eigval : False
+    - kda_safe_gate : False
+    - kda_lower_bound : None
+    - batch_size : 64
+    - block_len : 500000
+    - lr : 4e-05
+    - min_lr_ratio : 0.25
+    - warmup : 200
+    - online_loss : code
+    - project_only_targets : True
+    - clip : 0.25
+    - beta1 : 0.0
+    - beta2 : 0.9999
+    - adam_eps : 1e-09
+    - retrain_period : 1
+    - retrain_len : 35000000
+    - retrain_epochs : 1
+    - retrain_early_epochs : 0
+    - retrain_early_until : 0
+    - retrain_lr : 1.6e-4,13000,1.6e-4,93000,7.9e-5,163000,4.0e-5,1911300,1.3e-5
+    - retrain_update_len : 64
+    - retrain_batch_size : 32
+    - seed : 1111
+    - cpu : False
+    - dtype : bf16
+    - distributed : False
+    - work_dir : runs
+    - log_interval : 1000000000
+    - run_name : 
+    - run_dir : /Users/home/ilogs-xplat/runs_tufazip/local_enwik8_slice20k/enwik8_0.xml/zip
+    - checkpoint_dir : 
+    - checkpoint_every_blocks : 4
+    - stop_after_blocks : 0
+    - device : mps
+    - distributed_world_size : 1
+========================================================================
+#params = 162585600 (#non-embedding = 154194944)
+local decompressor zip (4 files) = 4356692 bytes
+initial prior raw=4334741 bytes transmitted_zip_delta=4322673 bytes sha256=e94c089f8eb985a87307dca3a7702385fcaccd14d95743811f8788f7da24448d kind=loop-untying source_depth=2 mapping=[0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1] state_sha256=f91f15adc2fba15603c3494867fcf409b3460b2e8ec5144ed619c1e190c775a4
+tokens = 5668, steps = 89
+    step     symbols  comp_bytes bpt_loc bpt_cum  bpb_loc  bpb_cum    kS/s        lr
+Traceback (most recent call last):
+  File "/Users/home/ilogs-xplat/ilogs/xplat/mac_tufazip.py", line 226, in <module>
+    main()
+  File "/Users/home/ilogs-xplat/ilogs/xplat/mac_tufazip.py", line 194, in main
+    wall, loop = run_nn(nn, ["--input", str(d / "in.pp"), "--output", str(d / "out.bin")] + common, d / "zip")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/home/ilogs-xplat/ilogs/xplat/mac_tufazip.py", line 146, in run_nn
+    rc = nn.main()
+         ^^^^^^^^^
+  File "/Users/home/ilogs-xplat/tufazip/nn.py", line 1522, in main
+    loss.backward()
+  File "/Users/home/ilogs-xplat/venv/lib/python3.12/site-packages/torch/_tensor.py", line 623, in backward
+    torch.autograd.backward(
+  File "/Users/home/ilogs-xplat/venv/lib/python3.12/site-packages/torch/autograd/__init__.py", line 395, in backward
+    _engine_run_backward(
+  File "/Users/home/ilogs-xplat/venv/lib/python3.12/site-packages/torch/autograd/graph.py", line 1113, in _engine_run_backward
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: embedding_dense_backward_mps does not have a deterministic implementation, but you set 'torch.use_deterministic_algorithms(True)'. You can turn off determinism just for this operation, or you can use the 'warn_only=True' option, if that's acceptable for your application. You can also file an issue at https://github.com/pytorch/pytorch/issues to help us prioritize adding deterministic support for this operation.
