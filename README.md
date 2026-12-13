@@ -107,5 +107,19 @@ GPU engine and its archives are not `.ilog` files.
 
 ## Acknowledgements
 
-- ilogs started from [gptzip](https://github.com/jxmorris12/gptzip) by John X. Morris (Apache-2.0 license), which first paired
-  Hugging Face models with arithmetic coding; ilogs builds on its coder.
+- ilogs builds on [gptzip](https://github.com/jxmorris12/gptzip) by Jack Morris (Apache-2.0 license)
+
+## Citation
+
+Please cite ilogs if you use it in an academic work :)
+
+```r
+@software{
+	singh2026ilogs,
+	title        = {ilogs: way faster lossless compression with LLMs},
+	year         = {2026},
+	author       = {Singh, Chandan and Verma, Sahil},
+	organization = {Voyage AI},
+	url          = {https://github.com/csinva/ilogs},
+}
+```

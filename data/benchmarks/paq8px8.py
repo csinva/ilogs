@@ -55,11 +55,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", choices=SETS, required=True)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--outdir", help="result directory (default: results/long_bench_1m or results/long_bench_loghub)")
     a = ap.parse_args()
     from timing import PAQ
     part = a.set.split("_", 1)[1]
     out = (R / "long_bench_loghub" / f"{a.set}__paq8px8.json" if part == "loghub" else
            R / "long_bench_1m" / (f"{part}__paq8px8.json" if a.set.startswith("t1_") else f"{a.set}__paq8px8.json"))
+    out = Path(a.outdir) / out.name if a.outdir else out
     if out.exists() and json.loads(out.read_text()).get("done"):
         print("skip", out); return
     x = inputs(a.set)

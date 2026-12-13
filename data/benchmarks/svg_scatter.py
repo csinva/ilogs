@@ -98,7 +98,7 @@ def axis_range(pts, ystep, xfmt=None, xextra=0):
     return lo, hi, ylo, yhi
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False, rect=None):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False, rect=None, tight=False):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
@@ -157,11 +157,12 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
                  f'stroke="var(--text-3)" stroke-opacity="0.6" stroke-dasharray="3 2"/>')
     xy = [(X(p["x"]), Y(p["y"])) for p in pts]
     grouped = any("group" in p for p in pts)
-    linepts = []  # points along the drawn lines, which labels avoid
+    linepts, lineown = [], []  # points along the drawn lines, which labels avoid, and the line each belongs to (tight: only a label's own line)
 
-    def trace(a, b):
+    def trace(a, b, own=None):
         n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 4))
         linepts.extend((a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n) for t in range(n + 1))
+        lineown.extend([own] * (n + 1))
     if grouped:
         G = {}
         for i, p in enumerate(pts):
@@ -172,7 +173,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             if len(ix) > 1:
                 p0 = pts[ix[0]]
                 for a, b in zip(ix, ix[1:]):
-                    trace(xy[a], xy[b])
+                    trace(xy[a], xy[b], ("g", g))
                 pts_attr = " ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)
                 o.append(f'<polyline class="hit" data-k="{pkey(p0)}" points="{pts_attr}" fill="none" stroke="transparent" stroke-width="10"/>')  # wider hover target
                 o.append(f'<polyline data-k="{pkey(p0)}" points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
@@ -188,7 +189,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             ix.sort(key=lambda i: (pts[i].get("gord", 0), xy[i][0]))
             for a, b in zip(ix, ix[1:]):
                 if pts[a].get("group") != pts[b].get("group"):
-                    trace(xy[a], xy[b])
+                    trace(xy[a], xy[b], ("l", pts[a]["link"]))
                     o.append(f'<line data-k="{pkey(pts[a])} {pkey(pts[b])}" x1="{xy[a][0]:.1f}" y1="{xy[a][1]:.1f}" x2="{xy[b][0]:.1f}" y2="{xy[b][1]:.1f}" '
                              f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" '
                              + (f'stroke-width="{pts[a].get("gwidth", 1.6)}" stroke-opacity="0.95"' if pts[a].get("lsolid") else 'stroke-width="1.6" stroke-dasharray="1.5 3"')
@@ -211,7 +212,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         size[find(i)] = size.get(find(i), 0) + 1
     text = {i: pts[i]["label"] + (f" +{size[i] - 1}" if size[i] > 1 else "") for i in range(len(pts))
             if find(i) == i and pts[i]["label"] is not None}
-    dots = [(x - 7, y - 7, x + 7, y + 7) for x, y in xy]
+    dr = [(p.get("mr", 5) + 1.5 if tight else 7) for p in pts]  # tight: labels may sit flush against a marker (its own radius mr + 1.5)
+    dots = [(x - d, y - d, x + d, y + d) for (x, y), d in zip(xy, dr)]
     labels, leaders, place = [], [], {}
     note_svg = []
     for nt in notes:
@@ -234,7 +236,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             if c is main:
                 continue
             cx0, cy0, cx1, cy1 = bb(c)
-            if cx1 < box[0] + 20:  # a cluster left of the label sits next to it: no connector needed
+            if tight or cx1 < box[0] + 20:  # tight: no dotted connectors (user, 2026-12-13); a cluster left of the label sits next to it: none needed
                 continue
             tx, ty = cx0 - 10, (cy0 + cy1) / 2  # just left of the other cluster
             near = max(main, key=lambda k: xy[k][0]) if cx0 > x1 else min(main, key=lambda k: xy[k][0])  # the main cluster's point nearest it
@@ -249,68 +251,125 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         ax, ay = min(max(x, box[0]), box[2]), min(max(y, box[1]), box[3])
         return (ax, ay) if math.hypot(ax - x, ay - y) > 14 else None
 
+    _ml = {}
+
+    def mylines(i):  # the line points a label must avoid: all of them, or (tight) only its own series' line
+        if not tight:
+            return linepts
+        if i not in _ml:
+            mine = (("g", pts[i].get("group")), ("l", pts[i].get("link")))
+            _ml[i] = [q for q, ow in zip(linepts, lineown) if ow in mine]
+        return _ml[i]
+
     def free(i, box):
         x, y = xy[i]
         if any(overlap(box, b) for b in labels) or any(overlap(box, d) for d in dots):
             return False
-        if any(inside(q, box) for seg in leaders for q in seg) or any(inside(q, box) for q in linepts):
+        if any(inside(q, box) for seg in leaders for q in seg) or any(inside(q, box) for q in mylines(i)):  # tight: other series' lines may pass under a (haloed) label
             return False
         end = leader(x, y, box)
         if end:
             seg = [(x + (end[0] - x) * t / 12, y + (end[1] - y) * t / 12) for t in range(2, 12)]
-            if any(inside(q, b) for q in seg for b in labels + [d for k, d in enumerate(dots) if k != i]):
+            crossed = labels + ([] if pts[i].get("lpos") == "belowright" else [d for k, d in enumerate(dots) if k != i])  # belowright: its leader may pass over markers
+            if any(inside(q, b) for q in seg for b in crossed):
                 return False
         return True
 
-    for i in sorted(text, key=lambda i: -pts[i]["y"]):
-        rows = text[i].split("\n")  # a label may break into lines at "\n"
-        w, h = 6.1 * max(len(r) for r in rows) + 6, 13 * (len(rows) - 1)
-        def nears(x, y):
-            asked = {"below": [(x - w / 2, y + 19)], "above": [(x - w / 2, y - 11 - h)], "right": [(x + 9, y + 4)]}.get(pts[i].get("lpos"), [])
-            return asked, asked + [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16)]
-        def fits(j, spots):
-            return any(lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2 and free(j, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))
-                       for lx, ly in spots)
-        js = galts.get(i, []) if grouped else []  # gany: move the label to a point of its line with a free spot next to it,
-        pick = next((j for j in js if fits(j, nears(*xy[j])[0])), None)  # first where the asked side (lpos) is free,
-        pick = pick if pick is not None else next((j for j in js if fits(j, nears(*xy[j])[1])), None)  # else any side
-        if pick is not None and pick != i:
-            text[pick] = text.pop(i)
-            pts[pick] = dict(pts[pick], label=pts[i]["label"])
-            i = pick
-        x, y = xy[i]
-        cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
-                 (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
-        if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first, then a little higher (with a leader)
-            cands[:0] = [(x - w / 2, y - 11), (x - w / 2, y - 23), (x + 2, y - 23), (x - w - 2, y - 23), (x - w / 2, y - 35)]
-        if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first, then a little lower (with a leader)
-            cands[:0] = [(x - w / 2, y + 19), (x - w / 2, y + 31), (x + 2, y + 31), (x - w - 2, y + 31), (x - w / 2, y + 43)]
-        if pts[i].get("lpos") == "left":  # lpos="left": try left of the dot first (level, then lower, then higher)
-            cands[:0] = [(x - 9 - w, y + 4), (x - 9 - w, y + 16), (x - 9 - w, y - 9)]
-        if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)
-            cands[:0] = [(x + 9, y + 4), (x + 9, y + 16), (x + 9, y - 9)]
-        if pts[i].get("lnear"):  # lnear=(key, text): first try right of the point with that key whose tip contains text (e.g. a neighbour's old label spot)
-            nk, nt = pts[i]["lnear"]
-            for j, q in enumerate(pts):
-                if j != i and q.get("key") == nk and nt in q.get("tip", ""):
-                    cands[:0] = [(xy[j][0] + 9, xy[j][1] + 4), (xy[j][0] - w / 2, xy[j][1] + 19)]  # right of it, else below it
-                    break
-        far = [(x + dx, y + dy) for dy in range(-180, 181, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w, 130, -130 - w)]
-        cands += sorted(far, key=lambda c: math.hypot(c[0] + w / 2 - x, c[1] - 4 - y))  # nearest first
-        ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2]
-        def clash(c):  # fallback when no spot is free: least label area overlapped
-            b = (c[0] - 1, c[1] - 11, c[0] + w + 1, c[1] + 3 + h)
-            return sum(max(0, min(b[2], q[2]) - max(b[0], q[0])) * max(0, min(b[3], q[3]) - max(b[1], q[1])) for q in labels + dots)
-        lx, ly = next(((lx, ly) for lx, ly in ok if free(i, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))), min(ok, key=clash) if ok else cands[0])
-        box = (lx - 1, ly - 11, lx + w + 1, ly + 3 + h)
-        labels.append(box)
-        end = leader(x, y, box)
-        if end:
-            leaders.append([(x + (end[0] - x) * t / 12, y + (end[1] - y) * t / 12) for t in range(13)])
-        place[i] = (lx, ly, w)
+    def place_all(order):  # one greedy pass: each label in turn takes its first free spot
+        for i in order:
+            rows = text[i].split("\n")  # a label may break into lines at "\n"
+            w, h = 6.1 * max(len(r) for r in rows) + 6, 13 * (len(rows) - 1)
+            def nears(x, y):
+                asked = {"below": [(x - w / 2, y + 19)], "above": [(x - w / 2, y - 11 - h)], "right": [(x + 9, y + 4)]}.get(pts[i].get("lpos"), [])
+                return asked, asked + [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16)]
+            def fits(j, spots):
+                return any(lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2 and free(j, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))
+                           for lx, ly in spots)
+            js = galts.get(i, []) if grouped else []  # gany: move the label to a point of its line with a free spot next to it,
+            pick = next((j for j in js if fits(j, nears(*xy[j])[0])), None)  # first where the asked side (lpos) is free,
+            pick = pick if pick is not None else next((j for j in js if fits(j, nears(*xy[j])[1])), None)  # else any side
+            if pick is not None and pick != i:
+                text[pick] = text.pop(i)
+                pts[pick] = dict(pts[pick], label=pts[i]["label"])
+                i = pick
+            x, y = xy[i]
+            cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
+                     (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
+            if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first, then a little higher (with a leader)
+                cands[:0] = [(x - w / 2, y - 11), (x - w / 2, y - 23), (x + 2, y - 23), (x - w - 2, y - 23), (x - w / 2, y - 35)]
+            if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first, then a little lower (with a leader)
+                cands[:0] = [(x - w / 2, y + 19), (x - w / 2, y + 31), (x + 2, y + 31), (x - w - 2, y + 31), (x - w / 2, y + 43)]
+            if pts[i].get("lpos") == "left":  # lpos="left": try left of the dot first (level, then lower, then higher)
+                cands[:0] = [(x - 9 - w, y + 4), (x - 9 - w, y + 16), (x - 9 - w, y - 9)]
+            if pts[i].get("lpos") == "belowright":  # lpos="belowright": try below and to the right of the dot first
+                cands[:0] = [(x + 8, y + 17), (x + 9, y + 12), (x + 14, y + 17), (x + 20, y + 20), (x + 4, y + 21), (x + 8, y + 29)]
+            if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)
+                cands[:0] = [(x + 9, y + 4), (x + 9, y + 16), (x + 9, y - 9)]
+            if pts[i].get("lnear"):  # lnear=(key, text): first try right of the point with that key whose tip contains text (e.g. a neighbour's old label spot)
+                nk, nt = pts[i]["lnear"]
+                for j, q in enumerate(pts):
+                    if j != i and q.get("key") == nk and nt in q.get("tip", ""):
+                        cands[:0] = [(xy[j][0] + 9, xy[j][1] + 4), (xy[j][0] - w / 2, xy[j][1] + 19)]  # right of it, else below it
+                        break
+            far = [(x + dx, y + dy) for dy in range(-180, 181, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w, 130, -130 - w)]
+            cands += sorted(far, key=lambda c: math.hypot(c[0] + w / 2 - x, c[1] - 4 - y))  # nearest first
+            if tight:  # tight: a fine grid around the dot, ranked by the leader it would need (distance from the dot to the label box)
+                gap = lambda c: math.hypot(max(c[0] - 1 - x, 0, x - (c[0] + w + 1)), max(c[1] - 11 - y, 0, y - (c[1] + 3 + h)))  # noqa: E731
+                grid = [(x + dx, y + dy) for dy in range(-45, 46, 3) for dx in range(int(-w - 45), 46, 3)]
+                diag = sorted(((x + dx, y + dy) for dx in range(4, 90, 3) for dy in range(12, 90, 3)), key=gap) if pts[i].get("lpos") == "belowright" else []  # belowright: the nearest free spot below and right of the dot, a short leader allowed
+                cands = diag + [c for c in cands[:len(cands) - len(far)] if gap(c) <= 9] + sorted(grid, key=gap) + cands
+            ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2]
+            def clash(c):  # fallback when no spot is free: least label area overlapped
+                b = (c[0] - 1, c[1] - 11, c[0] + w + 1, c[1] + 3 + h)
+                return sum(max(0, min(b[2], q[2]) - max(b[0], q[0])) * max(0, min(b[3], q[3]) - max(b[1], q[1])) for q in labels + dots)
+            lx, ly = next(((lx, ly) for lx, ly in ok if free(i, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))), None) or (min(ok, key=clash) if ok else cands[0])  # fallback computed only when needed
+            box = (lx - 1, ly - 11, lx + w + 1, ly + 3 + h)
+            labels.append(box)
+            end = leader(x, y, box)
+            if end:
+                leaders.append([(x + (end[0] - x) * t / 12, y + (end[1] - y) * t / 12) for t in range(13)])
+            place[i] = (lx, ly, w)
+
+    if not tight:
+        place_all(sorted(text, key=lambda i: -pts[i]["y"]))
+    else:  # tight: try several orders and keep the one whose leaders are shortest in total
+        saved = (list(labels), [list(s) for s in leaders], dict(text), list(pts))
+        def total():  # leader length, plus a penalty when a label sits nearer another series' marker than its own (it would read as theirs)
+            t = 0
+            for i, (lx, ly, w) in place.items():
+                box = (lx - 1, ly - 11, lx + w + 1, ly + 3 + 13 * text[i].count("\n"))
+                e = leader(xy[i][0], xy[i][1], box)
+                t += math.hypot(e[0] - xy[i][0], e[1] - xy[i][1]) if e else 0
+                d = lambda k: math.hypot(max(box[0] - xy[k][0], 0, xy[k][0] - box[2]), max(box[1] - xy[k][1], 0, xy[k][1] - box[3]))  # noqa: E731
+                g = pts[i].get("group")
+                own = min(d(k) for k in range(len(pts)) if k == i or (g is not None and pts[k].get("group") == g))
+                other = min((d(k) for k in range(len(pts)) if k != i and (g is None or pts[k].get("group") != g)), default=1e9)
+                t += 40 + own - other if other < own + 10 else 0  # within 10 px of another series: ambiguous
+            return t
+        ks = list(text)
+        import random
+        rng = random.Random(0)
+        orders = [sorted(ks, key=lambda i: -pts[i]["y"]), sorted(ks, key=lambda i: pts[i]["y"]), sorted(ks, key=lambda i: xy[i][0]),
+                  sorted(ks, key=lambda i: -xy[i][0]), sorted(ks, key=lambda i: -sum(math.hypot(xy[i][0] - u, xy[i][1] - v) < 40 for u, v in xy))]
+        orders += [rng.sample(ks, len(ks)) for _ in range(4)]
+        orders = [sorted(o, key=lambda i: not (pts[i].get("lfirst") or pts[i].get("lpos") == "belowright")) for o in orders]  # lfirst (or an asked diagonal): placed before the others
+        best = None
+        for order in orders:
+            labels[:], leaders[:] = list(saved[0]), [list(s) for s in saved[1]]
+            text.clear(); text.update(saved[2]); pts[:] = saved[3]; place.clear()
+            place_all(order)
+            t = total()
+            if best is None or t < best[0] - 0.5:
+                best = (t, list(labels), [list(s) for s in leaders], dict(text), list(pts), dict(place))
+        _, labels[:], leaders[:], t2, p2, pl = best
+        text.clear(); text.update(t2); pts[:] = p2; place.clear(); place.update(pl)
     for i, p in enumerate(pts):
         x, y = xy[i]
-        hit = f'<g data-k="{pkey(p)}"><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
+        if p.get("card"):  # card: an HTML hover card drawn by the page's own script (report 00), in place of the SVG title
+            hit = (f'<g data-k="{pkey(p)}" data-card="{E(p["card"])}" data-num="{E(p.get("cardnum", ""))}" style="cursor:pointer">'
+                   f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>')
+        else:
+            hit = f'<g data-k="{pkey(p)}"><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
         if p.get("star") or p.get("marker"):  # a shape instead of a dot (star: the old flag for a 5-point star)
             dot = hit + mark(x, y, p["color"], p.get("marker") or "star", p.get("mr", 5), hollow=bool(p.get("marker") and p.get("hollow"))) + "</g>"  # mr: marker radius (default 5)
         elif p.get("hollow"):
@@ -329,7 +388,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         lab = "".join(f'<tspan x="{lx:.1f}" dy="{0 if k == 0 else 13}">{E(r)}</tspan>' for k, r in enumerate(rows)) if len(rows) > 1 else E(text[i])
         lab = lab if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{lab}</tspan>'  # hl: the label acts as a legend entry (HOVER)
         bold = ' font-weight="700"' if p.get("tbold") else ""  # tbold: a bold label
-        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}"{bold}>{lab}</text>')
+        halo = ' stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"' if tight else ""  # tight: a white halo keeps a label over a line readable
+        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}"{bold}{halo}>{lab}</text>')
     o += note_svg
     o.append("</svg>")
     return "".join(o) + HOVER

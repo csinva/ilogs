@@ -1,0 +1,85 @@
+{
+ "part": "pairlogs",
+ "set": "t1_pairlogs",
+ "size": "1m",
+ "config": "paq8px8",
+ "method": "paq8px -8",
+ "paq8px": "/data20/chandan.singh/tools/paq8px/build/paq8px",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "workers": 8,
+ "cores": 8,
+ "slurm_jobs": [
+  "2684742"
+ ],
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 73177,
+     "zip_s": 167.0011656070128,
+     "unzip_s": 166.60975502902875,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 78951,
+     "zip_s": 258.7206113630091,
+     "unzip_s": 179.26798060699366,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 101007,
+     "zip_s": 167.6497243460035,
+     "unzip_s": 188.33791800000472,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 95529,
+     "zip_s": 248.43307999899844,
+     "unzip_s": 144.63946408301126,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 100693,
+     "zip_s": 252.43572939297883,
+     "unzip_s": 160.80064198496984,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 122692,
+     "zip_s": 264.5723215279868,
+     "unzip_s": 138.24580894300016,
+     "roundtrip": true
+    }
+   }
+  }
+ },
+ "wall_s": 438.0193771219929,
+ "done": true
+}
