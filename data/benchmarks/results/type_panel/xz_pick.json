@@ -1,0 +1,3675 @@
+{
+ "dev": {
+  "jobs": [
+   "2686461"
+  ],
+  "runs": [
+   {
+    "host": "voyage-gpu-10",
+    "gpu": "NVIDIA H100 80GB HBM3",
+    "job": "2686461",
+    "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+    "start": "2026-12-13 16:26:48 UTC",
+    "load_s": 87.53634238243103,
+    "selftest_s": 17.335991859436035,
+    "warm_s": 82.95335865020752,
+    "end": "2026-12-13 17:21:59 UTC"
+   }
+  ],
+  "files": {
+   "code/code2_c.txt": {
+    "type": "code",
+    "bytes": 512702,
+    "control": {
+     "archive_bytes": 42197,
+     "raw_archive_bytes": 42197,
+     "frames_sha": "8a23cb0097263058",
+     "zip_s": 0.6244663000106812,
+     "unzip_s": 2.7853784561157227,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.150200251202692,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 42197,
+     "raw_archive_bytes": 42200,
+     "frames_sha": "8a23cb0097263058",
+     "zip_s": 0.6554962396621704,
+     "unzip_s": 2.8003220558166504,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.150200251202692,
+     "picked": false,
+     "pick": {
+      "bytes": 512702,
+      "model": 42151,
+      "xz": 106895
+     }
+    },
+    "measured": true
+   },
+   "code/code2_cpp.txt": {
+    "type": "code",
+    "bytes": 520435,
+    "control": {
+     "archive_bytes": 37633,
+     "raw_archive_bytes": 37633,
+     "frames_sha": "226dd219d7d0a985",
+     "zip_s": 0.6033525466918945,
+     "unzip_s": 2.745303511619568,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.829219036483938,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 37633,
+     "raw_archive_bytes": 37636,
+     "frames_sha": "226dd219d7d0a985",
+     "zip_s": 0.6389904022216797,
+     "unzip_s": 2.7361775636672974,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.829219036483938,
+     "picked": false,
+     "pick": {
+      "bytes": 520435,
+      "model": 37587,
+      "xz": 106908
+     }
+    },
+    "measured": true
+   },
+   "code/code2_go.txt": {
+    "type": "code",
+    "bytes": 518519,
+    "control": {
+     "archive_bytes": 36796,
+     "raw_archive_bytes": 36796,
+     "frames_sha": "e36e8086fefb1280",
+     "zip_s": 0.6034979820251465,
+     "unzip_s": 2.7833064794540405,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.091721926296337,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 36796,
+     "raw_archive_bytes": 36799,
+     "frames_sha": "e36e8086fefb1280",
+     "zip_s": 0.6450482606887817,
+     "unzip_s": 2.7970234155654907,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.091721926296337,
+     "picked": false,
+     "pick": {
+      "bytes": 518519,
+      "model": 36750,
+      "xz": 119123
+     }
+    },
+    "measured": true
+   },
+   "code/code2_java.txt": {
+    "type": "code",
+    "bytes": 515757,
+    "control": {
+     "archive_bytes": 28422,
+     "raw_archive_bytes": 28422,
+     "frames_sha": "3bc7c80944a2f22a",
+     "zip_s": 0.5047574043273926,
+     "unzip_s": 2.4899818897247314,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 18.146400675533037,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 28422,
+     "raw_archive_bytes": 28425,
+     "frames_sha": "3bc7c80944a2f22a",
+     "zip_s": 0.5224171876907349,
+     "unzip_s": 2.485729694366455,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 18.146400675533037,
+     "picked": false,
+     "pick": {
+      "bytes": 515757,
+      "model": 28376,
+      "xz": 95331
+     }
+    },
+    "measured": true
+   },
+   "code/code2_javascript.txt": {
+    "type": "code",
+    "bytes": 513649,
+    "control": {
+     "archive_bytes": 32598,
+     "raw_archive_bytes": 32598,
+     "frames_sha": "d1dce832df63bc40",
+     "zip_s": 0.5204927921295166,
+     "unzip_s": 2.5623254776000977,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.757070985950058,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 32598,
+     "raw_archive_bytes": 32601,
+     "frames_sha": "d1dce832df63bc40",
+     "zip_s": 0.527938723564148,
+     "unzip_s": 2.5740671157836914,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.757070985950058,
+     "picked": false,
+     "pick": {
+      "bytes": 513649,
+      "model": 32552,
+      "xz": 104315
+     }
+    },
+    "measured": true
+   },
+   "code/code2_typescript.txt": {
+    "type": "code",
+    "bytes": 512081,
+    "control": {
+     "archive_bytes": 31711,
+     "raw_archive_bytes": 31711,
+     "frames_sha": "63664c4aab913380",
+     "zip_s": 0.5242717266082764,
+     "unzip_s": 2.5241127014160156,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.14837122764971,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 31711,
+     "raw_archive_bytes": 31714,
+     "frames_sha": "63664c4aab913380",
+     "zip_s": 0.5681014060974121,
+     "unzip_s": 2.5292333364486694,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.14837122764971,
+     "picked": false,
+     "pick": {
+      "bytes": 512081,
+      "model": 31665,
+      "xz": 109794
+     }
+    },
+    "measured": true
+   },
+   "code/code_numpy.py.txt": {
+    "type": "code",
+    "bytes": 3684588,
+    "control": {
+     "archive_bytes": 241970,
+     "raw_archive_bytes": 241970,
+     "frames_sha": "bf34976c96ab2b9d",
+     "zip_s": 2.4798020124435425,
+     "unzip_s": 11.419727802276611,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.227457949332562,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 241970,
+     "raw_archive_bytes": 241973,
+     "frames_sha": "bf34976c96ab2b9d",
+     "zip_s": 2.535428285598755,
+     "unzip_s": 11.42271077632904,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.227457949332562,
+     "picked": false,
+     "pick": {
+      "bytes": 3684588,
+      "model": 241923,
+      "sample_ratio": 5.032907115155704
+     }
+    },
+    "measured": true
+   },
+   "code/cpython_c.txt": {
+    "type": "code",
+    "bytes": 4194277,
+    "control": {
+     "archive_bytes": 273014,
+     "raw_archive_bytes": 273014,
+     "frames_sha": "0c39f50a1a9729e3",
+     "zip_s": 2.9175779819488525,
+     "unzip_s": 11.686805367469788,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.36286417546353,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 273014,
+     "raw_archive_bytes": 273017,
+     "frames_sha": "0c39f50a1a9729e3",
+     "zip_s": 2.9729212522506714,
+     "unzip_s": 11.696004509925842,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.36286417546353,
+     "picked": false,
+     "pick": {
+      "bytes": 4194277,
+      "model": 272967,
+      "sample_ratio": 5.849894279960055
+     }
+    },
+    "measured": true
+   },
+   "code/cpython_misc.txt": {
+    "type": "code",
+    "bytes": 395281,
+    "control": {
+     "archive_bytes": 29680,
+     "raw_archive_bytes": 29680,
+     "frames_sha": "afb53ae74de0e0b1",
+     "zip_s": 0.44962191581726074,
+     "unzip_s": 2.530505418777466,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.318092991913746,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 29680,
+     "raw_archive_bytes": 29683,
+     "frames_sha": "afb53ae74de0e0b1",
+     "zip_s": 0.4951436519622803,
+     "unzip_s": 2.535470485687256,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.318092991913746,
+     "picked": false,
+     "pick": {
+      "bytes": 395281,
+      "model": 29634,
+      "xz": 70820
+     }
+    },
+    "measured": true
+   },
+   "code/cpython_py.txt": {
+    "type": "code",
+    "bytes": 4194290,
+    "control": {
+     "archive_bytes": 259573,
+     "raw_archive_bytes": 259573,
+     "frames_sha": "bbfbc60dbcae9a1b",
+     "zip_s": 2.5203248262405396,
+     "unzip_s": 11.493935585021973,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.158421715663803,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 259573,
+     "raw_archive_bytes": 259576,
+     "frames_sha": "bbfbc60dbcae9a1b",
+     "zip_s": 2.558868408203125,
+     "unzip_s": 11.587540745735168,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.158421715663803,
+     "picked": false,
+     "pick": {
+      "bytes": 4194290,
+      "model": 259526,
+      "sample_ratio": 5.087236014147168
+     }
+    },
+    "measured": true
+   },
+   "code/rust_book_rs.txt": {
+    "type": "code",
+    "bytes": 407577,
+    "control": {
+     "archive_bytes": 20680,
+     "raw_archive_bytes": 20680,
+     "frames_sha": "c94fb897a0f3697f",
+     "zip_s": 0.38726747035980225,
+     "unzip_s": 2.306552767753601,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 19.708752417794972,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 20680,
+     "raw_archive_bytes": 20683,
+     "frames_sha": "c94fb897a0f3697f",
+     "zip_s": 0.3982771635055542,
+     "unzip_s": 2.3035744428634644,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 19.708752417794972,
+     "picked": false,
+     "pick": {
+      "bytes": 407577,
+      "model": 20634,
+      "xz": 49708
+     }
+    },
+    "measured": true
+   },
+   "json/gharchive_8m.jsonl": {
+    "type": "json",
+    "bytes": 8373150,
+    "control": {
+     "archive_bytes": 582324,
+     "raw_archive_bytes": 582324,
+     "frames_sha": "111ec3eef928b9d9",
+     "zip_s": 3.813728928565979,
+     "unzip_s": 20.50898766517639,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.37885094895625,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 582324,
+     "raw_archive_bytes": 582327,
+     "frames_sha": "111ec3eef928b9d9",
+     "zip_s": 3.656014919281006,
+     "unzip_s": 19.14594304561615,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.37885094895625,
+     "picked": false,
+     "pick": {
+      "bytes": 8373150,
+      "model": 582277,
+      "sample_ratio": 6.758901637230888
+     }
+    },
+    "measured": true
+   },
+   "json/gharchive_compact_2m.jsonl": {
+    "type": "json",
+    "bytes": 2089671,
+    "control": {
+     "archive_bytes": 160187,
+     "raw_archive_bytes": 160187,
+     "frames_sha": "7aa5d03ca758d30f",
+     "zip_s": 1.394822597503662,
+     "unzip_s": 9.96789801120758,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.045197175800784,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 160187,
+     "raw_archive_bytes": 160190,
+     "frames_sha": "7aa5d03ca758d30f",
+     "zip_s": 1.4623558521270752,
+     "unzip_s": 9.887354373931885,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.045197175800784,
+     "picked": false,
+     "pick": {
+      "bytes": 2089671,
+      "model": 160141,
+      "sample_ratio": 5.861503029760973
+     }
+    },
+    "measured": true
+   },
+   "json/gharchive_pretty.json": {
+    "type": "json",
+    "bytes": 2475879,
+    "control": {
+     "archive_bytes": 157466,
+     "raw_archive_bytes": 157466,
+     "frames_sha": "04e2e77d1d238941",
+     "zip_s": 1.5185848474502563,
+     "unzip_s": 9.762528777122498,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.723260894415303,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 157466,
+     "raw_archive_bytes": 157469,
+     "frames_sha": "04e2e77d1d238941",
+     "zip_s": 1.6360828876495361,
+     "unzip_s": 9.640125632286072,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.723260894415303,
+     "picked": false,
+     "pick": {
+      "bytes": 2475879,
+      "model": 157419,
+      "sample_ratio": 6.55286280293467
+     }
+    },
+    "measured": true
+   },
+   "csv/ghcn_2026_6m.csv": {
+    "type": "csv",
+    "bytes": 6291428,
+    "control": {
+     "archive_bytes": 256108,
+     "raw_archive_bytes": 256108,
+     "frames_sha": "1e7fe982bc650740",
+     "zip_s": 6.5086973905563354,
+     "unzip_s": 21.949166655540466,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 24.565527043278617,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 256108,
+     "raw_archive_bytes": 256111,
+     "frames_sha": "1e7fe982bc650740",
+     "zip_s": 6.299796104431152,
+     "unzip_s": 20.999950408935547,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 24.565527043278617,
+     "picked": false,
+     "pick": {
+      "bytes": 6291428,
+      "model": 256061,
+      "sample_ratio": 12.693241656478108
+     }
+    },
+    "measured": true
+   },
+   "csv/pageviews_4m.txt": {
+    "type": "csv",
+    "bytes": 4194298,
+    "control": {
+     "archive_bytes": 544866,
+     "raw_archive_bytes": 544866,
+     "frames_sha": "f4c207e6eea1f67a",
+     "zip_s": 4.553826451301575,
+     "unzip_s": 14.333829283714294,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.697852315982278,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 544866,
+     "raw_archive_bytes": 544869,
+     "frames_sha": "f4c207e6eea1f67a",
+     "zip_s": 4.637002348899841,
+     "unzip_s": 14.339818954467773,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.697852315982278,
+     "picked": false,
+     "pick": {
+      "bytes": 4194298,
+      "model": 544819,
+      "sample_ratio": 4.793840920935931
+     }
+    },
+    "measured": true
+   },
+   "csv/tatoeba_deu_2m.tsv": {
+    "type": "csv",
+    "bytes": 2097099,
+    "control": {
+     "archive_bytes": 294844,
+     "raw_archive_bytes": 294844,
+     "frames_sha": "0af25fd78896470d",
+     "zip_s": 2.10092830657959,
+     "unzip_s": 9.925278425216675,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.112571393686153,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 294844,
+     "raw_archive_bytes": 294847,
+     "frames_sha": "0af25fd78896470d",
+     "zip_s": 2.15402889251709,
+     "unzip_s": 9.875145554542542,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.112571393686153,
+     "picked": false,
+     "pick": {
+      "bytes": 2097099,
+      "model": 294798,
+      "sample_ratio": 3.5554832190642824
+     }
+    },
+    "measured": true
+   },
+   "csv/usgs_all_month.csv": {
+    "type": "csv",
+    "bytes": 2112181,
+    "control": {
+     "archive_bytes": 388620,
+     "raw_archive_bytes": 388620,
+     "frames_sha": "195a16f6f9845a7f",
+     "zip_s": 2.7223328351974487,
+     "unzip_s": 9.621148586273193,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 5.435080541402913,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 388620,
+     "raw_archive_bytes": 388623,
+     "frames_sha": "195a16f6f9845a7f",
+     "zip_s": 2.7857707738876343,
+     "unzip_s": 9.533761262893677,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 5.435080541402913,
+     "picked": false,
+     "pick": {
+      "bytes": 2112181,
+      "model": 388573,
+      "sample_ratio": 4.345636443508749
+     }
+    },
+    "measured": true
+   },
+   "multiling/tatoeba_jpn_1m.tsv": {
+    "type": "multiling",
+    "bytes": 1048493,
+    "control": {
+     "archive_bytes": 122328,
+     "raw_archive_bytes": 122328,
+     "frames_sha": "af5feb2e8d821600",
+     "zip_s": 0.9679490327835083,
+     "unzip_s": 2.9729678630828857,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.571161140540188,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 122328,
+     "raw_archive_bytes": 122331,
+     "frames_sha": "af5feb2e8d821600",
+     "zip_s": 1.0367809534072876,
+     "unzip_s": 2.9596112966537476,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.571161140540188,
+     "picked": false,
+     "pick": {
+      "bytes": 1048493,
+      "model": 122282,
+      "xz": 254205
+     }
+    },
+    "measured": true
+   },
+   "multiling/wikinews_ar.txt": {
+    "type": "multiling",
+    "bytes": 2096659,
+    "control": {
+     "archive_bytes": 240753,
+     "raw_archive_bytes": 240753,
+     "frames_sha": "52c32d5a3a4476db",
+     "zip_s": 1.5437629222869873,
+     "unzip_s": 9.649360537528992,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.708755446453418,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 240753,
+     "raw_archive_bytes": 240756,
+     "frames_sha": "52c32d5a3a4476db",
+     "zip_s": 1.630366563796997,
+     "unzip_s": 9.513588428497314,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.708755446453418,
+     "picked": false,
+     "pick": {
+      "bytes": 2096659,
+      "model": 240707,
+      "sample_ratio": 4.465598010323152
+     }
+    },
+    "measured": true
+   },
+   "multiling/wikinews_de.txt": {
+    "type": "multiling",
+    "bytes": 2097143,
+    "control": {
+     "archive_bytes": 309683,
+     "raw_archive_bytes": 309683,
+     "frames_sha": "13d1cf90ac58c6c0",
+     "zip_s": 2.085069179534912,
+     "unzip_s": 10.443764328956604,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.7719022355117975,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 309683,
+     "raw_archive_bytes": 309686,
+     "frames_sha": "13d1cf90ac58c6c0",
+     "zip_s": 2.1265612840652466,
+     "unzip_s": 10.425748705863953,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.7719022355117975,
+     "picked": false,
+     "pick": {
+      "bytes": 2097143,
+      "model": 309637,
+      "sample_ratio": 3.5090908482449126
+     }
+    },
+    "measured": true
+   },
+   "multiling/wikinews_ja.txt": {
+    "type": "multiling",
+    "bytes": 2097104,
+    "control": {
+     "archive_bytes": 279157,
+     "raw_archive_bytes": 279157,
+     "frames_sha": "5f801fcaba1e1ec1",
+     "zip_s": 2.0122100114822388,
+     "unzip_s": 9.9306321144104,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.512274454876646,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 279157,
+     "raw_archive_bytes": 279160,
+     "frames_sha": "5f801fcaba1e1ec1",
+     "zip_s": 2.087893486022949,
+     "unzip_s": 9.948058009147644,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.512274454876646,
+     "picked": false,
+     "pick": {
+      "bytes": 2097104,
+      "model": 279111,
+      "sample_ratio": 4.099266603074325
+     }
+    },
+    "measured": true
+   },
+   "multiling/wikinews_ko.txt": {
+    "type": "multiling",
+    "bytes": 1048545,
+    "control": {
+     "archive_bytes": 148571,
+     "raw_archive_bytes": 148571,
+     "frames_sha": "afa879266ce35cb5",
+     "zip_s": 1.1704117059707642,
+     "unzip_s": 3.9413503408432007,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.057534781350331,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 148571,
+     "raw_archive_bytes": 148574,
+     "frames_sha": "afa879266ce35cb5",
+     "zip_s": 1.200685739517212,
+     "unzip_s": 3.9383713006973267,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.057534781350331,
+     "picked": false,
+     "pick": {
+      "bytes": 1048545,
+      "model": 148525,
+      "xz": 262142
+     }
+    },
+    "measured": true
+   },
+   "multiling/wikinews_zh.txt": {
+    "type": "multiling",
+    "bytes": 2097080,
+    "control": {
+     "archive_bytes": 261496,
+     "raw_archive_bytes": 261496,
+     "frames_sha": "0166e7546c0246c6",
+     "zip_s": 2.1200664043426514,
+     "unzip_s": 10.027061700820923,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.019549056199713,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 261496,
+     "raw_archive_bytes": 261499,
+     "frames_sha": "0166e7546c0246c6",
+     "zip_s": 2.2043299674987793,
+     "unzip_s": 10.0236154794693,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.019549056199713,
+     "picked": false,
+     "pick": {
+      "bytes": 2097080,
+      "model": 261450,
+      "sample_ratio": 4.671695187856701
+     }
+    },
+    "measured": true
+   },
+   "logs/clp_hadoop_part1.log": {
+    "type": "logs",
+    "bytes": 4194291,
+    "control": {
+     "archive_bytes": 16207,
+     "raw_archive_bytes": 16207,
+     "frames_sha": "afb9b61b12806f71",
+     "zip_s": 0.8230198621749878,
+     "unzip_s": 7.311532378196716,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 258.7950268402542,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 16207,
+     "raw_archive_bytes": 16210,
+     "frames_sha": "afb9b61b12806f71",
+     "zip_s": 0.8687787055969238,
+     "unzip_s": 7.480008482933044,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 258.7950268402542,
+     "picked": false,
+     "pick": {
+      "bytes": 4194291,
+      "model": 16161,
+      "sample_ratio": 54.51395892903561
+     }
+    },
+    "measured": true
+   },
+   "logs/deepresearchgym_logs.log": {
+    "type": "logs",
+    "bytes": 4194200,
+    "control": {
+     "archive_bytes": 470488,
+     "raw_archive_bytes": 470488,
+     "frames_sha": "d48bb76171f676c9",
+     "zip_s": 3.5691123008728027,
+     "unzip_s": 11.283193349838257,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.914573804220298,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 470488,
+     "raw_archive_bytes": 470491,
+     "frames_sha": "d48bb76171f676c9",
+     "zip_s": 3.6697992086410522,
+     "unzip_s": 11.280644655227661,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.914573804220298,
+     "picked": false,
+     "pick": {
+      "bytes": 4194200,
+      "model": 470441,
+      "sample_ratio": 4.71908514439759
+     }
+    },
+    "measured": true
+   },
+   "logs/zeek_iscx2017.log": {
+    "type": "logs",
+    "bytes": 6291049,
+    "control": {
+     "archive_bytes": 238050,
+     "raw_archive_bytes": 238050,
+     "frames_sha": "4cfe85d89115a64e",
+     "zip_s": 1.9986624717712402,
+     "unzip_s": 13.524995565414429,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 26.427427011132114,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 238050,
+     "raw_archive_bytes": 238053,
+     "frames_sha": "4cfe85d89115a64e",
+     "zip_s": 1.7463626861572266,
+     "unzip_s": 13.0825434923172,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 26.427427011132114,
+     "picked": false,
+     "pick": {
+      "bytes": 6291049,
+      "model": 238003,
+      "sample_ratio": 24.93640903686088,
+      "xz": 245718
+     }
+    },
+    "measured": true
+   },
+   "docs/cpython_doc.rst": {
+    "type": "docs",
+    "bytes": 4194277,
+    "control": {
+     "archive_bytes": 346508,
+     "raw_archive_bytes": 346508,
+     "frames_sha": "18b054517cb436bf",
+     "zip_s": 2.8422796726226807,
+     "unzip_s": 12.202211141586304,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.104416059658075,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 346508,
+     "raw_archive_bytes": 346511,
+     "frames_sha": "18b054517cb436bf",
+     "zip_s": 2.923824906349182,
+     "unzip_s": 12.399307608604431,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.104416059658075,
+     "picked": false,
+     "pick": {
+      "bytes": 4194277,
+      "model": 346461,
+      "sample_ratio": 4.632931414609576
+     }
+    },
+    "measured": true
+   },
+   "docs/peps.rst": {
+    "type": "docs",
+    "bytes": 4194288,
+    "control": {
+     "archive_bytes": 439317,
+     "raw_archive_bytes": 439317,
+     "frames_sha": "47fb1b2257fdef27",
+     "zip_s": 2.7510308027267456,
+     "unzip_s": 12.482677221298218,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.547292729395858,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 439317,
+     "raw_archive_bytes": 439320,
+     "frames_sha": "47fb1b2257fdef27",
+     "zip_s": 2.780359387397766,
+     "unzip_s": 12.485462665557861,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.547292729395858,
+     "picked": false,
+     "pick": {
+      "bytes": 4194288,
+      "model": 439270,
+      "sample_ratio": 3.7504998515646517
+     }
+    },
+    "measured": true
+   },
+   "docs/rust_book.md": {
+    "type": "docs",
+    "bytes": 2763469,
+    "control": {
+     "archive_bytes": 171678,
+     "raw_archive_bytes": 171678,
+     "frames_sha": "79c0b1810ed5cdc7",
+     "zip_s": 1.3616552352905273,
+     "unzip_s": 9.526641011238098,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.09681496755554,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 171678,
+     "raw_archive_bytes": 171681,
+     "frames_sha": "79c0b1810ed5cdc7",
+     "zip_s": 1.4483420848846436,
+     "unzip_s": 9.693158030509949,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.09681496755554,
+     "picked": false,
+     "pick": {
+      "bytes": 2763469,
+      "model": 171631,
+      "sample_ratio": 4.987329249267532
+     }
+    },
+    "measured": true
+   },
+   "chat/amongus_x.txt": {
+    "type": "chat",
+    "bytes": 3145669,
+    "control": {
+     "archive_bytes": 259666,
+     "raw_archive_bytes": 259666,
+     "frames_sha": "38b18f8057b3db63",
+     "zip_s": 2.34555447101593,
+     "unzip_s": 9.347122430801392,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.114289125260912,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 259666,
+     "raw_archive_bytes": 259669,
+     "frames_sha": "38b18f8057b3db63",
+     "zip_s": 2.4064570665359497,
+     "unzip_s": 9.435779094696045,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.114289125260912,
+     "picked": false,
+     "pick": {
+      "bytes": 3145669,
+      "model": 259619,
+      "sample_ratio": 7.701340384121038
+     }
+    },
+    "measured": true
+   },
+   "chat/nebius_openhands.txt": {
+    "type": "chat",
+    "bytes": 2095189,
+    "control": {
+     "archive_bytes": 60905,
+     "raw_archive_bytes": 60905,
+     "frames_sha": "24b91d88107e973d",
+     "zip_s": 0.9754925966262817,
+     "unzip_s": 8.361868023872375,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 34.400935883753384,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 60905,
+     "raw_archive_bytes": 60908,
+     "frames_sha": "24b91d88107e973d",
+     "zip_s": 0.9766467809677124,
+     "unzip_s": 8.361873626708984,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 34.400935883753384,
+     "picked": false,
+     "pick": {
+      "bytes": 2095189,
+      "model": 60859,
+      "sample_ratio": 9.910926275992438
+     }
+    },
+    "measured": true
+   },
+   "chat/oasst2_4m.jsonl": {
+    "type": "chat",
+    "bytes": 4193214,
+    "control": {
+     "archive_bytes": 462743,
+     "raw_archive_bytes": 462743,
+     "frames_sha": "b8b3cc30035d3cc0",
+     "zip_s": 1.9692025184631348,
+     "unzip_s": 10.49086320400238,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.06164761001247,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 462743,
+     "raw_archive_bytes": 462746,
+     "frames_sha": "b8b3cc30035d3cc0",
+     "zip_s": 2.070084571838379,
+     "unzip_s": 10.484453201293945,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.06164761001247,
+     "picked": false,
+     "pick": {
+      "bytes": 4193214,
+      "model": 462696,
+      "sample_ratio": 5.3074719334298415
+     }
+    },
+    "measured": true
+   },
+   "chat/openhands_evals.txt": {
+    "type": "chat",
+    "bytes": 3051044,
+    "control": {
+     "archive_bytes": 62527,
+     "raw_archive_bytes": 62527,
+     "frames_sha": "3b3359052de998bf",
+     "zip_s": 1.0762550830841064,
+     "unzip_s": 8.69423246383667,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 48.795624290306584,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 62527,
+     "raw_archive_bytes": 62530,
+     "frames_sha": "3b3359052de998bf",
+     "zip_s": 1.1432600021362305,
+     "unzip_s": 8.686310172080994,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 48.795624290306584,
+     "picked": false,
+     "pick": {
+      "bytes": 3051044,
+      "model": 62480,
+      "sample_ratio": 15.647118512549616
+     }
+    },
+    "measured": true
+   },
+   "chat/swarmworld_repl.txt": {
+    "type": "chat",
+    "bytes": 1798007,
+    "control": {
+     "archive_bytes": 163216,
+     "raw_archive_bytes": 163216,
+     "frames_sha": "1a03b68c342018ad",
+     "zip_s": 1.0216177701950073,
+     "unzip_s": 6.778037071228027,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 11.016119743162434,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 163216,
+     "raw_archive_bytes": 163219,
+     "frames_sha": "1a03b68c342018ad",
+     "zip_s": 1.0364937782287598,
+     "unzip_s": 6.652874231338501,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 11.016119743162434,
+     "picked": false,
+     "pick": {
+      "bytes": 1798007,
+      "model": 163170,
+      "sample_ratio": 8.675237858856622
+     }
+    },
+    "measured": true
+   },
+   "chat/ubuntu_irc.txt": {
+    "type": "chat",
+    "bytes": 340907,
+    "control": {
+     "archive_bytes": 49503,
+     "raw_archive_bytes": 49503,
+     "frames_sha": "a09c9132b5845a76",
+     "zip_s": 0.44206833839416504,
+     "unzip_s": 2.477125406265259,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.886592731753631,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 49503,
+     "raw_archive_bytes": 49506,
+     "frames_sha": "a09c9132b5845a76",
+     "zip_s": 0.4903331995010376,
+     "unzip_s": 2.4846988916397095,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.886592731753631,
+     "picked": false,
+     "pick": {
+      "bytes": 340907,
+      "model": 49457,
+      "xz": 82449
+     }
+    },
+    "measured": true
+   },
+   "binary/agent_with_b64.txt": {
+    "type": "binary",
+    "bytes": 1437641,
+    "control": {
+     "archive_bytes": 78252,
+     "raw_archive_bytes": 78252,
+     "frames_sha": "4bf8619766fd0a31",
+     "zip_s": 0.631568431854248,
+     "unzip_s": 9.591492891311646,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 18.371939375351428,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 78252,
+     "raw_archive_bytes": 78255,
+     "frames_sha": "4bf8619766fd0a31",
+     "zip_s": 0.6864793300628662,
+     "unzip_s": 9.347971200942993,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 18.371939375351428,
+     "picked": false,
+     "pick": {
+      "bytes": 1437641,
+      "model": 78206,
+      "sample_ratio": 12.9195436287918
+     }
+    },
+    "measured": true
+   },
+   "binary/agent_with_b64_blobs_only.txt": {
+    "type": "binary",
+    "bytes": 651660,
+    "control": {
+     "archive_bytes": 65253,
+     "raw_archive_bytes": 65253,
+     "frames_sha": "c4f0ddca42d6148d",
+     "zip_s": 0.4216897487640381,
+     "unzip_s": 2.5729399919509888,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.986667279665303,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 65253,
+     "raw_archive_bytes": 65256,
+     "frames_sha": "c4f0ddca42d6148d",
+     "zip_s": 0.44438207149505615,
+     "unzip_s": 2.5700074434280396,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.986667279665303,
+     "picked": false,
+     "pick": {
+      "bytes": 651660,
+      "model": 65207,
+      "xz": 68082
+     }
+    },
+    "measured": true
+   },
+   "binary/agent_with_b64_text_only.txt": {
+    "type": "binary",
+    "bytes": 785981,
+    "control": {
+     "archive_bytes": 13626,
+     "raw_archive_bytes": 13626,
+     "frames_sha": "f05878b0e8a568a3",
+     "zip_s": 0.3355579376220703,
+     "unzip_s": 2.2380549907684326,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 57.682445325113754,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 13626,
+     "raw_archive_bytes": 13629,
+     "frames_sha": "f05878b0e8a568a3",
+     "zip_s": 0.35196661949157715,
+     "unzip_s": 2.106136918067932,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 57.682445325113754,
+     "picked": false,
+     "pick": {
+      "bytes": 785981,
+      "model": 13581,
+      "xz": 19893
+     }
+    },
+    "measured": true
+   },
+   "binary/b64_png.txt": {
+    "type": "binary",
+    "bytes": 372385,
+    "control": {
+     "archive_bytes": 201820,
+     "raw_archive_bytes": 201820,
+     "frames_sha": "8ff4f5002b84b4da",
+     "zip_s": 0.9533582925796509,
+     "unzip_s": 3.1651822328567505,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.845134278069567,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 201820,
+     "raw_archive_bytes": 201823,
+     "frames_sha": "8ff4f5002b84b4da",
+     "zip_s": 0.9399148225784302,
+     "unzip_s": 3.1800363063812256,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.845134278069567,
+     "picked": false,
+     "pick": {
+      "bytes": 372385,
+      "model": 201774,
+      "xz": 216391
+     }
+    },
+    "measured": true
+   },
+   "binary/b64_random.txt": {
+    "type": "binary",
+    "bytes": 4249493,
+    "control": {
+     "archive_bytes": 3147067,
+     "raw_archive_bytes": 3147067,
+     "frames_sha": "da1ba392e9a9c5b3",
+     "zip_s": 1.6711363792419434,
+     "unzip_s": 0.22089886665344238,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.3503026786528536,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 3147067,
+     "raw_archive_bytes": 3147070,
+     "frames_sha": "da1ba392e9a9c5b3",
+     "zip_s": 1.7979443073272705,
+     "unzip_s": 0.26422131061553955,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.3503026786528536,
+     "picked": false,
+     "pick": {
+      "bytes": 4249493,
+      "model": 3147019,
+      "sample_ratio": 1.2998951233602178,
+      "xz": 3266791
+     }
+    },
+    "measured": true
+   },
+   "binary/b64_zip.txt": {
+    "type": "binary",
+    "bytes": 175954,
+    "control": {
+     "archive_bytes": 128014,
+     "raw_archive_bytes": 128014,
+     "frames_sha": "bd08773053a3428d",
+     "zip_s": 0.29156649112701416,
+     "unzip_s": 0.12238740921020508,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.3744902901245177,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 128014,
+     "raw_archive_bytes": 128017,
+     "frames_sha": "bd08773053a3428d",
+     "zip_s": 0.324407696723938,
+     "unzip_s": 0.12316036224365234,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.3744902901245177,
+     "picked": false,
+     "pick": {
+      "bytes": 175954,
+      "model": 127968,
+      "xz": 132166
+     }
+    },
+    "measured": true
+   },
+   "binary/ca_bundle.pem": {
+    "type": "binary",
+    "bytes": 208567,
+    "control": {
+     "archive_bytes": 117758,
+     "raw_archive_bytes": 117758,
+     "frames_sha": "f2acf5cd03404d57",
+     "zip_s": 0.6412372589111328,
+     "unzip_s": 2.623802661895752,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.7711493062042494,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 116388,
+     "raw_archive_bytes": 116391,
+     "frames_sha": "b5c0731bb03ea84d",
+     "zip_s": 0.5968565940856934,
+     "unzip_s": 0.004962444305419922,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.7919974567824861,
+     "picked": true,
+     "pick": {
+      "bytes": 208567,
+      "model": 117712,
+      "xz": 116374,
+      "picked": true
+     }
+    },
+    "measured": true
+   },
+   "binary/hexdump_random.txt": {
+    "type": "binary",
+    "bytes": 2228224,
+    "control": {
+     "archive_bytes": 799206,
+     "raw_archive_bytes": 799206,
+     "frames_sha": "f1943510e42d27ed",
+     "zip_s": 3.4445444345474243,
+     "unzip_s": 15.714808106422424,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.7880471367832573,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 799206,
+     "raw_archive_bytes": 799209,
+     "frames_sha": "f1943510e42d27ed",
+     "zip_s": 3.5124281644821167,
+     "unzip_s": 15.62810230255127,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.7880471367832573,
+     "picked": false,
+     "pick": {
+      "bytes": 2228224,
+      "model": 799159,
+      "sample_ratio": 2.191720349646549
+     }
+    },
+    "measured": true
+   },
+   "repetitive/block100k_x80.log": {
+    "type": "repetitive",
+    "bytes": 8370768,
+    "control": {
+     "archive_bytes": 4347,
+     "raw_archive_bytes": 4347,
+     "frames_sha": "495b1d6358c8100f",
+     "zip_s": 1.1668992042541504,
+     "unzip_s": 4.791656017303467,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1925.6425120772947,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 4347,
+     "raw_archive_bytes": 4350,
+     "frames_sha": "495b1d6358c8100f",
+     "zip_s": 1.0477678775787354,
+     "unzip_s": 4.4079829454422,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1925.6425120772947,
+     "picked": false,
+     "pick": {
+      "bytes": 8370768,
+      "model": 4301,
+      "sample_ratio": 236.16576576576577
+     }
+    },
+    "measured": true
+   },
+   "repetitive/one_line.txt": {
+    "type": "repetitive",
+    "bytes": 4194300,
+    "control": {
+     "archive_bytes": 342,
+     "raw_archive_bytes": 342,
+     "frames_sha": "bde5f51e56c54c16",
+     "zip_s": 0.5988184213638306,
+     "unzip_s": 0.3729497194290161,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12264.035087719298,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 342,
+     "raw_archive_bytes": 345,
+     "frames_sha": "bde5f51e56c54c16",
+     "zip_s": 0.6502560377120972,
+     "unzip_s": 0.409631609916687,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12264.035087719298,
+     "picked": false,
+     "pick": {
+      "bytes": 4194300,
+      "model": 296,
+      "sample_ratio": 3111.5014836795253
+     }
+    },
+    "measured": true
+   },
+   "repetitive/template_counter.log": {
+    "type": "repetitive",
+    "bytes": 8388630,
+    "control": {
+     "archive_bytes": 238857,
+     "raw_archive_bytes": 238857,
+     "frames_sha": "beae10eb9540151a",
+     "zip_s": 2.76520574092865,
+     "unzip_s": 14.431058645248413,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 35.119883444906364,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 238857,
+     "raw_archive_bytes": 238860,
+     "frames_sha": "beae10eb9540151a",
+     "zip_s": 2.831251859664917,
+     "unzip_s": 14.750272750854492,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 35.119883444906364,
+     "picked": false,
+     "pick": {
+      "bytes": 8388630,
+      "model": 238810,
+      "sample_ratio": 22.443835616438356
+     }
+    },
+    "measured": true
+   },
+   "minified/bundle_misc.min.js": {
+    "type": "minified",
+    "bytes": 2985958,
+    "control": {
+     "archive_bytes": 340435,
+     "raw_archive_bytes": 340435,
+     "frames_sha": "3849313d2595cab0",
+     "zip_s": 2.8829392194747925,
+     "unzip_s": 12.380431413650513,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.771007681348863,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 340435,
+     "raw_archive_bytes": 340438,
+     "frames_sha": "3849313d2595cab0",
+     "zip_s": 2.9644904136657715,
+     "unzip_s": 12.318473935127258,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.771007681348863,
+     "picked": false,
+     "pick": {
+      "bytes": 2985958,
+      "model": 340388,
+      "sample_ratio": 4.30732829444627
+     }
+    },
+    "measured": true
+   },
+   "minified/echarts.min.js": {
+    "type": "minified",
+    "bytes": 1030855,
+    "control": {
+     "archive_bytes": 151132,
+     "raw_archive_bytes": 151132,
+     "frames_sha": "46f9fc4c3a2a1551",
+     "zip_s": 1.2344799041748047,
+     "unzip_s": 4.016733288764954,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.8208916708572636,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 151132,
+     "raw_archive_bytes": 151135,
+     "frames_sha": "46f9fc4c3a2a1551",
+     "zip_s": 1.2798768281936646,
+     "unzip_s": 4.00350558757782,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.8208916708572636,
+     "picked": false,
+     "pick": {
+      "bytes": 1030855,
+      "model": 151086,
+      "xz": 273237
+     }
+    },
+    "measured": true
+   },
+   "minified/one_line.json": {
+    "type": "minified",
+    "bytes": 7283983,
+    "control": {
+     "archive_bytes": 501291,
+     "raw_archive_bytes": 501291,
+     "frames_sha": "3e02ad1fdfe64982",
+     "zip_s": 3.3210151195526123,
+     "unzip_s": 18.18085241317749,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.53044838227696,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 501291,
+     "raw_archive_bytes": 501294,
+     "frames_sha": "3e02ad1fdfe64982",
+     "zip_s": 3.4017016887664795,
+     "unzip_s": 18.152348160743713,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.53044838227696,
+     "picked": false,
+     "pick": {
+      "bytes": 7283983,
+      "model": 501244,
+      "sample_ratio": 7.4137843264798216
+     }
+    },
+    "measured": true
+   },
+   "minified/plotly.min.js": {
+    "type": "minified",
+    "bytes": 4558696,
+    "control": {
+     "archive_bytes": 540673,
+     "raw_archive_bytes": 540673,
+     "frames_sha": "cb0a695e912ab1cf",
+     "zip_s": 3.2549827098846436,
+     "unzip_s": 19.391977667808533,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.431521455667289,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 540673,
+     "raw_archive_bytes": 540676,
+     "frames_sha": "cb0a695e912ab1cf",
+     "zip_s": 3.2500287294387817,
+     "unzip_s": 19.181106328964233,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.431521455667289,
+     "picked": false,
+     "pick": {
+      "bytes": 4558696,
+      "model": 540626,
+      "sample_ratio": 4.161247053407729
+     }
+    },
+    "measured": true
+   },
+   "minified/tex-mml-chtml.min.js": {
+    "type": "minified",
+    "bytes": 1140869,
+    "control": {
+     "archive_bytes": 106833,
+     "raw_archive_bytes": 106833,
+     "frames_sha": "258538922e189be7",
+     "zip_s": 1.1422357559204102,
+     "unzip_s": 9.571265578269958,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 10.678994318235002,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 106833,
+     "raw_archive_bytes": 106836,
+     "frames_sha": "258538922e189be7",
+     "zip_s": 1.1809566020965576,
+     "unzip_s": 9.617267608642578,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 10.678994318235002,
+     "picked": false,
+     "pick": {
+      "bytes": 1140869,
+      "model": 106787,
+      "sample_ratio": 5.448591574910756
+     }
+    },
+    "measured": true
+   },
+   "minified/tf.min.js": {
+    "type": "minified",
+    "bytes": 1469843,
+    "control": {
+     "archive_bytes": 157306,
+     "raw_archive_bytes": 157306,
+     "frames_sha": "c94b1e6a1a87bfca",
+     "zip_s": 1.52278470993042,
+     "unzip_s": 10.273602604866028,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.343845752863844,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 157306,
+     "raw_archive_bytes": 157309,
+     "frames_sha": "c94b1e6a1a87bfca",
+     "zip_s": 1.5956580638885498,
+     "unzip_s": 10.26871383190155,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.343845752863844,
+     "picked": false,
+     "pick": {
+      "bytes": 1469843,
+      "model": 157260,
+      "sample_ratio": 4.7995239729946215
+     }
+    },
+    "measured": true
+   },
+   "short/chat_1048575.txt": {
+    "type": "short",
+    "bytes": 1048575,
+    "control": {
+     "archive_bytes": 121302,
+     "raw_archive_bytes": 121302,
+     "frames_sha": "78db81a01ae93ed7",
+     "zip_s": 0.8212217092514038,
+     "unzip_s": 2.903764486312866,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.644333976356531,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 121302,
+     "raw_archive_bytes": 121305,
+     "frames_sha": "78db81a01ae93ed7",
+     "zip_s": 0.7917629480361938,
+     "unzip_s": 2.9630783796310425,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.644333976356531,
+     "picked": false,
+     "pick": {
+      "bytes": 1048575,
+      "model": 121256,
+      "xz": 201528
+     }
+    },
+    "measured": true
+   },
+   "short/chat_1048577.txt": {
+    "type": "short",
+    "bytes": 1048577,
+    "control": {
+     "archive_bytes": 119097,
+     "raw_archive_bytes": 119097,
+     "frames_sha": "7464f56f3c01998b",
+     "zip_s": 0.7685531377792358,
+     "unzip_s": 8.428261995315552,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.804394737063067,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 119097,
+     "raw_archive_bytes": 119100,
+     "frames_sha": "7464f56f3c01998b",
+     "zip_s": 0.8431046009063721,
+     "unzip_s": 8.399497747421265,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.804394737063067,
+     "picked": false,
+     "pick": {
+      "bytes": 1048577,
+      "model": 119051,
+      "sample_ratio": 5.202999012568661
+     }
+    },
+    "measured": true
+   },
+   "short/chat_4194303.txt": {
+    "type": "short",
+    "bytes": 4194303,
+    "control": {
+     "archive_bytes": 466012,
+     "raw_archive_bytes": 466012,
+     "frames_sha": "e9742b7e7cd95848",
+     "zip_s": 2.0247069597244263,
+     "unzip_s": 9.712356925010681,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.000418444160236,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 466012,
+     "raw_archive_bytes": 466015,
+     "frames_sha": "e9742b7e7cd95848",
+     "zip_s": 2.061116576194763,
+     "unzip_s": 9.750583529472351,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.000418444160236,
+     "picked": false,
+     "pick": {
+      "bytes": 4194303,
+      "model": 465965,
+      "sample_ratio": 5.305350502162969
+     }
+    },
+    "measured": true
+   },
+   "short/chat_4194305.txt": {
+    "type": "short",
+    "bytes": 4194305,
+    "control": {
+     "archive_bytes": 470187,
+     "raw_archive_bytes": 470187,
+     "frames_sha": "c0ac358660b8b935",
+     "zip_s": 1.8851317167282104,
+     "unzip_s": 15.792537569999695,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.920503969697164,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 470187,
+     "raw_archive_bytes": 470190,
+     "frames_sha": "c0ac358660b8b935",
+     "zip_s": 1.646087884902954,
+     "unzip_s": 15.560131192207336,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.920503969697164,
+     "picked": false,
+     "pick": {
+      "bytes": 4194305,
+      "model": 470140,
+      "sample_ratio": 5.304867375280149
+     }
+    },
+    "measured": true
+   },
+   "short/chat_65536.txt": {
+    "type": "short",
+    "bytes": 65536,
+    "control": {
+     "archive_bytes": 8495,
+     "raw_archive_bytes": 8495,
+     "frames_sha": "c5fc6ae479ea025e",
+     "zip_s": 0.21050119400024414,
+     "unzip_s": 2.0351980924606323,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.714655679811654,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 8495,
+     "raw_archive_bytes": 8498,
+     "frames_sha": "c5fc6ae479ea025e",
+     "zip_s": 0.22784912586212158,
+     "unzip_s": 2.0352258682250977,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.714655679811654,
+     "picked": false,
+     "pick": {
+      "bytes": 65536,
+      "model": 8450,
+      "xz": 13735
+     }
+    },
+    "measured": true
+   },
+   "short/chat_65537.txt": {
+    "type": "short",
+    "bytes": 65537,
+    "control": {
+     "archive_bytes": 8497,
+     "raw_archive_bytes": 8497,
+     "frames_sha": "5e13ed21d921d53e",
+     "zip_s": 0.19766628742218018,
+     "unzip_s": 2.0352213382720947,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.712957514416853,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 8497,
+     "raw_archive_bytes": 8500,
+     "frames_sha": "5e13ed21d921d53e",
+     "zip_s": 0.22518515586853027,
+     "unzip_s": 2.040221691131592,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.712957514416853,
+     "picked": false,
+     "pick": {
+      "bytes": 65537,
+      "model": 8452,
+      "xz": 13735
+     }
+    },
+    "measured": true
+   },
+   "short/code_1048575.txt": {
+    "type": "short",
+    "bytes": 1048575,
+    "control": {
+     "archive_bytes": 71055,
+     "raw_archive_bytes": 71055,
+     "frames_sha": "35d49933f745adfd",
+     "zip_s": 0.8406853675842285,
+     "unzip_s": 2.9765851497650146,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.75723031454507,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 71055,
+     "raw_archive_bytes": 71058,
+     "frames_sha": "35d49933f745adfd",
+     "zip_s": 0.8790565729141235,
+     "unzip_s": 2.9830938577651978,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.75723031454507,
+     "picked": false,
+     "pick": {
+      "bytes": 1048575,
+      "model": 71009,
+      "xz": 212688
+     }
+    },
+    "measured": true
+   },
+   "short/code_1048577.txt": {
+    "type": "short",
+    "bytes": 1048577,
+    "control": {
+     "archive_bytes": 68226,
+     "raw_archive_bytes": 68226,
+     "frames_sha": "6c7e2bece26525e8",
+     "zip_s": 0.8141602277755737,
+     "unzip_s": 8.889230251312256,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.36917011110134,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 68226,
+     "raw_archive_bytes": 68229,
+     "frames_sha": "6c7e2bece26525e8",
+     "zip_s": 0.8551845550537109,
+     "unzip_s": 8.884876132011414,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.36917011110134,
+     "picked": false,
+     "pick": {
+      "bytes": 1048577,
+      "model": 68180,
+      "sample_ratio": 4.930136773756741
+     }
+    },
+    "measured": true
+   },
+   "short/code_4194303.txt": {
+    "type": "short",
+    "bytes": 4194303,
+    "control": {
+     "archive_bytes": 259578,
+     "raw_archive_bytes": 259578,
+     "frames_sha": "01f9ebce75131be0",
+     "zip_s": 2.5399218797683716,
+     "unzip_s": 11.306249499320984,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.158160552897396,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 259578,
+     "raw_archive_bytes": 259581,
+     "frames_sha": "01f9ebce75131be0",
+     "zip_s": 2.6476783752441406,
+     "unzip_s": 11.617826461791992,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 16.158160552897396,
+     "picked": false,
+     "pick": {
+      "bytes": 4194303,
+      "model": 259531,
+      "sample_ratio": 5.087334740314873
+     }
+    },
+    "measured": true
+   },
+   "short/code_4194305.txt": {
+    "type": "short",
+    "bytes": 4194305,
+    "control": {
+     "archive_bytes": 264362,
+     "raw_archive_bytes": 264362,
+     "frames_sha": "48de67e6720c3216",
+     "zip_s": 2.117269277572632,
+     "unzip_s": 17.023922085762024,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.865763612016856,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 264362,
+     "raw_archive_bytes": 264365,
+     "frames_sha": "48de67e6720c3216",
+     "zip_s": 1.9960952997207642,
+     "unzip_s": 16.791927695274353,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 15.865763612016856,
+     "picked": false,
+     "pick": {
+      "bytes": 4194305,
+      "model": 264315,
+      "sample_ratio": 5.087581572499454
+     }
+    },
+    "measured": true
+   },
+   "short/code_65536.txt": {
+    "type": "short",
+    "bytes": 65536,
+    "control": {
+     "archive_bytes": 4791,
+     "raw_archive_bytes": 4791,
+     "frames_sha": "44bbd34729ca6664",
+     "zip_s": 0.18886399269104004,
+     "unzip_s": 2.170883297920227,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.6789814235024,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 4791,
+     "raw_archive_bytes": 4794,
+     "frames_sha": "44bbd34729ca6664",
+     "zip_s": 0.20293974876403809,
+     "unzip_s": 2.148202419281006,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.6789814235024,
+     "picked": false,
+     "pick": {
+      "bytes": 65536,
+      "model": 4746,
+      "xz": 15351
+     }
+    },
+    "measured": true
+   },
+   "short/code_65537.txt": {
+    "type": "short",
+    "bytes": 65537,
+    "control": {
+     "archive_bytes": 4790,
+     "raw_archive_bytes": 4790,
+     "frames_sha": "4b22e18ff720095b",
+     "zip_s": 0.18451166152954102,
+     "unzip_s": 2.1665977239608765,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.68204592901879,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 4790,
+     "raw_archive_bytes": 4793,
+     "frames_sha": "4b22e18ff720095b",
+     "zip_s": 0.19543683528900146,
+     "unzip_s": 2.1586045026779175,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.68204592901879,
+     "picked": false,
+     "pick": {
+      "bytes": 65537,
+      "model": 4745,
+      "xz": 15352
+     }
+    },
+    "measured": true
+   },
+   "short/crlf_1m.txt": {
+    "type": "short",
+    "bytes": 1049080,
+    "control": {
+     "archive_bytes": 119235,
+     "raw_archive_bytes": 119235,
+     "frames_sha": "6dee0037d1ed1f11",
+     "zip_s": 0.7443485260009766,
+     "unzip_s": 8.441763043403625,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.798423281754518,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 119235,
+     "raw_archive_bytes": 119238,
+     "frames_sha": "6dee0037d1ed1f11",
+     "zip_s": 0.8694740533828735,
+     "unzip_s": 8.276366829872131,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.798423281754518,
+     "picked": false,
+     "pick": {
+      "bytes": 1049080,
+      "model": 119189,
+      "sample_ratio": 5.2040319018526695
+     }
+    },
+    "measured": true
+   },
+   "short/invalid_utf8_1pct.txt": {
+    "type": "short",
+    "bytes": 1048576,
+    "control": {
+     "archive_bytes": 192060,
+     "raw_archive_bytes": 192060,
+     "frames_sha": "09c613ad44b2fa9a",
+     "zip_s": 0.9834201335906982,
+     "unzip_s": 2.9602402448654175,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 5.459627199833386,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 192060,
+     "raw_archive_bytes": 192063,
+     "frames_sha": "09c613ad44b2fa9a",
+     "zip_s": 1.0244770050048828,
+     "unzip_s": 2.9800275564193726,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 5.459627199833386,
+     "picked": false,
+     "pick": {
+      "bytes": 1048576,
+      "model": 192014,
+      "xz": 225519
+     }
+    },
+    "measured": true
+   },
+   "short/log_1048575.txt": {
+    "type": "short",
+    "bytes": 1048575,
+    "control": {
+     "archive_bytes": 40378,
+     "raw_archive_bytes": 40378,
+     "frames_sha": "41b6496e57b88f86",
+     "zip_s": 0.601057767868042,
+     "unzip_s": 2.0903515815734863,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.96896825003715,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 40378,
+     "raw_archive_bytes": 40381,
+     "frames_sha": "41b6496e57b88f86",
+     "zip_s": 0.6407797336578369,
+     "unzip_s": 2.0813828706741333,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.96896825003715,
+     "picked": false,
+     "pick": {
+      "bytes": 1048575,
+      "model": 40332,
+      "xz": 40816
+     }
+    },
+    "measured": true
+   },
+   "short/log_1048577.txt": {
+    "type": "short",
+    "bytes": 1048577,
+    "control": {
+     "archive_bytes": 39079,
+     "raw_archive_bytes": 39079,
+     "frames_sha": "3f6b14208468c42f",
+     "zip_s": 0.609519362449646,
+     "unzip_s": 7.7639700174331665,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 26.83223726298012,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 39079,
+     "raw_archive_bytes": 39082,
+     "frames_sha": "3f6b14208468c42f",
+     "zip_s": 0.6465716361999512,
+     "unzip_s": 7.555481672286987,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 26.83223726298012,
+     "picked": false,
+     "pick": {
+      "bytes": 1048577,
+      "model": 39033,
+      "sample_ratio": 25.68591235333023,
+      "xz": 40816
+     }
+    },
+    "measured": true
+   },
+   "short/log_33554431.txt": {
+    "type": "short",
+    "bytes": 33554431,
+    "control": {
+     "archive_bytes": 1302846,
+     "raw_archive_bytes": 1302846,
+     "frames_sha": "8e87c72010111f29",
+     "zip_s": 7.4853150844573975,
+     "unzip_s": 18.39189875125885,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.7547177486825,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 1302846,
+     "raw_archive_bytes": 1302849,
+     "frames_sha": "8e87c72010111f29",
+     "zip_s": 6.612422227859497,
+     "unzip_s": 18.03349006175995,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.7547177486825,
+     "picked": false,
+     "pick": {
+      "bytes": 33554431,
+      "model": 1302799,
+      "sample_ratio": 20.800126953899866
+     }
+    },
+    "measured": true
+   },
+   "short/log_33554433.txt": {
+    "type": "short",
+    "bytes": 33554433,
+    "control": {
+     "archive_bytes": 1302819,
+     "raw_archive_bytes": 1302819,
+     "frames_sha": "3ce4c1a2b2af183c",
+     "zip_s": 6.601559162139893,
+     "unzip_s": 18.014907956123352,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.7552530320789,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 1302819,
+     "raw_archive_bytes": 1302822,
+     "frames_sha": "3ce4c1a2b2af183c",
+     "zip_s": 6.6048033237457275,
+     "unzip_s": 17.92186689376831,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.7552530320789,
+     "picked": false,
+     "pick": {
+      "bytes": 33554433,
+      "model": 1302772,
+      "sample_ratio": 20.80466657407591
+     }
+    },
+    "measured": true
+   },
+   "short/log_4194303.txt": {
+    "type": "short",
+    "bytes": 4194303,
+    "control": {
+     "archive_bytes": 165287,
+     "raw_archive_bytes": 165287,
+     "frames_sha": "9fdcce670a9a8cca",
+     "zip_s": 1.3284245729446411,
+     "unzip_s": 7.8904032707214355,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.375879530755594,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 165287,
+     "raw_archive_bytes": 165290,
+     "frames_sha": "9fdcce670a9a8cca",
+     "zip_s": 1.358497142791748,
+     "unzip_s": 7.891578435897827,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.375879530755594,
+     "picked": false,
+     "pick": {
+      "bytes": 4194303,
+      "model": 165240,
+      "sample_ratio": 21.065895210543232
+     }
+    },
+    "measured": true
+   },
+   "short/log_4194305.txt": {
+    "type": "short",
+    "bytes": 4194305,
+    "control": {
+     "archive_bytes": 165706,
+     "raw_archive_bytes": 165706,
+     "frames_sha": "adad970ae674c507",
+     "zip_s": 1.229544997215271,
+     "unzip_s": 13.528042197227478,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.311726793236215,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 165706,
+     "raw_archive_bytes": 165709,
+     "frames_sha": "adad970ae674c507",
+     "zip_s": 1.3665963411331177,
+     "unzip_s": 13.5142240524292,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 25.311726793236215,
+     "picked": false,
+     "pick": {
+      "bytes": 4194305,
+      "model": 165659,
+      "sample_ratio": 21.073092304909665
+     }
+    },
+    "measured": true
+   },
+   "short/log_65536.txt": {
+    "type": "short",
+    "bytes": 65536,
+    "control": {
+     "archive_bytes": 3044,
+     "raw_archive_bytes": 3044,
+     "frames_sha": "a9749c87038112cc",
+     "zip_s": 0.1638047695159912,
+     "unzip_s": 1.7143404483795166,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 21.529566360052563,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 3044,
+     "raw_archive_bytes": 3047,
+     "frames_sha": "a9749c87038112cc",
+     "zip_s": 0.19308674335479736,
+     "unzip_s": 1.702065110206604,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 21.529566360052563,
+     "picked": false,
+     "pick": {
+      "bytes": 65536,
+      "model": 2999,
+      "xz": 3550
+     }
+    },
+    "measured": true
+   },
+   "short/log_65537.txt": {
+    "type": "short",
+    "bytes": 65537,
+    "control": {
+     "archive_bytes": 3046,
+     "raw_archive_bytes": 3046,
+     "frames_sha": "0d51c33d4645d0ff",
+     "zip_s": 0.15903246402740479,
+     "unzip_s": 1.7217328548431396,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 21.51575837163493,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 3046,
+     "raw_archive_bytes": 3049,
+     "frames_sha": "0d51c33d4645d0ff",
+     "zip_s": 0.1900995969772339,
+     "unzip_s": 1.7165945768356323,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 21.51575837163493,
+     "picked": false,
+     "pick": {
+      "bytes": 65537,
+      "model": 3001,
+      "xz": 3550
+     }
+    },
+    "measured": true
+   },
+   "short/no_trailing_newline.txt": {
+    "type": "short",
+    "bytes": 524288,
+    "control": {
+     "archive_bytes": 61354,
+     "raw_archive_bytes": 61354,
+     "frames_sha": "b1d1c99cbc0397e0",
+     "zip_s": 0.4697763919830322,
+     "unzip_s": 2.5504262447357178,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.545294520324672,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 61354,
+     "raw_archive_bytes": 61357,
+     "frames_sha": "b1d1c99cbc0397e0",
+     "zip_s": 0.5132402181625366,
+     "unzip_s": 2.4674079418182373,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.545294520324672,
+     "picked": false,
+     "pick": {
+      "bytes": 524288,
+      "model": 61308,
+      "xz": 104502
+     }
+    },
+    "measured": true
+   },
+   "ref/enwik8_8m.txt": {
+    "type": "ref",
+    "bytes": 7996899,
+    "control": {
+     "archive_bytes": 983945,
+     "raw_archive_bytes": 983945,
+     "frames_sha": "ffd454941ce6acf4",
+     "zip_s": 4.498275279998779,
+     "unzip_s": 21.796451330184937,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.127384152569503,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 983945,
+     "raw_archive_bytes": 983948,
+     "frames_sha": "ffd454941ce6acf4",
+     "zip_s": 4.5892413854599,
+     "unzip_s": 21.86058795452118,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.127384152569503,
+     "picked": false,
+     "pick": {
+      "bytes": 7996899,
+      "model": 983898,
+      "sample_ratio": 3.2417385712651603
+     }
+    },
+    "measured": true
+   },
+   "ref/pairlogs.txt": {
+    "type": "ref",
+    "bytes": 5961042,
+    "control": {
+     "archive_bytes": 425443,
+     "raw_archive_bytes": 425443,
+     "frames_sha": "0b4a9145ed91fa8d",
+     "zip_s": 2.8666833639144897,
+     "unzip_s": 17.48062777519226,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.011376377093994,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 425443,
+     "raw_archive_bytes": 425446,
+     "frames_sha": "0b4a9145ed91fa8d",
+     "zip_s": 2.9319132566452026,
+     "unzip_s": 17.47018611431122,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 14.011376377093994,
+     "picked": false,
+     "pick": {
+      "bytes": 5961042,
+      "model": 425396,
+      "sample_ratio": 4.914908177326971
+     }
+    },
+    "measured": true
+   },
+   "json/sample_guides.planets.jsonl": {
+    "type": "json",
+    "bytes": 1467,
+    "control": {
+     "archive_bytes": 329,
+     "zip_s": 0.15320193767547607,
+     "unzip_s": 0.33693623542785645,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 4.458966565349544,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 329,
+     "zip_s": 0.15320193767547607,
+     "unzip_s": 0.33693623542785645,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 4.458966565349544,
+     "picked": false
+    },
+    "measured": false
+   },
+   "json/sample_mflix.sessions.jsonl": {
+    "type": "json",
+    "bytes": 560,
+    "control": {
+     "archive_bytes": 449,
+     "zip_s": 0.15693295001983643,
+     "unzip_s": 0.4156913757324219,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.247216035634744,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 449,
+     "zip_s": 0.15693295001983643,
+     "unzip_s": 0.4156913757324219,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 1.247216035634744,
+     "picked": false
+    },
+    "measured": false
+   },
+   "json/sample_mflix.users.jsonl": {
+    "type": "json",
+    "bytes": 33082,
+    "control": {
+     "archive_bytes": 9463,
+     "zip_s": 0.20620238780975342,
+     "unzip_s": 1.9426501989364624,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 3.495931522772905,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 9463,
+     "zip_s": 0.20620238780975342,
+     "unzip_s": 1.9426501989364624,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 3.495931522772905,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/chat_0.txt": {
+    "type": "short",
+    "bytes": 0,
+    "control": {
+     "archive_bytes": 13,
+     "zip_s": 0.0004914999008178711,
+     "unzip_s": 0.00012385845184326172,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.0,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 13,
+     "zip_s": 0.0004914999008178711,
+     "unzip_s": 0.00012385845184326172,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.0,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/chat_1.txt": {
+    "type": "short",
+    "bytes": 1,
+    "control": {
+     "archive_bytes": 14,
+     "zip_s": 0.13387978076934814,
+     "unzip_s": 0.00031185150146484375,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.07142857142857142,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 14,
+     "zip_s": 0.13387978076934814,
+     "unzip_s": 0.00031185150146484375,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.07142857142857142,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/chat_10.txt": {
+    "type": "short",
+    "bytes": 10,
+    "control": {
+     "archive_bytes": 23,
+     "zip_s": 0.12456417083740234,
+     "unzip_s": 0.0002626180648803711,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.43478260869565216,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 23,
+     "zip_s": 0.12456417083740234,
+     "unzip_s": 0.0002626180648803711,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.43478260869565216,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/chat_100.txt": {
+    "type": "short",
+    "bytes": 100,
+    "control": {
+     "archive_bytes": 113,
+     "zip_s": 0.12711799144744873,
+     "unzip_s": 0.0002504587173461914,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.8849557522123894,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 113,
+     "zip_s": 0.12711799144744873,
+     "unzip_s": 0.0002504587173461914,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.8849557522123894,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/chat_1000.txt": {
+    "type": "short",
+    "bytes": 1000,
+    "control": {
+     "archive_bytes": 394,
+     "zip_s": 0.16323328018188477,
+     "unzip_s": 0.28842079639434814,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.5380710659898478,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 394,
+     "zip_s": 0.16323328018188477,
+     "unzip_s": 0.28842079639434814,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.5380710659898478,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/chat_10000.txt": {
+    "type": "short",
+    "bytes": 10000,
+    "control": {
+     "archive_bytes": 1626,
+     "zip_s": 0.1894134283065796,
+     "unzip_s": 1.4762918949127197,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.150061500615006,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 1626,
+     "zip_s": 0.1894134283065796,
+     "unzip_s": 1.4762918949127197,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 6.150061500615006,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/chat_65535.txt": {
+    "type": "short",
+    "bytes": 65535,
+    "control": {
+     "archive_bytes": 8497,
+     "zip_s": 0.2377321720123291,
+     "unzip_s": 2.0304285287857056,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.712722137224903,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 8497,
+     "zip_s": 0.2377321720123291,
+     "unzip_s": 2.0304285287857056,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 7.712722137224903,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/code_0.txt": {
+    "type": "short",
+    "bytes": 0,
+    "control": {
+     "archive_bytes": 13,
+     "zip_s": 0.0004571676254272461,
+     "unzip_s": 0.00010848045349121094,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.0,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 13,
+     "zip_s": 0.0004571676254272461,
+     "unzip_s": 0.00010848045349121094,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.0,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/code_1.txt": {
+    "type": "short",
+    "bytes": 1,
+    "control": {
+     "archive_bytes": 14,
+     "zip_s": 0.1254483461380005,
+     "unzip_s": 0.0002574920654296875,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.07142857142857142,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 14,
+     "zip_s": 0.1254483461380005,
+     "unzip_s": 0.0002574920654296875,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.07142857142857142,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/code_10.txt": {
+    "type": "short",
+    "bytes": 10,
+    "control": {
+     "archive_bytes": 23,
+     "zip_s": 0.12662804126739502,
+     "unzip_s": 0.00025963783264160156,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.43478260869565216,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 23,
+     "zip_s": 0.12662804126739502,
+     "unzip_s": 0.00025963783264160156,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.43478260869565216,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/code_100.txt": {
+    "type": "short",
+    "bytes": 100,
+    "control": {
+     "archive_bytes": 109,
+     "zip_s": 0.13210487365722656,
+     "unzip_s": 0.0002238750457763672,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.9174311926605505,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 109,
+     "zip_s": 0.13210487365722656,
+     "unzip_s": 0.0002238750457763672,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.9174311926605505,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/code_1000.txt": {
+    "type": "short",
+    "bytes": 1000,
+    "control": {
+     "archive_bytes": 339,
+     "zip_s": 0.15230393409729004,
+     "unzip_s": 0.3236250877380371,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.949852507374631,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 339,
+     "zip_s": 0.15230393409729004,
+     "unzip_s": 0.3236250877380371,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.949852507374631,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/code_10000.txt": {
+    "type": "short",
+    "bytes": 10000,
+    "control": {
+     "archive_bytes": 850,
+     "zip_s": 0.1799631118774414,
+     "unzip_s": 1.5506863594055176,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 11.764705882352942,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 850,
+     "zip_s": 0.1799631118774414,
+     "unzip_s": 1.5506863594055176,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 11.764705882352942,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/code_65535.txt": {
+    "type": "short",
+    "bytes": 65535,
+    "control": {
+     "archive_bytes": 4791,
+     "zip_s": 0.210923433303833,
+     "unzip_s": 2.1522440910339355,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.678772698810269,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 4791,
+     "zip_s": 0.210923433303833,
+     "unzip_s": 2.1522440910339355,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.678772698810269,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/log_0.txt": {
+    "type": "short",
+    "bytes": 0,
+    "control": {
+     "archive_bytes": 13,
+     "zip_s": 0.0006499290466308594,
+     "unzip_s": 0.00019037723541259766,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.0,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 13,
+     "zip_s": 0.0006499290466308594,
+     "unzip_s": 0.00019037723541259766,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.0,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/log_1.txt": {
+    "type": "short",
+    "bytes": 1,
+    "control": {
+     "archive_bytes": 14,
+     "zip_s": 0.13735151290893555,
+     "unzip_s": 0.0002492666244506836,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.07142857142857142,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 14,
+     "zip_s": 0.13735151290893555,
+     "unzip_s": 0.0002492666244506836,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.07142857142857142,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/log_10.txt": {
+    "type": "short",
+    "bytes": 10,
+    "control": {
+     "archive_bytes": 23,
+     "zip_s": 0.13339269161224365,
+     "unzip_s": 0.0002537965774536133,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.43478260869565216,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 23,
+     "zip_s": 0.13339269161224365,
+     "unzip_s": 0.0002537965774536133,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.43478260869565216,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/log_100.txt": {
+    "type": "short",
+    "bytes": 100,
+    "control": {
+     "archive_bytes": 106,
+     "zip_s": 0.13181829452514648,
+     "unzip_s": 0.00028061866760253906,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.9433962264150944,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 106,
+     "zip_s": 0.13181829452514648,
+     "unzip_s": 0.00028061866760253906,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 0.9433962264150944,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/log_1000.txt": {
+    "type": "short",
+    "bytes": 1000,
+    "control": {
+     "archive_bytes": 338,
+     "zip_s": 0.14794135093688965,
+     "unzip_s": 0.3510078191757202,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.9585798816568047,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 338,
+     "zip_s": 0.14794135093688965,
+     "unzip_s": 0.3510078191757202,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 2.9585798816568047,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/log_10000.txt": {
+    "type": "short",
+    "bytes": 10000,
+    "control": {
+     "archive_bytes": 726,
+     "zip_s": 0.16386139392852783,
+     "unzip_s": 0.9784045219421387,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.774104683195592,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 726,
+     "zip_s": 0.16386139392852783,
+     "unzip_s": 0.9784045219421387,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 13.774104683195592,
+     "picked": false
+    },
+    "measured": false
+   },
+   "short/log_65535.txt": {
+    "type": "short",
+    "bytes": 65535,
+    "control": {
+     "archive_bytes": 3044,
+     "zip_s": 0.19978070259094238,
+     "unzip_s": 1.7074410915374756,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 21.529237844940866,
+     "picked": false
+    },
+    "arm": {
+     "archive_bytes": 3044,
+     "zip_s": 0.19978070259094238,
+     "unzip_s": 1.7074410915374756,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 21.529237844940866,
+     "picked": false
+    },
+    "measured": false
+   }
+  },
+  "types": {
+   "code": {
+    "files": 11,
+    "measured": 11,
+    "mb": 15.969156,
+    "picked": 0,
+    "ratio_c": 15.439966585256904,
+    "ratio_a": 15.439966585256904,
+    "ratio_d": 0.0,
+    "J_c": 72.94317350225346,
+    "J_a": 73.56912634155849,
+    "J_d": 0.008581376560010678,
+    "zip_d": 0.03157679039137662,
+    "exact": true,
+    "deterministic": true
+   },
+   "json": {
+    "files": 6,
+    "measured": 3,
+    "mb": 12.973809,
+    "picked": 0,
+    "ratio_c": 14.253518387902679,
+    "ratio_a": 14.253518387902679,
+    "ratio_d": 0.0,
+    "J_c": 66.32190109888978,
+    "J_a": 64.35227822377384,
+    "J_d": -0.029697925458727736,
+    "zip_d": 0.0037712963229177277,
+    "exact": true,
+    "deterministic": true
+   },
+   "csv": {
+    "files": 4,
+    "measured": 4,
+    "mb": 14.695006,
+    "picked": 0,
+    "ratio_c": 9.899373365543054,
+    "ratio_a": 9.899373365543054,
+    "ratio_d": 0.0,
+    "J_c": 84.94083515073825,
+    "J_a": 83.70257887217196,
+    "J_d": -0.014577867952073387,
+    "zip_d": -0.000578307204125883,
+    "exact": true,
+    "deterministic": true
+   },
+   "multiling": {
+    "files": 6,
+    "measured": 6,
+    "mb": 10.485024,
+    "picked": 0,
+    "ratio_c": 7.698323333245227,
+    "ratio_a": 7.698323333245227,
+    "ratio_d": 0.0,
+    "J_c": 93.53737927117807,
+    "J_a": 94.02765762783733,
+    "J_d": 0.005241523340501875,
+    "zip_d": 0.0391080297216011,
+    "exact": true,
+    "deterministic": true
+   },
+   "logs": {
+    "files": 3,
+    "measured": 3,
+    "mb": 14.67954,
+    "picked": 0,
+    "ratio_c": 20.254765469234005,
+    "ratio_a": 20.254765469234005,
+    "ratio_d": 0.0,
+    "J_c": 45.17475213259661,
+    "J_a": 44.716575304757676,
+    "J_d": -0.010142320792244641,
+    "zip_d": -0.016563516819505075,
+    "exact": true,
+    "deterministic": true
+   },
+   "docs": {
+    "files": 3,
+    "measured": 3,
+    "mb": 11.152034,
+    "picked": 0,
+    "ratio_c": 11.646996406277578,
+    "ratio_a": 11.646996406277578,
+    "ratio_d": 0.0,
+    "J_c": 63.601982422953164,
+    "J_a": 64.50386832128584,
+    "J_d": 0.014180153887894953,
+    "zip_d": 0.028405699785033045,
+    "exact": true,
+    "deterministic": true
+   },
+   "chat": {
+    "files": 6,
+    "measured": 6,
+    "mb": 14.62403,
+    "picked": 0,
+    "ratio_c": 13.815022294437727,
+    "ratio_a": 13.815022294437727,
+    "ratio_d": 0.0,
+    "J_c": 63.303888113536935,
+    "J_a": 63.655412469303215,
+    "J_d": 0.005552966274927851,
+    "zip_d": 0.03743007415109112,
+    "exact": true,
+    "deterministic": true
+   },
+   "binary": {
+    "files": 8,
+    "measured": 8,
+    "mb": 10.109905,
+    "picked": 1,
+    "ratio_c": 2.2214708604446147,
+    "ratio_a": 2.2221397978647035,
+    "ratio_d": 0.0014638496260648282,
+    "J_c": 76.3580500519815,
+    "J_a": 71.89295022395102,
+    "J_d": -0.05847582311217758,
+    "zip_d": 0.031430264583063305,
+    "exact": true,
+    "deterministic": true
+   },
+   "repetitive": {
+    "files": 3,
+    "measured": 3,
+    "mb": 20.953698,
+    "picked": 0,
+    "ratio_c": 86.03589465645094,
+    "ratio_a": 86.03589465645094,
+    "ratio_d": 0.0,
+    "J_c": 19.91118100954213,
+    "J_a": 19.88751439496128,
+    "J_d": -0.0011886092828702344,
+    "zip_d": -0.0003636326323782635,
+    "exact": true,
+    "deterministic": true
+   },
+   "minified": {
+    "files": 6,
+    "measured": 6,
+    "mb": 18.470204,
+    "picked": 0,
+    "ratio_c": 10.274524245273048,
+    "ratio_a": 10.274524245273048,
+    "ratio_d": 0.0,
+    "J_c": 81.07200464530395,
+    "J_a": 81.16556287468627,
+    "J_d": 0.001154014012502147,
+    "zip_d": 0.023526322522317455,
+    "exact": true,
+    "deterministic": true
+   },
+   "short": {
+    "files": 44,
+    "measured": 23,
+    "mb": 101.811245,
+    "picked": 0,
+    "ratio_c": 19.27393106336239,
+    "ratio_a": 19.27393106336239,
+    "ratio_d": 0.0,
+    "J_c": 36.72087368628937,
+    "J_a": 36.47727409197624,
+    "J_d": -0.006633818040230444,
+    "zip_d": -0.010546841848942501,
+    "exact": true,
+    "deterministic": true
+   },
+   "ref": {
+    "files": 2,
+    "measured": 2,
+    "mb": 13.957941,
+    "picked": 0,
+    "ratio_c": 9.903547497211555,
+    "ratio_a": 9.903547497211555,
+    "ratio_d": 0.0,
+    "J_c": 57.452396307441425,
+    "J_a": 57.74032101076432,
+    "J_d": 0.0050115351461084146,
+    "zip_d": 0.021207993926879887,
+    "exact": true,
+    "deterministic": true
+   }
+  },
+  "type_mean_J_d": -0.007818757323862412,
+  "type_mean_ratio_d": 0.00013307723873316618
+ },
+ "stress": {
+  "jobs": [
+   "2686431"
+  ],
+  "runs": [
+   {
+    "host": "voyage-gpu-37",
+    "gpu": "NVIDIA H100 80GB HBM3",
+    "job": "2686431",
+    "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+    "start": "2026-12-13 16:22:40 UTC",
+    "load_s": 86.00688743591309,
+    "selftest_s": 17.26531744003296,
+    "warm_s": 84.73749423027039,
+    "end": "2026-12-13 16:33:28 UTC"
+   }
+  ],
+  "files": {
+   "loghub/mac_4m.log": {
+    "type": "syslog",
+    "bytes": 4194140,
+    "control": {
+     "archive_bytes": 230049,
+     "raw_archive_bytes": 230049,
+     "frames_sha": "b65d307566333117",
+     "zip_s": 2.451871156692505,
+     "unzip_s": 9.33498203754425,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 18.231507200639864,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 156110,
+     "raw_archive_bytes": 156113,
+     "frames_sha": "3185a7f5240589b6",
+     "zip_s": 2.587238907814026,
+     "unzip_s": 0.014738082885742188,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 26.86656844532701,
+     "picked": true,
+     "pick": {
+      "bytes": 4194140,
+      "model": 230002,
+      "sample_ratio": 21.12020625201418,
+      "xz": 156095,
+      "picked": true
+     }
+    },
+    "measured": true,
+    "xz": {
+     "ratio": 26.86915019699542,
+     "zip_s": 1.7220537662506104,
+     "unzip_s": 0.009791374206542969,
+     "exact": true
+    }
+   },
+   "loghub/linux_4m.log": {
+    "type": "syslog",
+    "bytes": 2135395,
+    "control": {
+     "archive_bytes": 66069,
+     "raw_archive_bytes": 66069,
+     "frames_sha": "751fa42b4a1011f1",
+     "zip_s": 2.0077890157699585,
+     "unzip_s": 9.526601314544678,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 32.320679895261016,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 66069,
+     "raw_archive_bytes": 66072,
+     "frames_sha": "751fa42b4a1011f1",
+     "zip_s": 2.1142022609710693,
+     "unzip_s": 9.515360951423645,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 32.320679895261016,
+     "picked": false,
+     "pick": {
+      "bytes": 2135395,
+      "model": 66022,
+      "sample_ratio": 20.011374262867612
+     }
+    },
+    "measured": true,
+    "xz": {
+     "ratio": 22.41860977837503,
+     "zip_s": 0.756629467010498,
+     "unzip_s": 0.006731510162353516,
+     "exact": true
+    }
+   },
+   "loghub/hdfs_4m.log": {
+    "type": "syslog",
+    "bytes": 4194257,
+    "control": {
+     "archive_bytes": 214655,
+     "raw_archive_bytes": 214655,
+     "frames_sha": "556199f647537086",
+     "zip_s": 2.872451663017273,
+     "unzip_s": 10.225280523300171,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 19.53952621648692,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 214655,
+     "raw_archive_bytes": 214658,
+     "frames_sha": "556199f647537086",
+     "zip_s": 2.9818209409713745,
+     "unzip_s": 10.2435861825943,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 19.53952621648692,
+     "picked": false,
+     "pick": {
+      "bytes": 4194257,
+      "model": 214608,
+      "sample_ratio": 15.552661633615639
+     }
+    },
+    "measured": true,
+    "xz": {
+     "ratio": 17.932988434487033,
+     "zip_s": 1.3871972560882568,
+     "unzip_s": 0.011565446853637695,
+     "exact": true
+    }
+   },
+   "loghub/openssh_4m.log": {
+    "type": "syslog",
+    "bytes": 4194279,
+    "control": {
+     "archive_bytes": 76064,
+     "raw_archive_bytes": 76064,
+     "frames_sha": "b1e6e82af9de40fb",
+     "zip_s": 2.8107393980026245,
+     "unzip_s": 10.168400287628174,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 55.141446676482964,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 76064,
+     "raw_archive_bytes": 76067,
+     "frames_sha": "b1e6e82af9de40fb",
+     "zip_s": 2.877074956893921,
+     "unzip_s": 10.16489315032959,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 55.141446676482964,
+     "picked": false,
+     "pick": {
+      "bytes": 4194279,
+      "model": 76017,
+      "sample_ratio": 33.38776030057951
+     }
+    },
+    "measured": true,
+    "xz": {
+     "ratio": 38.002672876196,
+     "zip_s": 2.7009637355804443,
+     "unzip_s": 0.010034561157226562,
+     "exact": true
+    }
+   },
+   "loghub/thunderbird_4m.log": {
+    "type": "syslog",
+    "bytes": 4194254,
+    "control": {
+     "archive_bytes": 179776,
+     "raw_archive_bytes": 179776,
+     "frames_sha": "cb1e89126866dd76",
+     "zip_s": 2.5442607402801514,
+     "unzip_s": 12.170138716697693,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 23.33044455322179,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 179776,
+     "raw_archive_bytes": 179779,
+     "frames_sha": "cb1e89126866dd76",
+     "zip_s": 2.631269335746765,
+     "unzip_s": 12.001704454421997,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 23.33044455322179,
+     "picked": false,
+     "pick": {
+      "bytes": 4194254,
+      "model": 179729,
+      "sample_ratio": 19.302260511008026
+     }
+    },
+    "measured": true,
+    "xz": {
+     "ratio": 25.146161455679128,
+     "zip_s": 3.52774977684021,
+     "unzip_s": 0.01116800308227539,
+     "exact": true
+    }
+   },
+   "utf16/rust_book.md": {
+    "type": "utf16",
+    "bytes": 5490778,
+    "control": {
+     "archive_bytes": 446622,
+     "raw_archive_bytes": 446622,
+     "frames_sha": "2b6bb222635eb31d",
+     "zip_s": 4.840337753295898,
+     "unzip_s": 19.305102467536926,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.294015968761055,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 446622,
+     "raw_archive_bytes": 446625,
+     "frames_sha": "2b6bb222635eb31d",
+     "zip_s": 5.018821954727173,
+     "unzip_s": 18.474804282188416,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 12.294015968761055,
+     "picked": false,
+     "pick": {
+      "bytes": 5490778,
+      "model": 446575,
+      "sample_ratio": 8.033833895188478
+     }
+    },
+    "measured": true,
+    "xz": {
+     "ratio": 14.952284733946954,
+     "zip_s": 1.666780710220337,
+     "unzip_s": 0.016802072525024414,
+     "exact": true
+    }
+   },
+   "utf16/deepresearchgym_logs.log": {
+    "type": "utf16",
+    "bytes": 8377530,
+    "control": {
+     "archive_bytes": 974014,
+     "raw_archive_bytes": 974014,
+     "frames_sha": "daf41fad38aca14a",
+     "zip_s": 11.408714175224304,
+     "unzip_s": 32.373488426208496,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 8.601036535409142,
+     "picked": false,
+     "pick": null
+    },
+    "arm": {
+     "archive_bytes": 884569,
+     "raw_archive_bytes": 884572,
+     "frames_sha": "1ca60e8049c7d3e1",
+     "zip_s": 11.586490154266357,
+     "unzip_s": 0.04883253574371338,
+     "exact": true,
+     "deterministic": true,
+     "ratio": 9.470747900955155,
+     "picked": true,
+     "pick": {
+      "bytes": 8377530,
+      "model": 973967,
+      "sample_ratio": 8.461580671712852,
+      "xz": 884554,
+      "picked": true
+     }
+    },
+    "measured": true,
+    "xz": {
+     "ratio": 9.470908503042212,
+     "zip_s": 3.038261651992798,
+     "unzip_s": 0.03934645652770996,
+     "exact": true
+    }
+   }
+  },
+  "types": {
+   "syslog": {
+    "files": 5,
+    "measured": 5,
+    "mb": 18.912325,
+    "picked": 1,
+    "ratio_c": 24.669976898382888,
+    "ratio_a": 27.303356268605434,
+    "ratio_d": 0.08063225219926262,
+    "J_c": 58.73589246538961,
+    "J_a": 50.9105486365213,
+    "J_d": -0.13322933389459324,
+    "zip_d": 0.039764323801820156,
+    "exact": true,
+    "deterministic": true
+   },
+   "utf16": {
+    "files": 2,
+    "measured": 2,
+    "mb": 13.868308,
+    "picked": 1,
+    "ratio_c": 9.762041789733612,
+    "ratio_a": 10.41797007341546,
+    "ratio_d": 0.049341241532280256,
+    "J_c": 85.53969862794325,
+    "J_a": 46.20848646271335,
+    "J_d": -0.45980068665312757,
+    "zip_d": 0.0219249825799388,
+    "exact": true,
+    "deterministic": true
+   }
+  }
+ },
+ "gate": {
+  "no type ratio below -0.2%": true,
+  "type-mean J change <= +1%": true,
+  "every round trip exact": true,
+  "deterministic": true,
+  "ref (Table 1 inputs) frames unchanged": true,
+  "ratio up on a DEV type or a stress input": true,
+  "stress exact": true
+ },
+ "verdict": "PASS"
+}

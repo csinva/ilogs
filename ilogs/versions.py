@@ -1308,3 +1308,12 @@ VERSIONS["ilogs-gpu-v21-fin-arm-b64run"] = dict(_C21, archive=dict(_C21["archive
 # segments (tiers 2K / 8K / 16K), so the DEV panel is unchanged by it; checked on the Table 1 sets at 512 and 1K (fin_t1.json).
 VERSIONS["ilogs-gpu-v21-cand-final-eng"] = dict(_C21, archive=dict(_C21["archive"], fields=tuple(_C21["archive"]["fields"]) + ("b64",),
                                                                    nmix_skip_seg=1024))
+# v21-cand-final-eng-xz (2026-12-13, xz pick agent) = ilogs-gpu-v21-cand-final-eng + the API's xz pick (archive option xz_pick,
+# read by ilogs/api.py only, not by gb_archive): a text frame >= 64 KiB is also coded with raw LZMA2 9e in background threads while
+# the model codes it and is written as a mode-3 frame when that is smaller. Frames <= 1 MiB compare exactly; larger frames wait for
+# the whole-frame LZMA2 run only when a 16 x 64 KiB strided sample's xz ratio is >= 0.85 x the model frame's ratio (api.XZ_COMMIT).
+# Model frames, and so the Table 1 archives, are unchanged. DEV gate PASS (xz_pick.json, jobs 2686461 / 2686431): no type ratio
+# loss, type-mean J -0.8% (zip +2-4% from the background thread where nothing is picked), DEV picks only ca_bundle.pem; stress:
+# Loghub Mac 4 MiB 18.23 -> 26.87, UTF-16 logs 8.60 -> 9.47 (misses: Thunderbird 23.33 vs xz 25.15, UTF-16 docs 12.29 vs 14.95).
+VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"] = dict(VERSIONS["ilogs-gpu-v21-cand-final-eng"],
+                                                   archive=dict(VERSIONS["ilogs-gpu-v21-cand-final-eng"]["archive"], xz_pick=True))
