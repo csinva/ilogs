@@ -1,0 +1,259 @@
+{
+ "base": {
+  "v19": "kvw16_B",
+  "v20": "prn13_lr4",
+  "P12_lr4": "prn12_lr4"
+ },
+ "flag_pct": 0.3,
+ "rows": {
+  "v6_13l_step7500": {
+   "layers": 13,
+   "bpb": {
+    "agent": 0.481646,
+    "ra_blind": 0.489889,
+    "syslog": 0.480068,
+    "loghub": 0.260685,
+    "enwik8": 1.012085,
+    "multiling": 0.987504,
+    "fineweb_val": 0.963185,
+    "code_py": 0.553867,
+    "code_other": 0.533845,
+    "json": 0.917136
+   },
+   "vs": {
+    "v20": {
+     "per_domain": {
+      "agent": 0.86,
+      "ra_blind": 0.849,
+      "syslog": 0.877,
+      "loghub": 1.658,
+      "enwik8": 2.129,
+      "multiling": 2.58,
+      "fineweb_val": 1.268,
+      "code_py": 1.091,
+      "code_other": 1.653,
+      "json": 0.441
+     },
+     "macro": 1.341,
+     "worst": 2.58,
+     "worst_domain": "multiling",
+     "per_source": {
+      "agent": {
+       "betterwright": 0.807,
+       "distdebug": 0.876,
+       "harvey_glm": 0.264,
+       "openhands_feedback": 2.646,
+       "ranga_codex": 0.614,
+       "researcharena": 1.387,
+       "swarmworld": 2.489,
+       "swe_smith": 2.12,
+       "tales_cc": 0.874,
+       "tau2_results": 0.421,
+       "toucan": 0.56,
+       "yasha_cc": 0.865
+      },
+      "ra_blind": {
+       "claudecode": 1.419,
+       "codex": 2.258,
+       "opencode": 0.249
+      },
+      "syslog": {
+       "attackmate_robotdog": 1.142,
+       "clp_hive": 2.66,
+       "clp_postgresql": 0.434,
+       "cowrie_honeypot": 0.152,
+       "elastic_examples_logs": 2.706,
+       "logdx_ci": 2.703,
+       "nezha_rca": -0.29,
+       "otrf_security": 1.016
+      },
+      "loghub": {
+       "Apache": 5.806,
+       "BGL": 2.691,
+       "Hadoop": 5.06,
+       "HDFS": 0.902,
+       "HealthApp": 1.781,
+       "HPC": 1.348,
+       "Linux": 3.907,
+       "Mac": 1.104,
+       "OpenSSH": -4.612,
+       "OpenStack": -0.39,
+       "Proxifier": -0.576,
+       "Spark": 1.641,
+       "Thunderbird": 0.809,
+       "Zookeeper": -0.885,
+       "clp_hadoop_part1": 3.641
+      },
+      "enwik8": {
+       "enwik8": 2.129
+      },
+      "multiling": {
+       "fw2b_val": 2.58
+      },
+      "fineweb_val": {
+       "fineweb_val": 1.268
+      },
+      "code_py": {
+       "code_networkx": 1.386,
+       "code_numpy": 1.129,
+       "code_pandas": 1.489,
+       "code_sympy": 0.275
+      },
+      "code_other": {
+       "code2_c": 1.328,
+       "code2_cpp": 1.926,
+       "code2_go": 1.557,
+       "code2_java": 1.815,
+       "code2_javascript": 1.532,
+       "code2_typescript": 1.81
+      },
+      "json": {
+       "sample_airbnb.listingsAndReviews": -0.077,
+       "sample_analytics.accounts": 4.065,
+       "sample_analytics.customers": -0.668,
+       "sample_analytics.transactions": -0.882,
+       "sample_geospatial.shipwrecks": -1.401,
+       "sample_mflix.comments": 1.354,
+       "sample_mflix.embedded_movies": 0.262,
+       "sample_mflix.movies": 1.052,
+       "sample_mflix.theaters": 1.243,
+       "sample_restaurants.neighborhoods": 0.864,
+       "sample_restaurants.restaurants": 1.393,
+       "sample_supplies.sales": 0.517,
+       "sample_training.companies": 1.067,
+       "sample_training.grades": -0.409,
+       "sample_training.inspections": 0.828,
+       "sample_training.posts": 3.256,
+       "sample_training.routes": 0.239,
+       "sample_training.trips": 1.449,
+       "sample_training.zips": 0.225,
+       "sample_weatherdata.data": 1.563
+      }
+     }
+    },
+    "v19": {
+     "per_domain": {
+      "agent": -0.758,
+      "ra_blind": -1.035,
+      "syslog": -0.364,
+      "loghub": 0.569,
+      "enwik8": 3.155,
+      "multiling": 3.083,
+      "fineweb_val": 2.099,
+      "code_py": -1.591,
+      "code_other": 1.942,
+      "json": 0.425
+     },
+     "macro": 0.753,
+     "worst": 3.155,
+     "worst_domain": "enwik8",
+     "per_source": {
+      "agent": {
+       "betterwright": 0.132,
+       "distdebug": -5.007,
+       "harvey_glm": 1.164,
+       "openhands_feedback": -1.181,
+       "ranga_codex": 0.003,
+       "researcharena": 0.965,
+       "swarmworld": 0.634,
+       "swe_smith": -10.879,
+       "tales_cc": 0.919,
+       "tau2_results": 1.159,
+       "toucan": 0.133,
+       "yasha_cc": -0.481
+      },
+      "ra_blind": {
+       "claudecode": 0.163,
+       "codex": 0.292,
+       "opencode": -1.888
+      },
+      "syslog": {
+       "attackmate_robotdog": -1.148,
+       "clp_hive": 0.37,
+       "clp_postgresql": 1.378,
+       "cowrie_honeypot": -0.552,
+       "elastic_examples_logs": 1.785,
+       "logdx_ci": 0.251,
+       "nezha_rca": -1.852,
+       "otrf_security": 0.113
+      },
+      "loghub": {
+       "Apache": 3.588,
+       "BGL": 1.985,
+       "Hadoop": 1.441,
+       "HDFS": 1.154,
+       "HealthApp": 1.943,
+       "HPC": 0.456,
+       "Linux": 1.304,
+       "Mac": 0.881,
+       "OpenSSH": -6.167,
+       "OpenStack": -0.681,
+       "Proxifier": -0.885,
+       "Spark": 0.392,
+       "Thunderbird": 0.331,
+       "Zookeeper": -1.734,
+       "clp_hadoop_part1": -0.733
+      },
+      "enwik8": {
+       "enwik8": 3.155
+      },
+      "multiling": {
+       "fw2b_val": 3.083
+      },
+      "fineweb_val": {
+       "fineweb_val": 2.099
+      },
+      "code_py": {
+       "code_networkx": 1.353,
+       "code_numpy": -1.525,
+       "code_pandas": -6.357,
+       "code_sympy": 0.052
+      },
+      "code_other": {
+       "code2_c": 1.731,
+       "code2_cpp": 2.381,
+       "code2_go": 1.373,
+       "code2_java": 2.593,
+       "code2_javascript": 1.825,
+       "code2_typescript": 1.92
+      },
+      "json": {
+       "sample_airbnb.listingsAndReviews": 1.134,
+       "sample_analytics.accounts": 5.558,
+       "sample_analytics.customers": -0.743,
+       "sample_analytics.transactions": -1.245,
+       "sample_geospatial.shipwrecks": -1.178,
+       "sample_mflix.comments": 1.418,
+       "sample_mflix.embedded_movies": -0.036,
+       "sample_mflix.movies": 1.418,
+       "sample_mflix.theaters": 1.84,
+       "sample_restaurants.neighborhoods": 0.546,
+       "sample_restaurants.restaurants": 0.868,
+       "sample_supplies.sales": 0.907,
+       "sample_training.companies": 1.679,
+       "sample_training.grades": -0.347,
+       "sample_training.inspections": 0.889,
+       "sample_training.posts": 5.857,
+       "sample_training.routes": 1.472,
+       "sample_training.trips": 0.506,
+       "sample_training.zips": 0.147,
+       "sample_weatherdata.data": 0.537
+      }
+     }
+    }
+   },
+   "flags": [
+    "agent",
+    "ra_blind",
+    "syslog",
+    "loghub",
+    "enwik8",
+    "multiling",
+    "fineweb_val",
+    "code_py",
+    "code_other",
+    "json"
+   ]
+  }
+ }
+}
