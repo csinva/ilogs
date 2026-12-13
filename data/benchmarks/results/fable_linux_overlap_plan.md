@@ -291,6 +291,21 @@ therefore exact if it pauses while a match touches the end of the tokens it has 
 with its table, prefix hashes and residual index kept; that needs a resumable `dedup_fast.c`. Expected gain stays -0.15 to
 -0.22 J (under 1%), so it was not started.
 
+*Design note for a resumable parse (deferred 2026-12-13 by the coordinator: under 1% J for about a day of C).*
+- State in a capsule (`dedup_parse_new(S, m_far, m_near, W, cap_tokens)`): the token buffer (grown, or allocated for the
+  archive's upper bound), prefix hashes P, residual index ridx (int32), the hash table (sized for cap_tokens, never full, so it
+  answers exactly as today's), cursor i, residual count r, and the copies and keep mask written so far.
+- `dedup_parse_feed(state, ids_chunk, final)`: append the chunk's tokens and extend P; then run today's loop body unchanged,
+  but stop before position i when (a) `not final and i > n_avail - m_far` (the window at i is not complete yet), or (b) a match
+  found at i extends to `n_avail` (`i + L == n_avail and not final`: its length is not known yet). In case (b) do not record
+  the copy or touch the table; the next feed redoes position i from scratch. Every table update and decision is then made with
+  exactly the tokens the one-shot parse sees, in the same order, so the copies and keep mask equal `parse(G)`.
+- The prefetch distance PF_D must not read P or the table past `n_avail - m_far` (clamp PF to the available windows).
+- Pipeline: the tokenizer emits inputs in order in chunks (e.g. 8 groups of inputs); a thread feeds each group as it finishes,
+  and the pair packer can follow input by input behind the parse cursor. Check: copies, keep and archive sha equal to the one-shot
+  parse on the six 64 MB sets and xcode, including the 5 known boundary-crossing copies (cuts 117, 166, 169, 260 of
+  rate_pairlogs 64 MB; cut 47 of rate_enwik8), with `data/benchmarks/parse_prefix_check.py` extended to feed in chunks.
+
 Size tiers (job 2680944, no GB_FMT0, so the (1, 4] MiB 8K tier and the <= 1 MiB 2K tier are used): ilogs-gpu-v20.1 and v20.2 give
 the same archive sha on t1_pairlogs, t1_enwik8 and xcode at 0.9, 3 and 6 MB (9 of 9), all round trips exact.
 
