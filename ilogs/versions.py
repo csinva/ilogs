@@ -1341,3 +1341,9 @@ VERSIONS["ilogs-gpu-v21-cand-v7l"] = dict(
     archive=dict(VERSIONS["ilogs-gpu-v21-cand-long-window"]["archive"],
                  fields=tuple(VERSIONS["ilogs-gpu-v21-cand-long-window"]["archive"]["fields"]) + ("b64",),
                  **{k: VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"]["archive"][k] for k in ("nmix_skip_seg", "xz_pick")}))
+
+# ilogs-gpu-v21 (2026-12-13, final release, short-window line) = ilogs-gpu-v21-cand-v7s: the v7s_lr12 int model (13 layers,
+# w53b's windows, continued on the decontaminated mix v7) with the final engine rules (v20.3 + base64 side stream + no mixture
+# probe at <=1K segments + sampled xz pick). FINAL v1 look #2 (pre-registered 76dcf114) passed every criterion vs v20.2:
+# type-mean ratio +0.67%, order-averaged J +0.8%, exact and deterministic. Full curve: data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json.
+VERSIONS["ilogs-gpu-v21"] = dict(VERSIONS["ilogs-gpu-v21-cand-v7s"])
