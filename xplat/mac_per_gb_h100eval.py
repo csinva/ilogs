@@ -59,8 +59,8 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v19.7 @8K (kvw16_B)", "ilogs-gpu-v19.7", 8192, "v195_s8k", 384, "_v197"),
     ("ilogs-gpu-v19.7 @16K (kvw16_B)", "ilogs-gpu-v19.7", 16384, "v197_s16k", 384, "_v197"),
     ("ilogs-gpu-v19.7-long-window-model @8K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 8192, "v197L_s8k", 192, "_v197"),
-    ("ilogs-gpu-v19.7-long-window-model @16K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 16384, "v197L_s16k", 192, "_v197"),
-    ("ilogs-gpu-v19.7-long-window-model @32K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 32768, "v197L_s32k", 192, "_v197"),
+    ("ilogs-gpu-v19.7-long-window-model @16K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 16384, "v197L_s16k", 96, "_v197"),
+    ("ilogs-gpu-v19.7-long-window-model @32K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 32768, "v197L_s32k", 48, "_v197"),
 ]
 
 
