@@ -2040,7 +2040,10 @@ def fig_loghub():
            + (f"dropped: {', '.join(dropped)}. " if dropped else "no system is dropped. ")
            + "A full check of every window of webserver_logs_id (2026-12-13, data/benchmarks/gen_panel_leak.py) finds 1.91% of OpenSSH&rsquo;s windows there; "
              "that source holds about 44M tokens of real sshd lines and has been in training since mix v2, so SSH logs are partly seen by every model since v2 "
-             "(the other 13 systems share no windows with the newer system-log sources). ") if ov else ""
+             "(the other 13 systems share no windows with the newer system-log sources). "
+             "An uncapped audit of all 131 training sources of mixes v2-v6 (2026-12-13, results/gen_panel/leak_audit_full.json) found more: an agent-trace source in "
+             "training since before v20 (hcompany_cu) contains copies of Loghub files, matching 12.3% of HDFS&rsquo;s windows, 8.4% of OpenSSH&rsquo;s, 7.9% of Linux&rsquo;s, "
+             "4.0% of Apache&rsquo;s and 0.7% of Hadoop&rsquo;s; so HDFS, OpenSSH, Linux and Apache are partly seen, and Loghub ratios for those systems are optimistic. ") if ov else ""
     ok = all(v['ok'] for d in P.values() for v in d.values()) and all(v['ok'] for v in C.values())
     jobs = sorted({j for d in P.values() for v in d.values() for j in v["jobs"]}) + sorted({v["job"] for v in C.values()})
     return ('<figure id=fig-2d><figcaption>Fig. 2d. Loghub, never fine-tuned on: compression ratio against estimated zip time (left) and unzip time (right) per GB on one H100, '
