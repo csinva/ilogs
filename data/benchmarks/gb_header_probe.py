@@ -100,6 +100,15 @@ def docs(name, LIMIT):
             if n >= LIMIT:
                 return
         return
+    if name == "xmultiling":  # held-out multilingual text (/data20/.../h100eval/x2_multiling, 4 x 256 KB), never in a bench table
+        from pathlib import Path as _P
+        for f in sorted(_P("/data20/chandan.singh/data/h100eval/x2_multiling").glob("*.txt")):
+            x = minify_exact(f.read_bytes())[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
     if name in ("t1_loghub", "rate_loghub"):  # Loghub 2.0, 14 systems, never fine-tuned on (data/loghub/make_sets.py): t1 = 384 KiB
         # per system (one input each), rate = 64 MiB of other text from the same systems in 1 MiB inputs
         from pathlib import Path as _P
