@@ -51,7 +51,7 @@ MAGIC = b"ILGZ"
 FORMAT = 2
 SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
 OLD_SUFFIXES = (".ilg",)
-DEFAULT_CODER = "ilogs-gpu-v20"
+DEFAULT_CODER = "ilogs-gpu-v20.1"
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PATCH = 0.01  # a frame with more non-UTF-8 bytes than this fraction goes to xz
@@ -62,6 +62,7 @@ TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", nu
 # sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path). An
 # entry whose identity no longer matches (a version redefined) is ignored, and the self-test then checks the round trip only.
 SELFTEST = {
+    "ilogs-gpu-v20.1": ("db18b75b90ad3a1a", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),
     "ilogs-gpu-v20": ("cd886ed225400700", ("f9ffc32a8fc03755", "718dcf887c15d217")),
     "ilogs-gpu-v20-12-layer": ("cac279743afa19af", ("593148a7eb05b6c7", "37a8350244a26748")),
     "ilogs-gpu-v19.10": ("ecf513a699ac4b83", ("360f0fb2067fa48d", "0b78c4e1c2b4eb60")),
@@ -214,7 +215,9 @@ def _selftest(name, coder, opts):
     if _cache("selftest.json").get(key) == "ok":
         return
     text = _selftest_text()
-    variants = [opts] + ([{k: v for k, v in opts.items() if k != "size_tiers"}] if opts.get("size_tiers") else [])
+    base = {k: v for k, v in opts.items() if k != "size_tiers"}  # each size tier forced (its bytes do not depend on the
+    variants = [dict(base, size_tiers=[(1 << 62, t)]) for _, t in sorted(opts.get("size_tiers") or [], key=lambda x: x[0])]
+    variants.append(base)  # limit), then the default path that the largest inputs take
     got = []
     for o in variants:  # each archive path: the small-input tier, and the default path that larger inputs take
         blob = gb_archive.compress_archive(coder, [text], **o)
