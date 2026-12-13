@@ -32,6 +32,7 @@ def main():
     ap.add_argument("--files", type=int, default=0)
     ap.add_argument("--max-bytes", type=int, default=0)
     ap.add_argument("--batch-size", type=int, default=256)
+    ap.add_argument("--model", default=MODEL, help="local model dir (default: the paper's Qwen2.5-0.5B-Instruct)")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
     sys.path.insert(0, str(SRC / "Compression"))
@@ -39,7 +40,7 @@ def main():
     import MSMC_AC as M
     from transformers import AutoModelForCausalLM
 
-    args = argparse.Namespace(model_name=MODEL, lora_path="", dtype="fp16", batch_size=a.batch_size, context_length=1024,
+    args = argparse.Namespace(model_name=a.model, lora_path="", dtype="fp16", batch_size=a.batch_size, context_length=1024,
                               window_length=512, round_size=1, total_bits=24, kv_sink=0, encode_rounds_per_batch=8,
                               attn_implementation="eager", batch_invariant_attention=True, fixed_tile_attention=False,
                               batch_invariant_linear=True, profile=False)
@@ -51,8 +52,8 @@ def main():
     device, dtype = "cuda", M.DTYPE_MAP["fp16"]
     M.apply_precision_guards()
     M.register_attention_patch(M.fp32_batch_invariant_attention_forward, "batch_invariant_attention")
-    tok = M.load_tokenizer(MODEL)
-    model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=dtype, device_map=device, attn_implementation="eager").eval()
+    tok = M.load_tokenizer(a.model)
+    model = AutoModelForCausalLM.from_pretrained(a.model, torch_dtype=dtype, device_map=device, attn_implementation="eager").eval()
     cfg = model.config
     (heads_dir / "medusa_config.json").write_text(json.dumps(dict(hidden_size=cfg.hidden_size, vocab_size=cfg.vocab_size, num_heads=0,
                                                                   head_offset_start=2)))
@@ -95,7 +96,7 @@ def main():
                 p.unlink()
     meta = dict(method="Yan et al. 2026, MSMC + AC (n=1): GPU-resident AC pipeline, batch-invariant kernels (authors' code, one GPU)",
                 paper="arXiv 2611.05871", code=f"github.com/Angie-Yan/LLM-based-Data-Compression@{LB.git_head(SRC)} (no licence file; run unmodified)",
-                commit=LB.git_head(LB.ROOT), model="Qwen/Qwen2.5-0.5B-Instruct, FP16 (paper's model)",
+                commit=LB.git_head(LB.ROOT), model=("Qwen/Qwen2.5-0.5B-Instruct, FP16 (paper's model)" if a.model == MODEL else f"{Path(a.model).name}, FP16"),
                 config=f"round_size 1 (no heads), B {a.batch_size}, ctx 1024 -> keep 512, T 2^24, encode 8 rounds/call, eager attention "
                        "+ batch_invariant_attention + batch_invariant_linear",
                 hardware=gpu, torch=torch.__version__)

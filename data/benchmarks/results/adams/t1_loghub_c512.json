@@ -1,0 +1,330 @@
+{
+ "method": "Adams et al. 2026, Transformers engine + O2 + O3 (multistream pipelined numba AC, target-interval encoding; authors' code, one GPU)",
+ "paper": "arXiv 2610.17586",
+ "code": "github.com/utndatasystems/compression-economics@5f6e189 (branch tensorrtv3, MIT)",
+ "commit": "0e90b54",
+ "model": "Qwen/Qwen2.5-0.5B, bf16 (dtype auto; paper's model)",
+ "config": "engine transformer + KV cache, batch 256, context 512 retain 256, global vocab mask, AC_TARGET_INTERVAL, numba_packed, pipeline_encoding; torch cuDNN SDPA backend disabled",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "torch": "2.15.0+cu132",
+ "set": "t1_loghub",
+ "files": {
+  "Apache.log": {
+   "mode": "exact",
+   "bytes": 393194,
+   "tokens": 203612,
+   "size": 14390,
+   "ratio": 27.324113968033355,
+   "zip_s": 12.929904298012843,
+   "unzip_s": 19.743323550006608,
+   "zip_wall_s": 13.520455056015635,
+   "unzip_wall_s": 20.337984512007097,
+   "model_load_s": [
+    0.5905507580027916,
+    0.5946609620004892
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 12.299228525982471,
+   "their_decomp_time_s": 20.30388495902298,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.430406656
+  },
+  "BGL.log": {
+   "mode": "exact",
+   "bytes": 393128,
+   "tokens": 282212,
+   "size": 27313,
+   "ratio": 14.393439021711274,
+   "zip_s": 18.0442351649981,
+   "unzip_s": 27.41063108301023,
+   "zip_wall_s": 18.659676659008255,
+   "unzip_wall_s": 27.991798531002132,
+   "model_load_s": [
+    0.615441494010156,
+    0.581167447991902
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 17.32573153800331,
+   "their_decomp_time_s": 27.955046599003254,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.430406656
+  },
+  "HDFS.log": {
+   "mode": "exact",
+   "bytes": 393189,
+   "tokens": 223194,
+   "size": 45887,
+   "ratio": 8.568635997123367,
+   "zip_s": 16.01406950398814,
+   "unzip_s": 23.61275628799922,
+   "zip_wall_s": 16.67066887099645,
+   "unzip_wall_s": 24.265204792987788,
+   "model_load_s": [
+    0.6565993670083117,
+    0.6524485049885698
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 15.317627053009346,
+   "their_decomp_time_s": 24.229757127992343,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.430406656
+  },
+  "HPC.log": {
+   "mode": "exact",
+   "bytes": 393214,
+   "tokens": 181062,
+   "size": 22478,
+   "ratio": 17.493282320491147,
+   "zip_s": 12.932808113022475,
+   "unzip_s": 18.66519821199472,
+   "zip_wall_s": 13.579200352018233,
+   "unzip_wall_s": 19.292802999989362,
+   "model_load_s": [
+    0.6463922389957588,
+    0.6276047879946418
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 12.28318598101032,
+   "their_decomp_time_s": 19.256450554006733,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.430406656
+  },
+  "Hadoop.log": {
+   "mode": "exact",
+   "bytes": 393107,
+   "tokens": 192394,
+   "size": 37801,
+   "ratio": 10.39938096875744,
+   "zip_s": 13.713513877039077,
+   "unzip_s": 21.582008477009367,
+   "zip_wall_s": 14.361748976021772,
+   "unzip_wall_s": 22.406626081006834,
+   "model_load_s": [
+    0.6482350989826955,
+    0.8246176039974671
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 13.05490188699332,
+   "their_decomp_time_s": 22.37006891000783,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.430406656
+  },
+  "HealthApp.log": {
+   "mode": "exact",
+   "bytes": 393169,
+   "tokens": 253362,
+   "size": 47160,
+   "ratio": 8.336916878710772,
+   "zip_s": 17.354551753989654,
+   "unzip_s": 26.011153357016155,
+   "zip_wall_s": 17.99464142799843,
+   "unzip_wall_s": 26.620435651013395,
+   "model_load_s": [
+    0.6400896740087774,
+    0.6092822939972393
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 16.621687347011175,
+   "their_decomp_time_s": 26.585309176007286,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "Linux.log": {
+   "mode": "exact",
+   "bytes": 393193,
+   "tokens": 196787,
+   "size": 26887,
+   "ratio": 14.623907464573957,
+   "zip_s": 13.081597045005765,
+   "unzip_s": 22.463830484019127,
+   "zip_wall_s": 13.726892825012328,
+   "unzip_wall_s": 23.047367742023198,
+   "model_load_s": [
+    0.6452957800065633,
+    0.5835372580040712
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 12.464199907000875,
+   "their_decomp_time_s": 23.00892617701902,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "Mac.log": {
+   "mode": "exact",
+   "bytes": 393107,
+   "tokens": 175081,
+   "size": 45991,
+   "ratio": 8.547476680220043,
+   "zip_s": 12.647468344017398,
+   "unzip_s": 20.80903532699449,
+   "zip_wall_s": 13.306983935995959,
+   "unzip_wall_s": 21.444002715987153,
+   "model_load_s": [
+    0.6595155919785611,
+    0.6349673889926635
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 11.999782970000524,
+   "their_decomp_time_s": 21.405339590011863,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "OpenSSH.log": {
+   "mode": "exact",
+   "bytes": 393170,
+   "tokens": 204019,
+   "size": 15869,
+   "ratio": 24.775978322515595,
+   "zip_s": 14.73057109999354,
+   "unzip_s": 21.50116407801397,
+   "zip_wall_s": 15.387566147983307,
+   "unzip_wall_s": 22.162204015010502,
+   "model_load_s": [
+    0.656995047989767,
+    0.6610399369965307
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 14.026271475013345,
+   "their_decomp_time_s": 22.123679562006146,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "OpenStack.log": {
+   "mode": "exact",
+   "bytes": 393206,
+   "tokens": 263031,
+   "size": 62409,
+   "ratio": 6.300469483568075,
+   "zip_s": 18.898366269975668,
+   "unzip_s": 29.074887638998916,
+   "zip_wall_s": 19.55064867498004,
+   "unzip_wall_s": 29.74678415499511,
+   "model_load_s": [
+    0.652282405004371,
+    0.6718965159961954
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 18.123877753998386,
+   "their_decomp_time_s": 29.709068687981926,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "Proxifier.log": {
+   "mode": "exact",
+   "bytes": 393170,
+   "tokens": 184546,
+   "size": 32414,
+   "ratio": 12.129635342753131,
+   "zip_s": 12.5368741209968,
+   "unzip_s": 19.390497477987083,
+   "zip_wall_s": 13.376634835003642,
+   "unzip_wall_s": 19.99787106300937,
+   "model_load_s": [
+    0.839760714006843,
+    0.6073735850222874
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 11.890733976004412,
+   "their_decomp_time_s": 19.960411513020517,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "Spark.log": {
+   "mode": "exact",
+   "bytes": 393146,
+   "tokens": 189138,
+   "size": 19480,
+   "ratio": 20.182032854209446,
+   "zip_s": 12.578257777000545,
+   "unzip_s": 18.287810981011717,
+   "zip_wall_s": 13.217387784010498,
+   "unzip_wall_s": 18.90015930100344,
+   "model_load_s": [
+    0.6391300070099533,
+    0.6123483199917246
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 11.95522204801091,
+   "their_decomp_time_s": 18.863936589012155,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "Thunderbird.log": {
+   "mode": "exact",
+   "bytes": 393059,
+   "tokens": 223783,
+   "size": 37816,
+   "ratio": 10.393986672308017,
+   "zip_s": 14.30961018698872,
+   "unzip_s": 24.396738328010542,
+   "zip_wall_s": 14.909696794988122,
+   "unzip_wall_s": 24.988579958997434,
+   "model_load_s": [
+    0.6000866079994012,
+    0.5918416309868917
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 13.668448276992422,
+   "their_decomp_time_s": 24.952002744015772,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  },
+  "Zookeeper.log": {
+   "mode": "exact",
+   "bytes": 393202,
+   "tokens": 211575,
+   "size": 26210,
+   "ratio": 15.001983975581838,
+   "zip_s": 13.388985300989589,
+   "unzip_s": 20.439276897988748,
+   "zip_wall_s": 13.971427482989384,
+   "unzip_wall_s": 21.027456748997793,
+   "model_load_s": [
+    0.5824421819997951,
+    0.5881798510090448
+   ],
+   "roundtrip": true,
+   "their_comp_time_s": 12.787959862995194,
+   "their_decomp_time_s": 20.990265383006772,
+   "slurm_job": "2680098",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 26.432503808
+  }
+ },
+ "load_s_jobs": {
+  "2680098": 8.714789838995785
+ },
+ "load_s": 8.714789838995785,
+ "slurm_job": [
+  "2680098"
+ ],
+ "ratio_gm": 12.96871064233733,
+ "ratio_pooled": 11.91126259183519,
+ "n_files": 14,
+ "n_files_set": 14,
+ "n_exact": 14,
+ "ratio_from": "all files",
+ "ratio_gm_exact": 12.96871064233733,
+ "zip_s_per_MB": 36.90978157185666,
+ "unzip_s_per_MB": 56.93565598172993,
+ "zip_s_per_GB": 36918.49636169566,
+ "unzip_s_per_GB": 56944.37077156892,
+ "roundtrip": true,
+ "tok_per_s_zip": 14686.867797258914,
+ "tok_per_s_unzip": 9521.082580404674,
+ "times_from": "all files, each zipped and unzipped",
+ "done": true
+}
