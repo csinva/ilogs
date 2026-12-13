@@ -12,7 +12,6 @@ CARDS = {
         "change ilogs made to it, with the measured effect of each on size and zip / unzip time.",
     "01_runs.html": "Figures: compression ratio against zip and unzip time per GB for every ilogs version, the classical "
         "compressors, the original gptzip loop and a plain vLLM coder (tables in report 01b).",
-    "01c_codex_plan.html": "Speedups beyond v19.9: choosing which segments need a language model, parallel gap decoding, and exact integer kernels, with held-out tests and a 10 MB tiebreaker.",
     "01b_plan.html": "Plan and handoff (state, next steps, sessions, how to run, the MacBook), every table behind report 01's "
         "figures, and the history of versions v2 to v16.",
     "../research/hutter_prize/reports/01_runs_hutter.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
