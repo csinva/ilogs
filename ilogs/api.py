@@ -70,10 +70,12 @@ MIN_FREE_GB = 12  # free GPU memory the coder needs (weights, kernels and a few 
 ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH"}
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
 # known-answer self-test, measured on H100 2026-12-12/13: coder -> (_identity: hash of its weights and its versions.py entry,
-# sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path). An
+# sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path, and for
+# coders with a per-archive n-gram mixture choice (nmix_probe) the same paths again with the mixture forced on). An
 # entry whose identity no longer matches (a version redefined) is ignored, and the self-test then checks the round trip only.
 SELFTEST = {
-    "ilogs-gpu-v20.3": ("e14407681ee0c5b8", ("845b6e212061bcf8", "81c456b773ce17f3", "4b850c23c0636e7d")),  # mixture off on this text
+    "ilogs-gpu-v20.3": ("e14407681ee0c5b8", ("845b6e212061bcf8", "81c456b773ce17f3", "4b850c23c0636e7d",  # probe: mixture off
+                                         "f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # forced = v20.2
     "ilogs-gpu-v20.2": ("b3546ae8a853aff4", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # = v20.1 bytes
     "ilogs-gpu-v20.1": ("db18b75b90ad3a1a", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),
     "ilogs-gpu-v20": ("cd886ed225400700", ("f9ffc32a8fc03755", "718dcf887c15d217")),
@@ -232,6 +234,8 @@ def _selftest(name, coder, opts):
     base = {k: v for k, v in opts.items() if k != "size_tiers"}  # each size tier forced (its bytes do not depend on the
     variants = [dict(base, size_tiers=[(1 << 62, t)]) for _, t in sorted(opts.get("size_tiers") or [], key=lambda x: x[0])]
     variants.append(base)  # limit), then the default path that the largest inputs take
+    if base.get("nmix_probe"):  # a per-archive mixture choice may drop the n-gram mixture on this text: code every path
+        variants += [dict(o, nmix_probe=False) for o in list(variants)]  # again with the mixture forced on
     got = []
     for o in variants:  # each archive path: the small-input tier, and the default path that larger inputs take
         blob = gb_archive.compress_archive(coder, [text], **o)
