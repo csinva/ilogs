@@ -1,7 +1,7 @@
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/logo_dark.svg">
-  <img src="docs/logo.svg" width="239" alt="ilogs">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/logo_dark.svg">
+  <img src=".github/logo.svg" width="239" alt="ilogs">
 </picture>
 </p>
 <p align="center">
@@ -13,12 +13,11 @@
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">
   <img src="https://img.shields.io/badge/python-%E2%89%A53.11-blue">
   <img src="https://img.shields.io/badge/torch-%E2%89%A52.5-blue">
-  <img src="https://img.shields.io/badge/GPU-vLLM%200.31-orange">
-  <img src="https://img.shields.io/badge/status-early%20research-orange">
+  <img src="https://img.shields.io/badge/status-Early%20research-orange">
 </p>
 
 <!-- user-written:start (the user's own text: agents must not edit, reword, move or delete anything up to user-written:end) -->
-We will soon be swamped with agent logs, like agent traces recording how swarms coded/secured our software or the mistakes they made along the way (ex. the HF incident produced [petabytes](https://x.com/sama/status/2103567198690349362) of logs). This project aims to help (1) store, (2) screen, and (3) monitor those logs. We are pretty early in this project, so we're still on step 1: compressing massive text logs.
+We will soon be swamped with agent logs, like agent traces recording how swarms coded/secured our software or the mistakes they made along the way (ex. the HF incident produced [petabytes](https://x.com/sama/status/2103567198690349362) of logs). This project aims to help (1) store, (2) screen, and (3) monitor those logs. We're pretty early in this project, so we're still on step 1: compressing massive text logs!
 
 # Step 1: Compression
 <!-- user-written:end -->
@@ -31,7 +30,7 @@ on likely tokens, so the more predictable the logs, the smaller the file. Result
   trained dictionary, PPMd, xz, brotli, gzip), 1.68x on geometric mean.
 - **Speed:** on one H100, Qwen3-0.6B with vLLM zips 1 GB in 2.0 h and unzips it in 27 h; on the whole Loghub files it reaches
   ratio 20.8, 1.4x to 2.7x zstd -22's. On CPU ilogs takes days per GB, so speed is the main open problem.
-- **How it works:** [report 00](https://csinva.io/ilogs/reports/00_overview.html) describes the coding loop and what ilogs changes from
+- **How it works:** [report 00](https://csinva.io/ilogs/reports/00_blog_post.html) describes the coding loop and what ilogs changes from
   [gptzip](https://github.com/jxmorris12/gptzip).
 
 ## Quickstart
