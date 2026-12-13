@@ -875,33 +875,17 @@ def mac_tufazip():
 
 def mac_v05():
     """{segment: {part: (ratio or None, zip s/GB, unzip s/GB, round trip, forward-only zip s/GB)}}: ilogs-v0.5's recipe (stock
-    Qwen3-0.6B-Base, all segments batched) in PyTorch on MPS (xplat/mac_v05.py: <part>_<seg>.json, plus <part>_<seg>_ratio.json with
-    the whole set's forward ratio). Zip time is the decode-path zip: a one-shot forward on MPS is not batch-invariant, so only archives
-    zipped on the decode path round-trip. Ratio: summary.json's mac_ratio_v1layout (the Mac's code lengths in ilogs-gpu-v1's
-    container) when present, else None and fig1_mac takes the H100 point's; the Mac's own container (4-byte counts and a 5-byte
-    flush per segment) costs about 4%, so its ratio_forward_all is not used."""
-    acc, v1l = {}, {}
-    if (MAC_V05 / "summary.json").exists():
-        for row in json.load(open(MAC_V05 / "summary.json")).get("rows", []):
-            for p, v in row.get("parts", {}).items():
-                if v.get("mac_ratio_v1layout"):
-                    v1l[(row["segment"], p)] = v["mac_ratio_v1layout"]
-    for f in sorted(MAC_V05.glob("*.json")) if MAC_V05.exists() else []:
-        try:
-            g = json.load(open(f))
-        except ValueError:  # a file still being written
-            continue
-        m = re.match(r"(\w+?)_(\d+)(_ratio)?$", f.stem)
-        p, sg = g.get("part") or (m and m[1]), g.get("segment") or (m and int(m[2]))
-        if p in PARTS and sg:
-            d = acc.setdefault((int(sg), p), {})
-            d.update({k: v for k, v in g.items() if v is not None and (k not in d or not (m and m[3]))})  # the main file's times win
+    Qwen3-0.6B-Base, all segments batched) in PyTorch on MPS, from xplat's mac_v05/summary.json (xplat/mac_v05_summary.py). Zip is the
+    decode-path zip: a one-shot forward on MPS is not batch-invariant, so only archives zipped on the decode path round-trip. Ratio: the
+    Mac's code lengths in ilogs-gpu-v1's container (mac_ratio_v1layout) when present, else None and fig1_mac takes the H100 point's."""
     out = {}
-    for (sg, p), g in acc.items():
-        z, u = g.get("zip_decodepath_s_per_GB"), g.get("unzip_s_per_GB")
-        if z and u and g.get("groups_measured"):
-            out.setdefault(sg, {})[p] = (v1l.get((sg, p)), z, u, bool(g.get("roundtrip")),
-                                         g.get("zip_forward_all_s_per_GB") or g.get("zip_s_per_GB"))
+    f = MAC_V05 / "summary.json"
+    for row in (json.load(open(f)).get("rows", []) if f.exists() else []):
+        for p, v in row.get("parts", {}).items():
+            z, u = v.get("mac_zip_decodepath_h_per_GB"), v.get("mac_unzip_h_per_GB")
+            if p in PARTS and z and u:
+                out.setdefault(int(row["segment"]), {})[p] = (v.get("mac_ratio_v1layout"), z * 3600, u * 3600, bool(v.get("mac_roundtrip_decodepath")),
+                                                             (v.get("mac_zip_forward_h_per_GB") or 0) * 3600)
     return out
 
 
@@ -951,7 +935,7 @@ def fig1_mac(pts):
             fw = sum(PART_W[p] * d[p][4] for p in PARTS) / sum(PART_W.values())
             v05_fw.append(fw)
             tip = (f"Mac ({MAC_HW}), ilogs-v0.5's recipe in PyTorch on Metal (stock Qwen3-0.6B-Base, bf16, all segments batched; not vLLM; zip on the decode path, a one-shot forward alone: {fmt(fw)} per GB), {lab}: "
-                   f"ratio {r:.2f}" + (", the Mac's own" if own else ", the H100 point's (the Mac's ratio in v1's container is still to come)")
+                   f"ratio {r:.2f}" + (", the Mac's own (its code lengths in v1's container)" if own else ", the H100 point's (the Mac's ratio in v1's container is still to come)")
                    + f", zip about {fmt(z)} and unzip about {fmt(u)} per GB (H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])})"
                    + ("; " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS) if own else ""))
             mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip, glabel=FIG1_GLABEL_MAC["gpu"], gany=True, lpos="below", noleader=True))  # label at a free point of the curve, below it; no leader line
@@ -990,14 +974,12 @@ def fig1_mac(pts):
             " ilogs-v0.5: the same recipe (stock Qwen3-0.6B-Base, every segment batched) in PyTorch on MPS, not vLLM, in bf16 instead of FP8; "
             "float arithmetic, so its archives are not byte-identical to the H100&rsquo;s; zip on the decode path, since a one-shot forward on MPS is not batch-invariant "
             f"(its archives do not decode; the forward alone would take {fmt(min(v05_fw))} to {fmt(max(v05_fw))} per GB); ratios: "
-            + ("the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container." if all(v05_own) else "the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container where measured, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else
+            + ("the Mac&rsquo;s own, its code lengths in ilogs-gpu-v1&rsquo;s container (within 1% of the H100&rsquo;s)." if all(v05_own) else "the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container where measured, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else
                "the H100 point&rsquo;s at the same segment length (the Mac&rsquo;s own test container costs about 4%, with 4-byte counts and a 5-byte flush per segment; its ratios in ilogs-gpu-v1&rsquo;s layout are still to come)."))
-    NAME = {"gptzipb": "gptzip, batched", "tufazip": "tufazip", "nacrith": "Nacrith", "finezip": "FineZip", "cmix": "cmix", "nncp": "NNCP", "ts_zip": "ts_zip", "trace": "TRACE", "statesmix": "StateSMix", "lstmcompress": "lstm-compress"}  # H100-only series named in the caption
+    NAME = {"gptzipb": "batched gptzip", "tufazip": "tufazip", "nacrith": "Nacrith", "finezip": "FineZip", "cmix": "cmix", "nncp": "NNCP", "ts_zip": "ts_zip", "trace": "TRACE", "statesmix": "StateSMix", "lstmcompress": "lstm-compress"}  # H100-only series named in the caption
     absent = [NAME.get(k, k) for k in dict.fromkeys(p["src"][0] for p in pts if p.get("src"))
               if k not in {q["src"][0] for q in mpts if q.get("src")} and k not in ("v197lgb", "v197sgb", "gpu")]
-    if absent and tz_stop and "tufazip" in absent:
-        absent[absent.index("tufazip")] = "tufazip, which MPS cannot run"
-    absent = [a for a in absent if not (a == "tufazip" and "tufazip" in pend)]
+    absent = [a for a in absent if a != "tufazip"]  # tufazip has its own sentence (not runnable on MPS) or a pending entry
     tzs = (" tufazip: not runnable on the Mac (MPS lacks a deterministic embedding backward, which its online training needs because the decoder "
            "replays the same weight updates; xplat/results/mac_tufazip/status.json)." if tz_stop else "" if len(tz) < len(PARTS) else
            " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "
@@ -1005,7 +987,7 @@ def fig1_mac(pts):
     meas = "; ".join(f"{nm} {', '.join(f'{k} at {K(ss)}' for k, D in (('zipped', zp), ('unzipped', unz)) if (ss := segs(m, D)))}"
                      for m, nm in (("s", "short-window model"), ("l", "long-window model (solid line to the short-window model at 8K)"))
                      if segs(m, zp) or segs(m, unz)) or "none measured yet"
-    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "every method of the panel above" + (f" but {' and '.join(absent)}" if absent else "") + (" (those not yet measured are listed at the end)" if pend else "") + ', on the same axes. '
+    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "the methods of the panel above that have a Mac run" + (f" (not run on the Mac: {', '.join(absent)}" + ("; tufazip cannot run on MPS" if tz_stop else "") + ")" if absent or tz_stop else "") + (", plus the pending ones listed at the end" if pend else "") + ', on the same axes. '
            f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
            f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
            f'(the Mac sampled one chunk per part).{tzs}{v05s} ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets: {meas}; '
