@@ -50,17 +50,22 @@ import ilogs
 blob = ilogs.compress(open("large_text.txt", "rb").read())
 assert ilogs.decompress(blob) == open("large_text.txt", "rb").read()
 ilogs.compress_file("large_text.txt")        # large_text.txt.ilog; any size, streamed in 1 GB frames
-ilogs.decompress_file("large_text.txt.ilog")
+ilogs.decompress_file("large_text.txt.ilog", progress=lambda done, total: print(done, total))
 ```
 
-- **Lossless and checked.** Every frame stores its length and CRC32, and decompress verifies both. Bytes that are not UTF-8 are
-  patched around; binary input and tiny inputs fall back to xz when it is smaller.
+The CLI draws a progress bar on stderr when it is a terminal (`-q` turns it off); in Python, pass `progress=`.
+
+- **Lossless and checked.** Every frame stores its length and CRC32, and decompress verifies both. Text with a few bytes that are not
+  UTF-8 (up to 5%: stray binary, Latin-1, database files of text) is coded by the model with those bytes written as
+  private-use characters; mostly binary input (executables, compressed data, UTF-16, legacy CJK encodings) and tiny inputs
+  go to xz, which codes them better.
 - **Safe on new machines.** `ilogs --doctor` checks versions, the C compiler Triton needs, the GPU, the weights, and runs a
   self-test: the coder must reproduce a known archive on first load on each machine setup, or ilogs refuses to run.
   `verify=True` / `--verify` decodes each archive before writing it (it costs a decode; always on with `--rm`). Archives
   record the weight and tokenizer hashes and the writer's environment (`ilogs -l -v`), so a mismatched install fails at once. `ILOGS_*` research flags, which can change archive bytes, are refused unless
-  `ILOGS_RESEARCH=1`. Several processes can share one GPU (each needs about 8 GB); `ILOGS_GPU_GB` caps one process's KV
-  cache (same bytes).
+  `ILOGS_RESEARCH=1`. Several processes can share one GPU (each needs about 8 GB; `multiprocessing` workers take a
+  smaller share by default); `ILOGS_GPU_GB` caps one process's KV cache (same bytes). Zipping 1 GB uses about 33 GB of host
+  memory, unzipping about 40 GB.
 - **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v20.2`, `ilogs/versions.py`), and
   decompress loads that coder.
 - **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a

@@ -22,6 +22,11 @@ Format 2 (read only): MAGIC | u8 format (2) | u8 len(coder) | coder name (ascii)
   mode 2 (stored): the raw bytes (format 3; when no coder makes them smaller, e.g. inputs of a few bytes)
   mode 3 (lzma2): the raw bytes as a raw LZMA2 stream (format 3; preset 9e, no xz container: the frame's own length and
          CRC32 check it), used where format 2 used mode 1
+xz pick (archive option xz_pick, a coder version's choice; no format change): a text frame of at least SMALL bytes is also
+coded with raw LZMA2 9e, in background threads while the model codes it, and becomes a mode-3 frame when that is smaller than
+the model frame. Frames up to XZ_SAMPLE bytes are compared exactly. Larger frames first code a fixed strided sample (16 windows
+of 64 KiB); the whole-frame LZMA2 run (started at once, abandoned otherwise) is waited for only when the sample's xz ratio is
+at least XZ_COMMIT x the model frame's ratio, and kept only when it is smaller. The choice depends on sizes only (deterministic).
 A frame holds at most FRAME bytes, cut after a newline, so memory stays bounded and a 1 GB log is one frame, the size the
 benchmarks measure. decompress checks every frame's length and CRC32, and checks the weight and tokenizer hashes before it
 starts the model, so a mismatched install fails at once with a clear message instead of after a long decode.
@@ -45,6 +50,7 @@ import lzma
 import os
 import re
 import shutil
+import stat
 import struct
 import sys
 import threading
@@ -65,7 +71,11 @@ OLD_SUFFIXES = (".ilg",)
 DEFAULT_CODER = "ilogs-gpu-v20.2"
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
-MAX_PATCH = 0.01  # a frame with more non-UTF-8 bytes than this fraction goes to xz
+MAX_PUA = 0.05  # a frame with more non-UTF-8 bytes than this fraction goes to xz (binaries, legacy CJK encodings, UTF-16)
+XZ_SAMPLE = (16, 64 << 10)  # xz pick: windows x bytes of the strided sample (frames up to 1 MiB: the whole frame, exact)
+XZ_COMMIT = 0.85  # xz pick: wait for the whole-frame LZMA2 run when sample xz ratio >= this x model ratio (sample/whole xz
+#                   ratio: median 0.9 on the DEV type panel, since 64 KiB windows lack the history the whole frame has)
+API_OPTS = ("xz_pick",)  # archive options the API reads itself (not passed to gb_archive)
 MIN_FREE_GB = 12  # free GPU memory the coder needs (weights, kernels and a few hundred KV slots)
 ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH", "ILOGS_GPU_GB"}  # ILOGS_GPU_GB: cap on this process's KV cache (same bytes)
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
@@ -83,7 +93,8 @@ SELFTEST = {
     "ilogs-gpu-v19.10": ("ecf513a699ac4b83", ("360f0fb2067fa48d", "0b78c4e1c2b4eb60")),
     "ilogs-gpu-v19.9": ("009a005ac70c30b4", ("0b78c4e1c2b4eb60",)),
 }
-MODEL, XZ, STORED, LZMA2 = 0, 1, 2, 3
+MODEL, XZ, STORED, LZMA2, MODEL_PUA = 0, 1, 2, 3, 4  # MODEL_PUA: model frame of the PUA text of non-UTF-8 data (_pua)
+MODELS = (MODEL, MODEL_PUA)
 _L2 = [{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME}]
 
 
@@ -232,7 +243,7 @@ def _selftest(name, coder, opts):
     if _cache("selftest.json").get(key) == "ok":
         return
     text = _selftest_text()
-    base = {k: v for k, v in opts.items() if k != "size_tiers"}  # each size tier forced (its bytes do not depend on the
+    base = {k: v for k, v in opts.items() if k != "size_tiers" and k not in API_OPTS}  # each size tier forced (its bytes do not depend on the
     variants = [dict(base, size_tiers=[(1 << 62, t)]) for _, t in sorted(opts.get("size_tiers") or [], key=lambda x: x[0])]
     variants.append(base)  # limit), then the default path that the largest inputs take
     if base.get("nmix_probe"):  # a per-archive mixture choice may drop the n-gram mixture on this text: code every path
@@ -288,9 +299,13 @@ def _coder(name):
         free = torch.cuda.mem_get_info()[0] / 2**30  # KV slots are not part of the archive bytes: fit them to this GPU
         if free < MIN_FREE_GB:
             raise RuntimeError(f"ilogs needs about {MIN_FREE_GB} GB of free GPU memory; {free:.1f} GB is free on "
-                               f"{torch.cuda.get_device_name()} (pick another GPU with CUDA_VISIBLE_DEVICES)")
+                               f"{torch.cuda.get_device_name()} (pick another GPU with CUDA_VISIBLE_DEVICES, or give each "
+                               f"ilogs process on this GPU less memory with ILOGS_GPU_GB=8)")
         total = torch.cuda.mem_get_info()[1] / 2**30
+        import multiprocessing
         share = 0.6 if free > 0.9 * total else 0.4  # another process holds memory on this GPU: leave room for more
+        if multiprocessing.current_process().name != "MainProcess":
+            share = 0.25  # a worker of a pool: its siblings load their own coders on this GPU next
         cap = float(os.environ.get("ILOGS_GPU_GB") or kw.get("kv_gb", 40.0))
         kw["kv_gb"] = max(2.0, min(float(kw.get("kv_gb", 40.0)), cap, share * free) * _kv_scale[0])
         coder, opts = EngineCoder(str(model), **kw), dict(v.get("archive", {}))
@@ -325,12 +340,53 @@ class _gpu_lock:
             self.f.close()  # releases the lock
 
 
+class _Progress:
+    """Calls cb(done_bytes, total_bytes or None) at the start, after each frame and, inside a model frame, from the
+    engine's token counts (coder.progress, when the engine reports them); never goes backwards."""
+
+    def __init__(self, cb, total):
+        self.cb, self.total, self.base, self.n, self.last = cb, total, 0, 0, -1
+        self.report(0)
+
+    def report(self, done):
+        if done > self.last:
+            self.last = done
+            self.cb(done, self.total)
+
+    def frame(self, n):
+        self.n = n
+
+    def inner(self, done, total):  # the engine's (tokens coded, tokens in this coding pass)
+        if total:
+            self.report(self.base + int(self.n * min(1.0, done / total)))
+
+    def frame_done(self):
+        self.base += self.n
+        self.n = 0
+        self.report(self.base)
+
+
+def _set_hook(coder, fn):
+    try:
+        coder.progress = fn  # read by the engine's coding loops (host-side token counts; bytes do not change)
+    except AttributeError:  # a coder without the hook: progress per frame only
+        pass
+
+
+_prog = threading.local()  # the _Progress of the call running on this thread (None: no callback)
+
+
 def _model_call(name, fn):
     with _lock:
         for attempt in range(3):
             try:
                 coder, opts = _coder(name)  # inside the try: loading and the self-test can run out of GPU memory too
-                return fn(coder, opts)
+                p = getattr(_prog, "p", None)
+                _set_hook(coder, p.inner if p else None)
+                try:
+                    return fn(coder, opts)
+                finally:
+                    _set_hook(coder, None)
             except ValueError as e:
                 if "does not survive tokenization" not in str(e):
                     _drop()
@@ -378,28 +434,29 @@ def _read(f, n):
     return b
 
 
-def _split(data):
-    """(UTF-8 text, patches [(char offset in text, bytes)]) of data, or None when too much of it is not UTF-8."""
-    try:
-        return data.decode("utf-8"), []
-    except UnicodeDecodeError:
-        pass
+_PUA_IN = re.compile("[\ue080-\ue0ff\udc80-\udcff]")
+_PUA_OUT = re.compile("[\ue080-\ue0ff]")
+
+
+def _pua(data):
+    """(text, number of non-UTF-8 bytes) of data that is not valid UTF-8: each byte b outside valid UTF-8 (always 0x80-0xFF)
+    becomes the private-use character U+E000+b, and characters already in U+E080-U+E0FF become the PUA characters of their
+    three UTF-8 bytes, so _unpua inverts it exactly. The model codes such text far better than patched-out bytes."""
     s = data.decode("utf-8", "surrogateescape")
-    parts, patches, last, removed, nbad = [], [], 0, 0, 0
-    for m in _BAD.finditer(s):
-        raw = m.group().encode("utf-8", "surrogateescape")
-        nbad += len(raw)
-        parts.append(s[last:m.start()])
-        patches.append((m.start() - removed, raw))
-        removed += m.end() - m.start()
-        last = m.end()
-    if nbad > MAX_PATCH * len(data):
-        return None
-    parts.append(s[last:])
-    return "".join(parts), patches
+    nbad = [0]
+
+    def sub(m):
+        c = m.group()
+        nbad[0] += c >= "\udc80" and c <= "\udcff"
+        return "".join(chr(0xE000 + b) for b in c.encode("utf-8", "surrogateescape"))
+    return _PUA_IN.sub(sub, s), nbad[0]
 
 
-def _join(text, patches):
+def _unpua(text):
+    return _PUA_OUT.sub(lambda m: chr(0xDC00 + ord(m.group()) - 0xE000), text).encode("utf-8", "surrogateescape")
+
+
+def _join(text, patches):  # reads model frames of earlier writers, which cut non-UTF-8 bytes out as patches
     out, last = [], 0
     for off, raw in patches:
         if not last <= off <= len(text):
@@ -417,6 +474,66 @@ def _xz(data):
     return (LZMA2, p) if len(p) < len(data) else (STORED, bytes(data))
 
 
+class _XzJob:
+    """raw LZMA2 9e of data in a daemon thread (lzma releases the GIL), fed in 4 MiB pieces so stop() can abandon it;
+    result() is the payload, or None when stopped or failed"""
+
+    def __init__(self, data):
+        self.data, self.out, self.halt = data, None, threading.Event()
+        self.t = threading.Thread(target=self._run, daemon=True)
+        self.t.start()
+
+    def _run(self):
+        try:
+            c, parts, mv = lzma.LZMACompressor(lzma.FORMAT_RAW, filters=_L2), [], memoryview(self.data)
+            for i in range(0, len(mv), 4 << 20):
+                if self.halt.is_set():
+                    return
+                parts.append(c.compress(mv[i:i + (4 << 20)]))
+            parts.append(c.flush())
+            self.out = b"".join(parts)
+        except (MemoryError, lzma.LZMAError):
+            self.out = None
+
+    def result(self):
+        self.t.join()
+        return self.out
+
+    def stop(self):
+        self.halt.set()
+
+
+last_xz_pick = {}  # diagnostics of the last xz pick (bytes, model / xz payload bytes, sample ratio, picked)
+
+
+def _xz_sample(data):
+    """XZ_SAMPLE windows at evenly spaced offsets, concatenated (None when the frame is no larger than the sample)"""
+    k, w = XZ_SAMPLE
+    n = len(data)
+    if n <= k * w:
+        return None
+    return b"".join(data[i * (n - w) // (k - 1):i * (n - w) // (k - 1) + w] for i in range(k))
+
+
+def _xz_pick(data, payload, jobs):
+    """(mode, payload) of the xz pick: the LZMA2 frame when it was waited for and is smaller than the model payload, else None"""
+    full, sample, s = jobs
+    st = last_xz_pick
+    st.clear()
+    st.update(bytes=len(data), model=len(payload))
+    if sample is not None:
+        z = sample.result()
+        st["sample_ratio"] = len(s) / len(z) if z else None
+        if not z or len(s) * len(payload) < XZ_COMMIT * len(z) * len(data):  # sample ratio < XZ_COMMIT x model ratio
+            return None
+    x = full.result()
+    st["xz"] = None if x is None else len(x)
+    if x is None or len(x) >= len(payload):
+        return None
+    st["picked"] = True
+    return (LZMA2, x) if len(x) < len(data) else (STORED, bytes(data))
+
+
 def _meta(f):
     """(weights sha8, tokenizer sha8, writer environment) at the start of a model payload"""
     w, t = _read(f, 8), _read(f, 8)
@@ -426,26 +543,41 @@ def _meta(f):
 
 def _encode(data, name, verify):
     """(mode, payload) of one frame."""
-    sp = _split(data) if data else None
-    if sp is None:
+    if not data:
         return _xz(data)
-    text, patches = sp
-    rec = bytearray()
-    prev = 0
-    for off, raw in patches:
-        rec += _varint(off - prev) + _varint(len(raw)) + raw
-        prev = off
+    try:
+        text, mode = data.decode("utf-8"), MODEL
+    except UnicodeDecodeError:
+        text, nbad = _pua(data)
+        if nbad > MAX_PUA * len(data):
+            return _xz(data)
+        mode = MODEL_PUA
+    jobs = None
+    if len(data) >= SMALL and _model_call(name, lambda c, o: o.get("xz_pick")):
+        s = _xz_sample(data)
+        jobs = (_XzJob(data), None if s is None else _XzJob(s), s)
+    try:
+        return _encode_model(data, name, verify, text, mode, jobs)
+    finally:
+        if jobs:
+            jobs[0].stop()  # no-op when it finished; else abandons the whole-frame LZMA2 run
+            if jobs[1] is not None:
+                jobs[1].stop()
+
+
+def _encode_model(data, name, verify, text, mode, jobs):
     from . import gb_archive
     try:
-        arch = _model_call(name, lambda c, o: gb_archive.compress_archive(c, [text], **o))
+        arch = _model_call(name, lambda c, o: gb_archive.compress_archive(c, [text], **{k: v for k, v in o.items()
+                                                                                      if k not in API_OPTS}))
     except ValueError as e:
         if "does not survive tokenization" not in str(e):
             raise
         return _xz(data)
     w, t = _ids(name)
     env = _env_text().encode("ascii", "replace")
-    payload = w + t + _varint(len(env)) + env + _varint(len(patches)) + bytes(rec) + arch
-    if verify and _decode(MODEL, payload, name, len(data)) != data:
+    payload = w + t + _varint(len(env)) + env + _varint(0) + arch  # 0: no patches (readers keep them for older archives)
+    if verify and _decode(mode, payload, name, len(data)) != data:
         _drop()
         raise RuntimeError("ilogs: the archive did not decode back to the input on this machine (engine fault); nothing "
                            "was written. Run `ilogs --doctor` and please report this setup")
@@ -453,7 +585,11 @@ def _encode(data, name, verify):
         x = _xz(data)
         if len(x[1]) < len(payload):
             return x
-    return MODEL, payload
+    if jobs:
+        x = _xz_pick(data, payload, jobs)
+        if x is not None:
+            return x
+    return mode, payload
 
 
 def _decode(mode, payload, name, n):
@@ -465,7 +601,7 @@ def _decode(mode, payload, name, n):
             raise FormatError(f"corrupted ilogs archive (xz frame: {e})") from None
     if mode == STORED:
         return bytes(payload)
-    if mode != MODEL:
+    if mode not in MODELS:
         raise FormatError(f"unknown frame mode {mode} (a newer ilogs?)")
     f = io.BytesIO(payload)
     w, t, env = _meta(f)
@@ -479,6 +615,10 @@ def _decode(mode, payload, name, n):
         patches.append((off, _read(f, _read_varint(f))))
     from . import gb_archive
     (text,) = _model_call(name, lambda c, o: gb_archive.decompress_archive(c, payload[f.tell():]))
+    if mode == MODEL_PUA:
+        if patches:
+            raise FormatError("corrupted ilogs archive (patches in a PUA frame)")
+        return _unpua(text)
     return _join(text, patches)
 
 
@@ -486,17 +626,21 @@ def _frame(data, mode, payload):
     return bytes([mode]) + _varint(len(data)) + struct.pack("<I", zlib.crc32(data)) + _varint(len(payload)), payload
 
 
-def _write_frames(w, chunks, name, verify):
+def _write_frames(w, chunks, name, verify, prog=None):
     """header + every frame of chunks ((bytes, last) pairs, at least one); the header waits for the first frame, so a
     one-frame input coded without the model gets coder id 0 (no name). Returns the raw bytes written."""
     total = 0
     for i, (data, last) in enumerate(chunks):
+        if prog:
+            prog.frame(len(data))
         mode, payload = _encode(data, name, verify)
         if i == 0:
-            w.write(_header(None if last and mode != MODEL else name))
+            w.write(_header(None if last and mode not in MODELS else name))
         for b in _frame(data, mode, payload):
             w.write(b)
         total += len(data)
+        if prog:
+            prog.frame_done()
     return total
 
 
@@ -537,7 +681,7 @@ def _frames(f, skip=False):
         k = _read_varint(f)
         if skip:
             start = f.tell()
-            meta = _meta(f) if m[0] == MODEL else None
+            meta = _meta(f) if m[0] in MODELS else None
             f.seek(start + k)
             yield m[0], n, crc, meta
         else:
@@ -580,15 +724,45 @@ def _chunks_last(r):
         tail = buf[cut:]
 
 
-def _decompress_stream(r, w):
+def _decompress_stream(r, w, prog=None):
     name = _read_header(r)
     for mode, n, crc, payload in _frames(r):
-        if mode == MODEL and name is None:
+        if mode in MODELS and name is None:
             raise FormatError("corrupted ilogs archive (model frame without a coder)")
+        if prog:
+            prog.frame(n)
         data = _decode(mode, payload, name, n)
         if len(data) != n or zlib.crc32(data) != crc:
             raise FormatError("ilogs archive check failed (length or CRC32 of the decoded data)")
         w.write(data)
+        if prog:
+            prog.frame_done()
+
+
+def _raw_total(f):
+    """the decoded size of a seekable archive (from its frame headers), or None; f is left where it was"""
+    start = f.tell()
+    try:
+        _read_header(f)
+        return sum(n for _, n, _, _ in _frames(f, skip=True))
+    except (OSError, ValueError):  # a damaged archive: the decode reports it
+        return None
+    finally:
+        f.seek(start)
+
+
+class _progress_on:
+    """with _progress_on(cb, total) as p: p is the _Progress (or None without cb), visible to _model_call"""
+
+    def __init__(self, cb, total):
+        self.p = _Progress(cb, total) if cb else None
+
+    def __enter__(self):
+        self.prev, _prog.p = getattr(_prog, "p", None), self.p
+        return self.p
+
+    def __exit__(self, *e):
+        _prog.p = self.prev
 
 
 _IDS = {v: k for k, v in CODER_IDS.items()}
@@ -606,19 +780,23 @@ def _header(name):
 
 
 # --------------------------------------------------------------------------- public API
-def compress(data, *, coder=DEFAULT_CODER, verify=False):
+def compress(data, *, coder=DEFAULT_CODER, verify=False, progress=None):
     """Compress bytes (or a str, taken as UTF-8) losslessly; returns the archive. verify=True decodes each frame before
-    returning (it costs a decode), so a faulty engine raises instead of handing out an unreadable archive."""
+    returning (it costs a decode), so a faulty engine raises instead of handing out an unreadable archive. progress: an
+    optional callable(done_bytes, total_bytes), called as the input is coded (the CLI draws its progress bar with it)."""
     data = data.encode("utf-8") if isinstance(data, str) else bytes(data)
     w = io.BytesIO()
-    _write_frames(w, _chunks_last(io.BytesIO(data)), coder, bool(verify))
+    with _progress_on(progress, len(data)) as p:
+        _write_frames(w, _chunks_last(io.BytesIO(data)), coder, bool(verify), p)
     return w.getvalue()
 
 
-def decompress(blob):
-    """The exact bytes compress() was given (checked against the archive's lengths and CRC32s)."""
-    w = io.BytesIO()
-    _decompress_stream(io.BytesIO(bytes(blob)), w)
+def decompress(blob, *, progress=None):
+    """The exact bytes compress() was given (checked against the archive's lengths and CRC32s). progress: as in
+    compress(), counting decoded bytes."""
+    r, w = io.BytesIO(bytes(blob)), io.BytesIO()
+    with _progress_on(progress, progress and _raw_total(r)) as p:
+        _decompress_stream(r, w, p)
     return w.getvalue()
 
 
@@ -630,6 +808,12 @@ def _replace(tmp, dst, src=None):
     os.replace(tmp, dst)
 
 
+def _size(f):
+    """the size of a regular file, else None (pipes, devices)"""
+    st = os.fstat(f.fileno())
+    return st.st_size if stat.S_ISREG(st.st_mode) else None
+
+
 def _out(src, dst, force, default):
     dst = Path(dst) if dst is not None else default
     if dst.exists() and not force:
@@ -637,14 +821,15 @@ def _out(src, dst, force, default):
     return dst
 
 
-def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=False):
-    """Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst. verify as in compress()."""
+def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=False, progress=None):
+    """Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst. verify and progress as in
+    compress()."""
     src = Path(src)
     dst = _out(src, dst, force, Path(str(src) + SUFFIX))
     tmp = dst.with_name(dst.name + ".part")
     try:
-        with open(src, "rb") as r, open(tmp, "wb") as w:
-            _write_frames(w, _chunks_last(r), coder, bool(verify))
+        with open(src, "rb") as r, open(tmp, "wb") as w, _progress_on(progress, _size(r)) as p:
+            _write_frames(w, _chunks_last(r), coder, bool(verify), p)
             w.flush()
             os.fsync(w.fileno())
         _replace(tmp, dst, src)
@@ -653,16 +838,17 @@ def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=Fal
     return dst
 
 
-def decompress_file(src, dst=None, *, force=False):
-    """Decompress a file to dst (default: src without ".ilog", or the older ".ilg"); returns dst."""
+def decompress_file(src, dst=None, *, force=False, progress=None):
+    """Decompress a file to dst (default: src without ".ilog", or the older ".ilg"); returns dst. progress as in
+    decompress()."""
     src = Path(src)
     if dst is None and src.suffix != SUFFIX and src.suffix not in OLD_SUFFIXES:
         raise ValueError(f"{src} does not end in {SUFFIX}; pass dst")
     dst = _out(src, dst, force, src.with_suffix(""))
     tmp = dst.with_name(dst.name + ".part")
     try:
-        with open(src, "rb") as r, open(tmp, "wb") as w:
-            _decompress_stream(r, w)
+        with open(src, "rb") as r, open(tmp, "wb") as w, _progress_on(progress, progress and _raw_total(r)) as p:
+            _decompress_stream(r, w, p)
             w.flush()
             os.fsync(w.fileno())
         _replace(tmp, dst, src)
@@ -681,7 +867,7 @@ def info(archive):
         size = f.seek(0, 2)
     raw = sum(n for _, n, _, _ in fr)
     metas = [m for _, _, _, m in fr if m]
-    return dict(coder=name, frames=len(fr), modes=sorted({("model", "xz", "stored", "xz")[m] if m < 4 else m for m, _, _, _ in fr}),
+    return dict(coder=name, frames=len(fr), modes=sorted({("model", "xz", "stored", "xz", "model")[m] if m < 5 else m for m, _, _, _ in fr}),
                 raw_bytes=raw, archive_bytes=size, ratio=round(raw / size, 3) if size else 0.0,
                 weights=sorted({m[0].hex() for m in metas}), tokenizer=sorted({m[1].hex() for m in metas}),
                 written_by=sorted({m[2] for m in metas}))
