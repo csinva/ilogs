@@ -1192,6 +1192,9 @@ for _n, _d in (("p13", "prn13"), ("p12", "prn12")):
     VERSIONS[f"ilogs-gpu-v20-{_n}-cand"] = dict(
         VERSIONS["ilogs-gpu-v19.10"], model=f"/data20/chandan.singh/runs/lp03_ft/{_d}_heal/merged",
         coder=dict(VERSIONS["ilogs-gpu-v19.10"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_d}/model.safetensors"))
+    # -nmix: the same on ilogs-gpu-v19.11's archive (+ the exact n-gram draft mixture, nmix table 1, fit with the v19 model)
+    VERSIONS[f"ilogs-gpu-v20-{_n}-nmix-cand"] = dict(VERSIONS[f"ilogs-gpu-v20-{_n}-cand"],
+                                                     archive=dict(VERSIONS["ilogs-gpu-v19.10"]["archive"], nmix=1))
 
 
 def build(name, model_path=None):
