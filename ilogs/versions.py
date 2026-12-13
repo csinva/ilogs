@@ -1209,8 +1209,10 @@ for _n, _d in (("p12lr4", "prn12_lr4"), ("p13lr4", "prn13_lr4")):
 # 2679798-801, PairLogs steady rate from 128 MB runs): 2K 11.41 J 19.76, 4K 11.75 J 20.29, 8K 12.26 J 20.90, 16K 12.45 J 21.08
 # (v19.10 8K: 12.16, J 23.05). The 13-layer variant (prn13_lr4, bits -0.25% vs v19) keeps v19.11's ratio at ~1 J less: 8K 12.40
 # J 21.76, 16K 12.59 J 21.96 (jobs 2679808-11); it is the frontier point above ratio 12.45. Exact round trips, deterministic.
-VERSIONS["ilogs-gpu-v20"] = dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"]["coder"], segment=16384), bench_segment=16384)
-VERSIONS["ilogs-gpu-v20-13-layer"] = dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"]["coder"], segment=8192))
+# 2026-12-13, user: "make the 13-layer model the default": ilogs-gpu-v20 is now the 13-layer prn13_lr4 at 16K (12.59, J 21.96);
+# the 12-layer model stays as ilogs-gpu-v20-12-layer (16K 12.45, J 21.08). Both were first defined the other way round (commit adcc490).
+VERSIONS["ilogs-gpu-v20"] = dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"]["coder"], segment=16384), bench_segment=16384)
+VERSIONS["ilogs-gpu-v20-12-layer"] = dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"]["coder"], segment=16384), bench_segment=16384)
 
 
 def build(name, model_path=None):
