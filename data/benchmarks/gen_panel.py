@@ -54,6 +54,10 @@ RA_CAP, LOGHUB_CAP, HADOOP_CAP, ML_CAP, ENWIK_CAP = 3_000_000, 393_216, 1_500_00
 DOMAINS = ["agent", "ra_blind", "syslog", "loghub", "enwik8", "multiling", "fineweb_val", "code_py", "code_other", "json"]
 BASE = {"v19": "kvw16_B", "v20": "prn13_lr4", "P12_lr4": "prn12_lr4"}  # v20 = P13_lr4 (13L default); P12_lr4 = 12L variant
 FLAG_PCT = 0.3
+# Sources left out of their domain's bpb in the table (still scored, still in the per-source lines): gen_panel_leak.py
+# (leak_check.json) found 1.9% of the OpenSSH sample's 32-token windows, all rare, in webserver_logs_id (training system-log
+# source since mix v2, so v19 / P13_lr4 / P12_lr4 saw it too: 0.52% of their tokens, 0.26% of mix v6), above the 1% rule
+SEEN = {"loghub": ["OpenSSH"]}
 INTS = "/data20/chandan.singh/models/ilogs-int-v3-{}/model.safetensors"
 
 
@@ -271,11 +275,18 @@ def pct(x, y):
 
 
 def cmd_table(a):
-    R = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json") if p.name != "manifest.json" and not p.name.startswith("table")}
+    R = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json") if p.stem not in ("manifest", "table", "leak_check")}
+    for r in R.values():  # domain bpb without the SEEN sources
+        for d, srcs in SEEN.items():
+            dd = r["domains"][d]
+            k = [v for s_, v in dd["sources"].items() if s_ not in srcs]
+            dd["bpb_all_sources"] = dd["bpb"]
+            dd["bpb"] = sum(v["bits"] for v in k) / sum(v["bytes"] for v in k)
     base = {k: R[v] for k, v in BASE.items() if v in R}
     tags = a.tags or sorted(t for t in R if t not in BASE.values())
     out = {}
     print(f"Generalization panel (bits per minified byte, % vs reference; negative = fewer bits). FLAG: worse than v20 by > {FLAG_PCT}%")
+    print(f"domain bpb leaves out (seen in training, gen_panel_leak.py): {SEEN}")
     print("baselines: " + "  ".join(f"{k}={v}" for k, v in BASE.items()))
     print(f"{'domain':12s} " + " ".join(f"{k:>9s}" for k in base))
     for d in DOMAINS:
