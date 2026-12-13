@@ -2,7 +2,15 @@
  "platform": "mac",
  "hardware": "Apple M5 Max, 48 GB, macOS 27.2.1 (arm64)",
  "methods": {
-  "ts_zip": {"reason": "Bellard ships ts_zip (2024-03-02) as a binary only, for Linux x86-64 and Windows; there is no source and no macOS arm64 build, so it cannot run on the Mac."},
-  "nncp": {"reason": "NNCP (2024-06-05) links Bellard's LibNC, a closed binary library shipped only for Linux x86-64 (libnc.so, libnc_cuda.so) and Windows; nncp.c is open but cannot be built without LibNC on macOS arm64, for either the CPU or the GPU path."}
+  "ts_zip": {
+   "reason": "Bellard ships ts_zip (2024-03-02) as a binary only, for Linux x86-64 and Windows; there is no source and no macOS arm64 build, so it cannot run on the Mac."
+  },
+  "nncp": {
+   "reason": "NNCP (2024-06-05) links Bellard's LibNC, a closed binary library shipped only for Linux x86-64 (libnc.so, libnc_cuda.so) and Windows; nncp.c is open but cannot be built without LibNC on macOS arm64, for either the CPU or the GPU path."
+  },
+  "yan": {
+   "reason": "Yan et al.'s pipeline (MSMC + AC) relies on its batch-invariant Triton attention and fixed-tile linear kernels so that the 8-token teacher-forced encode forwards and the 1-token decode forwards give identical logits; Triton has no Metal/MPS backend. Without those kernels the only lossless route is one encode round per call (no pipelined encode) plus float64 statistics moved off the device, which is no longer the paper's method, so no Mac point is drawn.",
+   "status": "cannot run as published"
+  }
  }
 }
