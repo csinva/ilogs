@@ -2034,7 +2034,10 @@ def fig_loghub():
            f"of the sets&rsquo; {ov['all']['fingerprints']:,} sampled 32-token window hashes {100 * ov['all']['any_share']:.2f}% occur in the system-log training sources "
            f"of mix v4 and v5 (17 sources, a random 0.3B training tokens of each, more than the v5 caps; smaller sources whole; per system the largest share is "
            f"{max(ov['systems'], key=lambda k: ov['systems'][k]['any_share'])} {100 * max(v['any_share'] for v in ov['systems'].values()):.2f}%: sshd template lines such as <code>pam_unix(sshd:auth): authentication failure; logname= uid=0</code> in two documents of another host&rsquo;s logs, webserver_logs_id; inspected by hand), so this is shared log templates, not copied text; "
-           + (f"dropped: {', '.join(dropped)}. " if dropped else "no system is dropped. ")) if ov else ""
+           + (f"dropped: {', '.join(dropped)}. " if dropped else "no system is dropped. ")
+           + "A full check of every window of webserver_logs_id (2026-12-13, data/benchmarks/gen_panel_leak.py) finds 1.91% of OpenSSH&rsquo;s windows there; "
+             "that source holds about 44M tokens of real sshd lines and has been in training since mix v2, so SSH logs are partly seen by every model since v2 "
+             "(the other 13 systems share no windows with the newer system-log sources). ") if ov else ""
     ok = all(v['ok'] for d in P.values() for v in d.values()) and all(v['ok'] for v in C.values())
     jobs = sorted({j for d in P.values() for v in d.values() for j in v["jobs"]}) + sorted({v["job"] for v in C.values()})
     return ('<figure id=fig-2d><figcaption>Fig. 2d. Loghub, never fine-tuned on: compression ratio against estimated zip time (left) and unzip time (right) per GB on one H100, '
