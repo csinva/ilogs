@@ -1,0 +1,866 @@
+{
+ "rule": "32-token window hashes sampled 1/16 (eval_overlap.fingerprints) of the panel's scored texts vs every training document (split 0, not secret) of every lp03_ft source, uncapped; rare = hash in <= 20 documents of a source; share = panel windows matched / panel windows sampled",
+ "label": "DEV data (the panel picks checkpoints)",
+ "sources_scanned": 131,
+ "sources_without_tokens": [
+  "swarmeval"
+ ],
+ "tokens_scanned": 601723609082,
+ "tokens_per_source": {
+  "agent_collusion": 5022199505,
+  "agent_risk": 1060312333,
+  "agent_waste": 76342777,
+  "agentcap": 3710144366,
+  "agentlogs": 19132475100,
+  "agentlogs_rest": 46189465857,
+  "almogtavor": 466673601,
+  "anomod": 1177620688,
+  "aos_bench": 11013399582,
+  "azure_sentinel_samples": 197628011,
+  "bcp_search": 588150933,
+  "beats_fixtures": 1441922,
+  "c2a": 405310885,
+  "ccbench": 40008214,
+  "charter_societies": 425154687,
+  "ciabench": 3415436340,
+  "clp_cockroachdb": 3912233632,
+  "clp_elasticsearch": 2817645440,
+  "clp_mongodb": 398069551,
+  "clp_openstack": 983336650,
+  "clp_spark_events": 661609251,
+  "code_permissive": 3013108457,
+  "code_python": 331095136,
+  "code_python2": 572553992,
+  "coderforge": 21421896965,
+  "codetoolsmith": 667738531,
+  "codex_desktop": 17127460,
+  "codex_personal_pom": 242501024,
+  "complexity_trap": 29210618614,
+  "cooperbench_qwen9b": 4915997876,
+  "cooperbench_trajs": 6794636639,
+  "dataclaw_more": 80088355,
+  "dataclaw_pom": 640383737,
+  "dataclaw_woc": 140426287,
+  "dataclaw_zw": 350786960,
+  "deepswe11": 174866354,
+  "discovery_eval": 2492795153,
+  "dtap": 1060056902,
+  "edr_telemetry": 28535047,
+  "entity_native": 3621455,
+  "eto_expert": 9447944,
+  "fable5_cc": 39250620,
+  "fineweb_edu": 9429593444,
+  "forum_swarm": 60668680834,
+  "freellms_honeypot": 22864470859,
+  "gptoss_sweagent": 28983639,
+  "hcompany_cu": 193597974,
+  "hermes_traces": 435647297,
+  "jackrong_cc": 2310370010,
+  "kernelbench_hard": 88674425,
+  "kernelbench_mega": 15779621,
+  "kimi_k2p6_swe": 170898383,
+  "kwai_minisweplus": 1342057796,
+  "launchpad": 88485415,
+  "lego_review": 16454725048,
+  "libredb_runs": 26486487,
+  "liveclaw": 222830684,
+  "livesweagent": 21197410,
+  "lo2v2_logs": 3703653436,
+  "logchunks": 68892333,
+  "longtail_swe": 1440233186,
+  "mas_sys": 13218975130,
+  "mast": 45895823,
+  "mcp_universe": 14099427,
+  "mcpmark": 880904763,
+  "memgpt_calls": 4619424,
+  "mimo_cc": 13866879,
+  "mini_coder_400k": 8047949201,
+  "moltbook": 558837168,
+  "moonshiner": 329747852,
+  "multi_swe_trajs": 9182316437,
+  "multiling_fw2": 1299060830,
+  "multiling_fw2b": 1298975666,
+  "muse_glimmer": 3714202824,
+  "mustier_pi": 306067999,
+  "nanoswe": 34740203941,
+  "naturebench": 853615490,
+  "nemotron_agentic": 103092021,
+  "nemotron_search": 162104525,
+  "nemotron_swe": 11961829331,
+  "netpreme_cc": 2337115075,
+  "o1_swe": 1302408490,
+  "omp_sessions": 570013901,
+  "oneshot3d": 482870789,
+  "open_swe": 88666287484,
+  "opencode_rollouts": 3771109446,
+  "openresearcher": 6489885983,
+  "opentraces": 9610596,
+  "otel_demo": 505898157,
+  "pankaj_swe": 582100247,
+  "pause_swe": 450801368,
+  "pi_glm_rebench": 257561657,
+  "pi_sessions": 188299832,
+  "pkgforge_logs": 1007371812,
+  "pngwn_pi": 2266319932,
+  "posttrainbench": 3615865248,
+  "pupno_rebench": 419706009,
+  "pybot_swarm": 11253365546,
+  "rcaeval": 24606141819,
+  "redline_codex": 9674906296,
+  "rh_swarm": 199389449,
+  "sealed_swarm": 29602170,
+  "secrepo_logs": 1876006325,
+  "share_codex": 217995925,
+  "si2ca": 3646005716,
+  "snmp_agent": 6041725,
+  "soc_agent": 403926005,
+  "societysim": 4562770,
+  "splunk_attack_data": 124805612,
+  "struct_csv": 746115111,
+  "struct_json": 686036980,
+  "struct_xml": 391204022,
+  "struct_yaml": 378283977,
+  "subagent_study": 1630715677,
+  "swe_chat": 9954149117,
+  "swe_lite_trace": 218700051,
+  "swe_rebench_lb": 2760491722,
+  "sweagent_rl": 27600141580,
+  "swebl_traces": 675422453,
+  "termgrade": 1056385878,
+  "terminal_trials": 1509410090,
+  "tidyup_tango": 87995007,
+  "trace_commons": 24988748,
+  "tracetrial": 7134894204,
+  "trainticket_anomalies": 418824061,
+  "webserver_logs_id": 61189873,
+  "widesearch_swarm": 36103729,
+  "wildclaw": 110627579,
+  "wildclaw_roller": 934589052,
+  "witfoo_syslog": 127242778,
+  "worldcup_claude": 306164
+ },
+ "domains": {
+  "agent": {
+   "sampled": 84906,
+   "matched": 1083,
+   "share": 0.012755,
+   "rare_matched": 1020,
+   "rare_share": 0.012013,
+   "top5": [
+    {
+     "source": "lego_review",
+     "matched": 310,
+     "rare": 280,
+     "in_v6": true
+    },
+    {
+     "source": "nanoswe",
+     "matched": 286,
+     "rare": 211,
+     "in_v6": true
+    },
+    {
+     "source": "coderforge",
+     "matched": 243,
+     "rare": 200,
+     "in_v6": true
+    },
+    {
+     "source": "kwai_minisweplus",
+     "matched": 227,
+     "rare": 208,
+     "in_v6": true
+    },
+    {
+     "source": "mini_coder_400k",
+     "matched": 201,
+     "rare": 160,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "betterwright": {
+     "sampled": 8471,
+     "matched": 16,
+     "share": 0.001889
+    },
+    "distdebug": {
+     "sampled": 7099,
+     "matched": 281,
+     "share": 0.039583
+    },
+    "harvey_glm": {
+     "sampled": 9165,
+     "matched": 9,
+     "share": 0.000982
+    },
+    "openhands_feedback": {
+     "sampled": 9494,
+     "matched": 71,
+     "share": 0.007478
+    },
+    "ranga_codex": {
+     "sampled": 8850,
+     "matched": 71,
+     "share": 0.008023
+    },
+    "researcharena": {
+     "sampled": 6850,
+     "matched": 3,
+     "share": 0.000438
+    },
+    "swarmworld": {
+     "sampled": 93,
+     "matched": 0,
+     "share": 0.0
+    },
+    "swe_smith": {
+     "sampled": 9999,
+     "matched": 471,
+     "share": 0.047105
+    },
+    "tales_cc": {
+     "sampled": 8681,
+     "matched": 37,
+     "share": 0.004262
+    },
+    "tau2_results": {
+     "sampled": 1198,
+     "matched": 4,
+     "share": 0.003339
+    },
+    "toucan": {
+     "sampled": 6490,
+     "matched": 36,
+     "share": 0.005547
+    },
+    "yasha_cc": {
+     "sampled": 8516,
+     "matched": 84,
+     "share": 0.009864
+    }
+   }
+  },
+  "code_other": {
+   "sampled": 23905,
+   "matched": 0,
+   "share": 0.0,
+   "rare_matched": 0,
+   "rare_share": 0.0,
+   "top5": [],
+   "per_panel_source": {
+    "code2_c": {
+     "sampled": 4408,
+     "matched": 0,
+     "share": 0.0
+    },
+    "code2_cpp": {
+     "sampled": 4460,
+     "matched": 0,
+     "share": 0.0
+    },
+    "code2_go": {
+     "sampled": 4401,
+     "matched": 0,
+     "share": 0.0
+    },
+    "code2_java": {
+     "sampled": 3338,
+     "matched": 0,
+     "share": 0.0
+    },
+    "code2_javascript": {
+     "sampled": 3679,
+     "matched": 0,
+     "share": 0.0
+    },
+    "code2_typescript": {
+     "sampled": 3619,
+     "matched": 0,
+     "share": 0.0
+    }
+   }
+  },
+  "code_py": {
+   "sampled": 15656,
+   "matched": 82,
+   "share": 0.005238,
+   "rare_matched": 82,
+   "rare_share": 0.005238,
+   "top5": [
+    {
+     "source": "complexity_trap",
+     "matched": 61,
+     "rare": 54,
+     "in_v6": true
+    },
+    {
+     "source": "coderforge",
+     "matched": 29,
+     "rare": 22,
+     "in_v6": true
+    },
+    {
+     "source": "nemotron_swe",
+     "matched": 23,
+     "rare": 16,
+     "in_v6": true
+    },
+    {
+     "source": "lego_review",
+     "matched": 18,
+     "rare": 18,
+     "in_v6": true
+    },
+    {
+     "source": "open_swe",
+     "matched": 10,
+     "rare": 9,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "code_networkx": {
+     "sampled": 3825,
+     "matched": 16,
+     "share": 0.004183
+    },
+    "code_numpy": {
+     "sampled": 4107,
+     "matched": 16,
+     "share": 0.003896
+    },
+    "code_pandas": {
+     "sampled": 3789,
+     "matched": 5,
+     "share": 0.00132
+    },
+    "code_sympy": {
+     "sampled": 3935,
+     "matched": 45,
+     "share": 0.011436
+    }
+   }
+  },
+  "enwik8": {
+   "sampled": 66100,
+   "matched": 818,
+   "share": 0.012375,
+   "rare_matched": 811,
+   "rare_share": 0.012269,
+   "top5": [
+    {
+     "source": "fineweb_edu",
+     "matched": 811,
+     "rare": 804,
+     "in_v6": true
+    },
+    {
+     "source": "nemotron_search",
+     "matched": 4,
+     "rare": 4,
+     "in_v6": true
+    },
+    {
+     "source": "bcp_search",
+     "matched": 2,
+     "rare": 2,
+     "in_v6": true
+    },
+    {
+     "source": "share_codex",
+     "matched": 2,
+     "rare": 2,
+     "in_v6": true
+    },
+    {
+     "source": "agentlogs_rest",
+     "matched": 1,
+     "rare": 1,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "enwik8": {
+     "sampled": 66100,
+     "matched": 818,
+     "share": 0.012375
+    }
+   }
+  },
+  "fineweb_val": {
+   "sampled": 60420,
+   "matched": 4106,
+   "share": 0.067958,
+   "rare_matched": 3897,
+   "rare_share": 0.064499,
+   "top5": [
+    {
+     "source": "fineweb_edu",
+     "matched": 4102,
+     "rare": 3878,
+     "in_v6": true
+    },
+    {
+     "source": "open_swe",
+     "matched": 17,
+     "rare": 13,
+     "in_v6": true
+    },
+    {
+     "source": "multiling_fw2b",
+     "matched": 17,
+     "rare": 12,
+     "in_v6": true
+    },
+    {
+     "source": "multiling_fw2",
+     "matched": 15,
+     "rare": 10,
+     "in_v6": true
+    },
+    {
+     "source": "nemotron_search",
+     "matched": 12,
+     "rare": 12,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "fineweb_val": {
+     "sampled": 60420,
+     "matched": 4106,
+     "share": 0.067958
+    }
+   }
+  },
+  "json": {
+   "sampled": 129352,
+   "matched": 188,
+   "share": 0.001453,
+   "rare_matched": 127,
+   "rare_share": 0.000982,
+   "top5": [
+    {
+     "source": "fineweb_edu",
+     "matched": 186,
+     "rare": 110,
+     "in_v6": true
+    },
+    {
+     "source": "nemotron_search",
+     "matched": 9,
+     "rare": 9,
+     "in_v6": true
+    },
+    {
+     "source": "dtap",
+     "matched": 6,
+     "rare": 6,
+     "in_v6": true
+    },
+    {
+     "source": "mini_coder_400k",
+     "matched": 4,
+     "rare": 4,
+     "in_v6": true
+    },
+    {
+     "source": "agentlogs_rest",
+     "matched": 4,
+     "rare": 0,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "sample_airbnb.listingsAndReviews": {
+     "sampled": 3883,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_analytics.accounts": {
+     "sampled": 5015,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_analytics.customers": {
+     "sampled": 6206,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_analytics.transactions": {
+     "sampled": 10080,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_geospatial.shipwrecks": {
+     "sampled": 6074,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_mflix.comments": {
+     "sampled": 6113,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_mflix.embedded_movies": {
+     "sampled": 11803,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_mflix.movies": {
+     "sampled": 5220,
+     "matched": 2,
+     "share": 0.000383
+    },
+    "sample_mflix.theaters": {
+     "sampled": 6944,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_restaurants.neighborhoods": {
+     "sampled": 13861,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_restaurants.restaurants": {
+     "sampled": 6910,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_supplies.sales": {
+     "sampled": 4948,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_training.companies": {
+     "sampled": 3839,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_training.grades": {
+     "sampled": 8635,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_training.inspections": {
+     "sampled": 5775,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_training.posts": {
+     "sampled": 1356,
+     "matched": 186,
+     "share": 0.137168
+    },
+    "sample_training.routes": {
+     "sampled": 5195,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_training.trips": {
+     "sampled": 5851,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_training.zips": {
+     "sampled": 9088,
+     "matched": 0,
+     "share": 0.0
+    },
+    "sample_weatherdata.data": {
+     "sampled": 2770,
+     "matched": 0,
+     "share": 0.0
+    }
+   }
+  },
+  "loghub": {
+   "sampled": 132481,
+   "matched": 3257,
+   "share": 0.024585,
+   "rare_matched": 3024,
+   "rare_share": 0.022826,
+   "top5": [
+    {
+     "source": "hcompany_cu",
+     "matched": 3079,
+     "rare": 2846,
+     "in_v6": true
+    },
+    {
+     "source": "webserver_logs_id",
+     "matched": 187,
+     "rare": 187,
+     "in_v6": true
+    },
+    {
+     "source": "nanoswe",
+     "matched": 2,
+     "rare": 1,
+     "in_v6": true
+    },
+    {
+     "source": "forum_swarm",
+     "matched": 1,
+     "rare": 1,
+     "in_v6": true
+    },
+    {
+     "source": "ciabench",
+     "matched": 1,
+     "rare": 1,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "Apache": {
+     "sampled": 7768,
+     "matched": 307,
+     "share": 0.039521
+    },
+    "BGL": {
+     "sampled": 6727,
+     "matched": 0,
+     "share": 0.0
+    },
+    "HDFS": {
+     "sampled": 11287,
+     "matched": 1388,
+     "share": 0.122973
+    },
+    "HPC": {
+     "sampled": 12505,
+     "matched": 0,
+     "share": 0.0
+    },
+    "Hadoop": {
+     "sampled": 6485,
+     "matched": 46,
+     "share": 0.007093
+    },
+    "HealthApp": {
+     "sampled": 10808,
+     "matched": 0,
+     "share": 0.0
+    },
+    "Linux": {
+     "sampled": 8769,
+     "matched": 691,
+     "share": 0.0788
+    },
+    "Mac": {
+     "sampled": 6072,
+     "matched": 1,
+     "share": 0.000165
+    },
+    "OpenSSH": {
+     "sampled": 9784,
+     "matched": 824,
+     "share": 0.084219
+    },
+    "OpenStack": {
+     "sampled": 7122,
+     "matched": 0,
+     "share": 0.0
+    },
+    "Proxifier": {
+     "sampled": 4834,
+     "matched": 0,
+     "share": 0.0
+    },
+    "Spark": {
+     "sampled": 7449,
+     "matched": 0,
+     "share": 0.0
+    },
+    "Thunderbird": {
+     "sampled": 8900,
+     "matched": 0,
+     "share": 0.0
+    },
+    "Zookeeper": {
+     "sampled": 5784,
+     "matched": 0,
+     "share": 0.0
+    },
+    "clp_hadoop_part1": {
+     "sampled": 18187,
+     "matched": 0,
+     "share": 0.0
+    }
+   }
+  },
+  "multiling": {
+   "sampled": 56053,
+   "matched": 1401,
+   "share": 0.024994,
+   "rare_matched": 1303,
+   "rare_share": 0.023246,
+   "top5": [
+    {
+     "source": "multiling_fw2",
+     "matched": 973,
+     "rare": 873,
+     "in_v6": true
+    },
+    {
+     "source": "multiling_fw2b",
+     "matched": 957,
+     "rare": 856,
+     "in_v6": true
+    },
+    {
+     "source": "fineweb_edu",
+     "matched": 15,
+     "rare": 15,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "fw2b_val": {
+     "sampled": 56053,
+     "matched": 1401,
+     "share": 0.024994
+    }
+   }
+  },
+  "ra_blind": {
+   "sampled": 117978,
+   "matched": 4553,
+   "share": 0.038592,
+   "rare_matched": 3984,
+   "rare_share": 0.033769,
+   "top5": [
+    {
+     "source": "posttrainbench",
+     "matched": 3478,
+     "rare": 2629,
+     "in_v6": true
+    },
+    {
+     "source": "swe_chat",
+     "matched": 1281,
+     "rare": 835,
+     "in_v6": true
+    },
+    {
+     "source": "lego_review",
+     "matched": 481,
+     "rare": 410,
+     "in_v6": true
+    },
+    {
+     "source": "tracetrial",
+     "matched": 383,
+     "rare": 328,
+     "in_v6": true
+    },
+    {
+     "source": "naturebench",
+     "matched": 365,
+     "rare": 308,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "claudecode": {
+     "sampled": 35163,
+     "matched": 2118,
+     "share": 0.060234
+    },
+    "codex": {
+     "sampled": 34869,
+     "matched": 1740,
+     "share": 0.049901
+    },
+    "opencode": {
+     "sampled": 49246,
+     "matched": 1161,
+     "share": 0.023576
+    }
+   }
+  },
+  "syslog": {
+   "sampled": 112140,
+   "matched": 456,
+   "share": 0.004066,
+   "rare_matched": 376,
+   "rare_share": 0.003353,
+   "top5": [
+    {
+     "source": "code_permissive",
+     "matched": 155,
+     "rare": 153,
+     "in_v6": true
+    },
+    {
+     "source": "agentlogs_rest",
+     "matched": 122,
+     "rare": 68,
+     "in_v6": true
+    },
+    {
+     "source": "agentlogs",
+     "matched": 90,
+     "rare": 40,
+     "in_v6": true
+    },
+    {
+     "source": "struct_json",
+     "matched": 81,
+     "rare": 81,
+     "in_v6": true
+    },
+    {
+     "source": "lego_review",
+     "matched": 70,
+     "rare": 61,
+     "in_v6": true
+    }
+   ],
+   "per_panel_source": {
+    "attackmate_robotdog": {
+     "sampled": 6494,
+     "matched": 40,
+     "share": 0.00616
+    },
+    "clp_hive": {
+     "sampled": 8828,
+     "matched": 0,
+     "share": 0.0
+    },
+    "clp_postgresql": {
+     "sampled": 8013,
+     "matched": 0,
+     "share": 0.0
+    },
+    "cowrie_honeypot": {
+     "sampled": 15476,
+     "matched": 11,
+     "share": 0.000711
+    },
+    "elastic_examples_logs": {
+     "sampled": 17565,
+     "matched": 220,
+     "share": 0.012525
+    },
+    "logdx_ci": {
+     "sampled": 19870,
+     "matched": 129,
+     "share": 0.006492
+    },
+    "nezha_rca": {
+     "sampled": 29214,
+     "matched": 7,
+     "share": 0.00024
+    },
+    "otrf_security": {
+     "sampled": 6680,
+     "matched": 49,
+     "share": 0.007335
+    }
+   }
+  }
+ }
+}

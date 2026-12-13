@@ -276,7 +276,7 @@ def pct(x, y):
 
 
 def cmd_table(a):
-    R = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json") if p.stem not in ("manifest", "table", "leak_check")}
+    R = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json") if p.stem not in ("manifest", "table", "leak_check", "leak_audit_full")}
     for r in R.values():  # domain bpb without the SEEN sources
         for d, srcs in SEEN.items():
             dd = r["domains"][d]
@@ -284,6 +284,9 @@ def cmd_table(a):
             dd["bpb_all_sources"] = dd["bpb"]
             dd["bpb"] = sum(v["bits"] for v in k) / sum(v["bytes"] for v in k)
     base = {k: R[v] for k, v in BASE.items() if v in R}
+    la = OUT / "leak_audit_full.json"
+    CLEAN = {(d, s_) for d, v in json.loads(la.read_text())["domains"].items() for s_, x in v["per_panel_source"].items()
+             if x["share"] > 0.01} if la.exists() else set()
     tags = a.tags or sorted(t for t in R if t not in BASE.values())
     out = {}
     print("DEV data: this panel picks checkpoints (rule below); the frozen FINAL set is separate and not read here")
@@ -319,6 +322,20 @@ def cmd_table(a):
                 ps = row["vs"].get("v20", {}).get("per_source", {}).get(d, {})
                 if len(ps) > 1:
                     print(f"  {d} per source vs v20: " + " ".join(f"{s}={y:+.2f}%" for s, y in ps.items()))
+        if CLEAN and "v20" in base:  # leak-clean view: panel sources with > 1% of windows found in training left out
+            def cb(rr):
+                o = {}
+                for d in DOMAINS:
+                    k = [v for s_, v in rr["domains"][d]["sources"].items() if (d, s_) not in CLEAN]
+                    if k:
+                        o[d] = sum(v["bits"] for v in k) / sum(v["bytes"] for v in k)
+                return o
+            xb, bb = cb(r), cb(base["v20"])
+            v = {d: pct(xb[d], bb[d]) for d in xb}
+            row["clean_vs_v20"] = dict(per_domain={d: round(y, 3) for d, y in v.items()}, macro=round(float(np.mean(list(v.values()))), 3),
+                                       worst=round(max(v.values()), 3), domains=len(v))
+            print(f"{'clean macro':12s} {'':8s} {row['clean_vs_v20']['macro']:+10.2f}%  worst {row['clean_vs_v20']['worst']:+.2f}% "
+                  f"over {len(v)} domains (leak audit: {len(CLEAN)} panel sources with > 1% shared windows left out)")
         out[t] = row
     rule = {}
     for run in ("v6_13l", "v6_12l"):  # checkpoint rule fixed in advance (ilogs-main, 2026-12-13): the last merge unless its DEV
