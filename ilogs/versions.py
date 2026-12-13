@@ -1203,6 +1203,16 @@ for _n, _d in (("p12lr4", "prn12_lr4"), ("p13lr4", "prn13_lr4")):
         coder=dict(VERSIONS["ilogs-gpu-v19.11"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_d}/model.safetensors", kv_gb=42.0))
 
 
+# v20 (2026-12-13; user: v20 = the best iteration of the pruned-model round) = v19.11 (v19.10 + exact n-gram draft mixture) on the
+# 12-layer model prn12_lr4 (stored layers 4, 5 dropped from kvw16_B, healed 15K steps at LR 1.2e-4, KD 0.5 on mix v5; bits vs v19
+# +1.0%, agent -0.35%, syslog -0.80%), kv_gb 42 (3,141+ slots), default segment 16K. Per GB with a same-job v19.11 control (jobs
+# 2679798-801, PairLogs steady rate from 128 MB runs): 2K 11.41 J 19.76, 4K 11.75 J 20.29, 8K 12.26 J 20.90, 16K 12.45 J 21.08
+# (v19.10 8K: 12.16, J 23.05). The 13-layer variant (prn13_lr4, bits -0.25% vs v19) keeps v19.11's ratio at ~1 J less: 8K 12.40
+# J 21.76, 16K 12.59 J 21.96 (jobs 2679808-11); it is the frontier point above ratio 12.45. Exact round trips, deterministic.
+VERSIONS["ilogs-gpu-v20"] = dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"]["coder"], segment=16384), bench_segment=16384)
+VERSIONS["ilogs-gpu-v20-13-layer"] = dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"]["coder"], segment=8192))
+
+
 def build(name, model_path=None):
     """The coder of a version (without the minify step: apply ilogs.minify.minify_exact to the input first when
     VERSIONS[name]["minify"]). model_path: a local copy of the model (default: the Hugging Face id)."""

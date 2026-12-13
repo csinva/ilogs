@@ -99,6 +99,7 @@ the points below are the ones that matter day to day.</p>
 <ul>
 <li><b>Objective (user, 2026-12-12):</b> J = 1.2 &times; zip + unzip, minutes per GB at 1 GB on one H100, traded against ratio. 10 MB panels
 break ties; 1 MB / 10 MB are now a secondary target (user, 2026-12-12 evening: improve small sizes without changing 1 GB).</li>
+<li><b>Current best: ilogs-gpu-v20</b> (2026-12-13, 00:00 ET; user: v20 = the best iteration of the pruned-model round) = a 12-layer model (stored layers 4, 5 dropped, healed 15K steps at LR 1.2e-4 on mix v5) + v19.11&rsquo;s exact n-gram draft mixture, kv_gb 42, default 16K. Per GB with a same-job v19.11 control: <b>16K ratio 12.45, zip 8.03, unzip 11.44 min, J 21.08</b> (v19.10 at its 8K default: 12.16, J 23.05: +2.4% ratio, J -8.5%); 8K 12.26 at J 20.90; 4K 11.75 at 20.29; 2K 11.41 at 19.76. Its 13-layer variant <code>ilogs-gpu-v20-13-layer</code> (bits -0.25% vs v19) keeps v19.11&rsquo;s ratio at ~1 J less (8K 12.40 at 21.76, 16K 12.59 at 21.96) and is the frontier above ratio 12.45. Exact, deterministic. Mac decode of the mixture not yet ported. Next: the same models trained on mix v6 (2x data; 13L running, ends ~04:00 ET).</li>
 <li><b>ilogs-gpu-v19.10</b> (2026-12-12 evening) = v19.9 + exact start-up trims + a &le;1 MiB tier (2K segments, full vocabulary): 1 MB end-to-end J 28.2 to 16.0 s at +0.3% ratio, 10 MB 41.2 to 34.7 s; the same bytes as v19.9 above 1 MiB, so the per-GB numbers below hold.</li>
 <li><b>Current best: ilogs-gpu-v19.9</b> (model kvw16_B, the archives of v19.5 to v19.7 byte for byte, compact layout under 32 MiB from v19.8).
 Per GB, Fig. 2a weighting (jobs 2679028-31): <b>8K ratio 12.16, zip 8.77, unzip 12.53 min, J 23.05</b> (v19.7 24.60, -6.3%);
@@ -556,7 +557,7 @@ def page():
 every experiment is judged by its time per GB and ratio on GB archives (one archive and one header per GB, fixed costs counted once
 per GB), not by results on 1 MB or smaller inputs. Every benchmark point comes from a single GPU, as if one GPU were our user&rsquo;s
 constraint, so all results are comparable; training and other optimization jobs may use more.</p>
-<p class=box><b>Summary.</b> The best exact version is now <b>ilogs-gpu-v19.9</b>: at 8K segments it zips 1 GB in 8.8 min and unzips it in
+<p class=box><b>Summary.</b> The best exact version is now <b>ilogs-gpu-v20</b> (2026-12-13): a 12-layer model healed on the 2x corpus plus an exact n-gram draft mixture in the coding CDF zips 1 GB in 8.0 min and unzips it in 11.4 min on one H100 at ratio 12.45 (16K segments; J 21.08, -8.5% against v19.9 / v19.10 at +2.4% ratio). Before it, <b>ilogs-gpu-v19.9</b>: at 8K segments it zips 1 GB in 8.8 min and unzips it in
 12.5 min on one H100 at ratio 12.16 (J = 1.2 &times; zip + unzip = 23.05; 2K: J 21.84 at 11.51), with the archives of v19.5-v19.7 byte for byte and
 a compact layout for archives under 32 MiB (+1.0% ratio at 1 MB). Running (Table 0d): 12- and 13-layer models healed on a 2x corpus,
 small-file speed and size tiers, the Mac row of report 01 Fig. 1. The rest of this box is the 09:30 ET state: The best exact version then, <b>ilogs-gpu-v19.4</b>, zips 1 GB in 13.0 min and unzips it in 13.4 min on one
