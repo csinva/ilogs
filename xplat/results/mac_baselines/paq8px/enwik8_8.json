@@ -134,5 +134,7 @@
  "unzip_s_per_GB_workers": 24133.01437646725,
  "roundtrip": true,
  "times_from": "all files, each zipped and unzipped",
- "done": true
+ "done": true,
+ "concurrent": "Nacrith (Metal GPU, 8 llama.cpp instances + their CPU threads) ran on the GPU at the same time",
+ "timing_note": "times inflated by the concurrent load (a quiet single -8L process ran about 1.8x faster); use quiet-machine times where available"
 }
