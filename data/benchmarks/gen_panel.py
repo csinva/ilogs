@@ -276,7 +276,7 @@ def pct(x, y):
 
 
 def cmd_table(a):
-    R = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json") if p.stem not in ("manifest", "table", "leak_check", "leak_audit_full")}
+    R = {p.stem: r for p in OUT.glob("*.json") if p.stem not in ("manifest", "table") for r in [json.loads(p.read_text())] if "domains" in r and "model" in r}
     for r in R.values():  # domain bpb without the SEEN sources
         for d, srcs in SEEN.items():
             dd = r["domains"][d]
