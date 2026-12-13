@@ -1,0 +1,10 @@
+{
+ "llmzip": {
+  "runs": "exact zip + unzip on 2 of N files per part (enwik8, pairlogs, t1_loghub); see README.md",
+  "not_run": {
+   "other_files": "not run: about 110 GPU-h for all files (25 ms/token for zip and again for unzip, 7.96M tokens); the main session chose option A (2 smallest files per part, about 23 GPU-h)",
+   "LLaMA-7B v1": "not used: Meta's official download form is closed; huggyllama/llama-7b is an unofficial mirror. Llama-2-7b (official, same architecture and tokenizer) used instead",
+   "batched_encode": "not used for results: the paper's batched encode cannot be decoded (README) and was only 1.25x faster (20 vs 25 ms/token)"
+  }
+ }
+}
