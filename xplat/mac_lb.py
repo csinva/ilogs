@@ -100,3 +100,12 @@ def merge(method, set_id, meta, tag="", decode_path_only=False):
     tmp.rename(out)
     print("MAC_MERGED", method, set_id, json.dumps({k: v for k, v in res.items() if k != "files"})[:600], flush=True)
     return res
+
+
+class Timer:
+    def __enter__(self):
+        self.t = time.perf_counter()
+        return self
+
+    def __exit__(self, *a):
+        self.s = time.perf_counter() - self.t
