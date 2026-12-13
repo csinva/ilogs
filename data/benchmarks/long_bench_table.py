@@ -238,6 +238,7 @@ BOLD.add("v20gb")
 # v20.2 and the v21 candidate (2026-12-13): same-job per-GB rows of prn_gb_table.py --v21 (prn_gb_table_v21.json); v20.2's line is
 # its control in the w53b jobs (control_for "v21w53b"); the other three candidates are in the candidate line's hover (V21_NOTE)
 V21GB = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21.json")
+V21FULL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_full.json")  # prn_gb_table.py --full: w53b on v20.3 rules at 512-2K and 32K, the long-window model
 V21_NAME = {"v21s22500": "v21-cand-s22500", "v21s30000": "v21-cand-s30000", "v21w53": "v21-cand-w53", "v21w53b": "v21-cand-w53b"}
 
 
@@ -256,7 +257,7 @@ def _v21_note():
 
 
 NEWGB += [("v202gb", "ilogs-gpu-v20.2", "v20.2 (the default): v20&rsquo;s bytes with pipelined zip edges, the same-job control of the w53b candidate jobs, 4K-16K", "#e64980", [])]
-NEWGB += [("v21w53bgb", "ilogs-gpu-v21-cand-w53b", "candidate, not a released version (the planned v21 model): v20.2 on the mix-v6 13-layer model (stored layer 7 dropped, window 53, 9K heal steps), 4K-16K, dashed", "#f59f00", [])]
+NEWGB += [("v21w53bgb", "ilogs-gpu-v21-cand-w53b", "candidate, not promoted (failed its pre-registered FINAL look: type-mean ratio +0.16% against the +0.3% bar): v20.2 / v20.3 on the mix-v6 13-layer model (stored layer 7 dropped, window 53, 9K heal steps), 512-32K, dashed", "#f59f00", [])]
 CAND_GB = {"v21w53bgb"}
 ZOOM_KINDS = {"v20gb", "v202gb", "v21w53bgb", "v199sgb", "v1911sgb"}  # Fig. 2a zoom panels frame these lines at 4K-16K  # candidates: dashed lines in Fig. 2a
 NEWGB += [("v1911sgb", "ilogs-gpu-v19.11", "v19.11: v19.10 + exact n-gram draft mixture in the coding CDF (own-segment draft tables, integer mixture), 4K and 8K", "#0f766e", ["ilogs-gpu-v20.0-cand"])]
@@ -638,7 +639,8 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         elif gpu_only and kind == "spec":  # speculative unzip rings: v1's colour, no line, no label (legend)
             pt["label"] = None if ok else pt["label"]
         elif gpu_only:  # Fig. 2: one line per colour (version), through its segment lengths from longest to shortest, unlabelled (legend)
-            sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
+            _n, _k = re.findall(r"(\d[\d,]*)(K?)", label)[-1]
+            sg = int(_n.replace(",", "")) * (1024 if _k else 1)  # "16K" is 16,384 tokens (so 512 sorts after 1K)
             fp8 = kind == "smol" and "FP8" in label
             pt.update(gord=-sg, group=(kind, fp8), glabel=None if ok else label + " (round trip failed)",
                       gcolor=pt["color"], gdash=fp8)
@@ -808,7 +810,7 @@ def figure(S, gpu_only=False):
         return ('<figure id=fig-2a><figcaption>Fig. 2a. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex), for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 and v14 on faster integer engines with healed integer models, the 14-layer fast line ilogs-gpu-v15-l14, then one GB-archive star line each for v16.8-l18, v17.6, v18.5 (short-window stars and long-window diamonds, joined by a dotted line), the v18.11 no-gains ablation, v19.6 (v19.5&rsquo;s archives byte for byte with a native C zip tokenizer, gate build and select on the GPU and int32 norms), v19.7 (with its long-window model as diamonds: v19.6 plus faster zip prep) and v19.9 (bold, with its long-window model as diamonds: v19.7&rsquo;s archives on faster kernels: one-pass short-window attention, GPU CDF bounds, overlapped prep and split long-layer launches for zip, a short-window decode tile kernel, pinned CPU-draft staging and finer row buckets for unzip); the three v19 versions write the same archives, so at each segment length their stars share a ratio and differ only in time; SmolLM2-135M in bf16 and FP8). Shown: v20 (bold red: a 13-layer model healed at LR 1.2e-4 with v19.11&rsquo;s mixture, 512 to 32K tokens; 16K is its default), v20.2 (pink, the default: v20&rsquo;s bytes with pipelined zip edges, 4K to 16K; drawn from its control runs in the w53b candidate&rsquo;s jobs, so its ratios equal v20&rsquo;s and only its times differ), ilogs-gpu-v21-cand-w53b (amber, dashed: a candidate, not a released version, the planned v21 model; v20.2 on the mix-v6 13-layer model, timed in the same jobs as that v20.2 control; three other candidates, s22500, s30000 and w53, are in its hover title and in <a href="01b_plan.html#tab-1-gb-v21">report 01b, Table 1b</a>), v19.11 (v19.10, which has v19.9&rsquo;s bytes above 1 MiB, plus an exact n-gram draft mixture in the coding CDF, at 4K and 8K: teal), v19.9, v19.7, v19.6, v18.5, and of each earlier version only its best series, the one whose points dominate the largest area of these panels (ratio from 6x up against log time per GB, zip and unzip panels added; v14 over v14.1, v15-l14 over v15.3 and v15.4, v16.8-l18 over v16.8, v17.6 over v17.1); for v18, besides v18.5, the v18.11 no-gains ablation. The other versions are in <a href="01b_plan.html#tab-1">report 01b, Table 1</a>. The second row (x labels marked zoomed) enlarges the dashed box of the panel above it: the newest, fastest lines (v19.9, v19.11, v20, v20.2, v21-cand-w53b) at 4K to 16K segments, with every other point that falls inside the box. Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 and v14 on faster integer engines with healed integer models, the 14-layer fast line ilogs-gpu-v15-l14, then one GB-archive star line each for v16.8-l18, v17.6, v18.5 (short-window stars and long-window diamonds, joined by a dotted line), the v18.11 no-gains ablation, v19.6 (v19.5&rsquo;s archives byte for byte with a native C zip tokenizer, gate build and select on the GPU and int32 norms), v19.7 (with its long-window model as diamonds: v19.6 plus faster zip prep) and v19.9 (bold, with its long-window model as diamonds: v19.7&rsquo;s archives on faster kernels: one-pass short-window attention, GPU CDF bounds, overlapped prep and split long-layer launches for zip, a short-window decode tile kernel, pinned CPU-draft staging and finer row buckets for unzip); the three v19 versions write the same archives, so at each segment length their stars share a ratio and differ only in time; SmolLM2-135M in bf16 and FP8). Shown: v20 (bold red: a 13-layer model healed at LR 1.2e-4 with v19.11&rsquo;s mixture, 512 to 32K tokens; 16K is its default), v20.2 (pink, the default: v20&rsquo;s bytes with pipelined zip edges, 4K to 16K; drawn from its control runs in the w53b candidate&rsquo;s jobs, so its ratios equal v20&rsquo;s and only its times differ), ilogs-gpu-v21-cand-w53b (amber, dashed: candidate, not promoted: it failed its pre-registered FINAL look, type-mean ratio +0.16% against a +0.3% bar, <a href=\"01b_plan.html#tab-0-now\">report 01b, Table 0d</a>; v20.2&rsquo;s coder on the mix-v6 13-layer model, 512 to 32K, its 4K to 16K points timed in the same jobs as that v20.2 control and 512 to 2K and 32K on v20.3&rsquo;s rules, which write v20.2&rsquo;s bytes on these sets; three other candidates, s22500, s30000 and w53, are in its hover title and in <a href="01b_plan.html#tab-1-gb-v21">report 01b, Table 1b</a>), v19.11 (v19.10, which has v19.9&rsquo;s bytes above 1 MiB, plus an exact n-gram draft mixture in the coding CDF, at 4K and 8K: teal), v19.9, v19.7, v19.6, v18.5, and of each earlier version only its best series, the one whose points dominate the largest area of these panels (ratio from 6x up against log time per GB, zip and unzip panels added; v14 over v14.1, v15-l14 over v15.3 and v15.4, v16.8-l18 over v16.8, v17.6 over v17.1); for v18, besides v18.5, the v18.11 no-gains ablation. The other versions are in <a href="01b_plan.html#tab-1">report 01b, Table 1</a>. The long-window model on v20.3&rsquo;s rules (ilogs-gpu-v21-cand-long-window) writes byte-identical archives to v19.9&rsquo;s long-window model at the same speed (the mixture check turns the mixture off on that model), so its points are v19.9&rsquo;s long-window line. The second row (x labels marked zoomed) enlarges the dashed box of the panel above it: the newest, fastest lines (v19.9, v19.11, v20, v20.2, v21-cand-w53b) at 4K to 16K segments, with every other point that falls inside the box. Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub><b>Hardware:</b> each GPU point is timed in one slurm job; the jobs behind ilogs-gpu-v1, SmolLM2-135M and the GB-archive versions (stars) '
                 'each had one NVIDIA H100 80GB HBM3, 16 logical CPUs (8 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, and 96 GB of memory '
                 '(v1, SmolLM2) or 240 GB (stars) requested; the nodes (176 logical CPUs, 8 H100s, about 945 GB of memory each) were shared with other jobs. '
@@ -1830,6 +1832,11 @@ def gb_points(V15):
             if r["model"] == "v21w53b" or (r["model"] == "v20.2" and r.get("control_for") == "v21w53b"):
                 kind, nm = ("v21w53bgb", "v21-cand-w53b") if r["model"] == "v21w53b" else ("v202gb", "v20.2")
                 out[(kind, f"{nm} {r['segment'] // 1024}K")] = {k: tuple(v) for k, v in r["parts"].items()}
+    if V21FULL.exists():  # the rest of the candidate's curve (512-2K, 32K): ilogs-gpu-v21-cand-w53b-v203 (v20.3 writes v20.2's bytes on these sets)
+        for r in json.load(open(V21FULL))["rows"]:
+            if r["model"] == "v21w53b" and r["segment"] not in (4096, 8192, 16384):
+                sl = f"{r['segment'] // 1024}K" if r["segment"] >= 1024 else str(r["segment"])
+                out[("v21w53bgb", f"v21-cand-w53b {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
     return out
 
 
@@ -2346,6 +2353,32 @@ def _dd(x, good, fmt_):
     return f' <span class="dd {"pos" if good else "neg"}">({fmt_.format(x)})</span>'
 
 
+def _v21_full(m, ctl):
+    """[(row, control row, job)] of model m in prn_gb_table_v21_full.json with its control model ctl at the same segment; job: the candidate&rsquo;s
+    job, plus the control&rsquo;s when it ran in another job (from bench.jsonl, Table 1 rows of the file&rsquo;s jobs)."""
+    if not V21FULL.exists():
+        return []
+    d = json.load(open(V21FULL))
+    VER = {"v21w53b": "ilogs-gpu-v21-cand-w53b-v203", "v20.2": "ilogs-gpu-v20.2", "v21lw": "ilogs-gpu-v21-cand-long-window", "v19.9lw": "ilogs-gpu-v19.9-long-window-model"}
+    J = {}
+    if GBRES.exists():
+        for l in open(GBRES):
+            try:
+                x = json.loads(l)
+            except json.JSONDecodeError:
+                continue
+            if x.get("job") in d["jobs"] and x["set"].startswith("t1_"):
+                J.setdefault((x.get("version"), x.get("segment")), set()).add(x["job"])
+    out = []
+    for r in sorted((r for r in d["rows"] if r["model"] == m), key=lambda r: r["segment"]):
+        c = next((x for x in d["rows"] if x["model"] == ctl and x["segment"] == r["segment"]), None)
+        if not c:
+            continue
+        jr, jc = sorted(J.get((VER[m], r["segment"]), ())), sorted(J.get((VER[ctl], r["segment"]), ()))
+        out.append((r, c, ", ".join(jr) + ("" if set(jc) <= set(jr) else f" (control {', '.join(jc)})")))
+    return out
+
+
 def gb_v21_table():
     """Table 1b (v21 candidates): per-GB estimates of each v21 candidate and its same-job ilogs-gpu-v20.2 control (prn_gb_table_v21.json)."""
     if not V21GB.exists():
@@ -2358,16 +2391,27 @@ def gb_v21_table():
         cs = sorted((r for r in rows if r["model"] == m), key=lambda r: r["segment"])
         if not cs:
             continue
-        body.append(f'<tr class=sep><td colspan=8><b>ilogs-gpu-{V21_NAME[m]}</b>{" (the planned v21 model)" if m == "v21w53b" else ""} '
-                    f'and its same-job ilogs-gpu-v20.2 control; jobs {", ".join(jobs)} (4K, 8K, 16K)</td></tr>')
-        for i, r in enumerate(cs):
-            c = next(x for x in rows if x.get("control_for") == m and x["segment"] == r["segment"])
-            job = jobs[i] if len(jobs) == len(cs) else ""
+        cs = [(r, next(x for x in rows if x.get("control_for") == m and x["segment"] == r["segment"]), jobs[i] if len(jobs) == len(cs) else "", V21_NAME[m], "v20.2")
+              for i, r in enumerate(cs)]
+        if m == "v21w53b":  # the rest of its curve (512-2K, 32K) on v20.3's rules, each with its v20.2 control
+            cs = sorted(cs + [(r, c, j, "v21-cand-w53b-v203", "v20.2") for r, c, j in _v21_full("v21w53b", "v20.2") if r["segment"] not in (4096, 8192, 16384)],
+                        key=lambda x: x[0]["segment"])
+        body.append(f'<tr class=sep><td colspan=8><b>ilogs-gpu-{V21_NAME[m]}</b>{" (candidate, not promoted: failed its FINAL look)" if m == "v21w53b" else ""} '
+                    f'and its same-job ilogs-gpu-v20.2 control; jobs {", ".join(jobs)} (4K, 8K, 16K){"; 512-2K and 32K: ilogs-gpu-v21-cand-w53b-v203 (v20.3 rules)" if m == "v21w53b" else ""}</td></tr>')
+        if m == "v21w53b":
+            cs.append(None)  # the long-window rows follow, under their own header
+            cs += [(r, c, j, "v21-cand-long-window", "v19.9-long-window-model") for r, c, j in _v21_full("v21lw", "v19.9lw")]
+        for x in cs:
+            if x is None:
+                body.append('<tr class=sep><td colspan=8><b>ilogs-gpu-v21-cand-long-window</b> (the long-window model on v20.3&rsquo;s rules; '
+                            'the mixture check turns the mixture off, so it writes ilogs-gpu-v19.9-long-window-model&rsquo;s bytes) and that control</td></tr>')
+                continue
+            r, c, job, cname, ctl = x
             rep = lambda x: "; ".join(f"run {k + 1}: zip {a[1]:.2f}, unzip {a[2]:.2f} min" for k, a in enumerate(x["reps"]))  # noqa: E731
-            body.append(f'<tr class=ref title="{rep(c)}"><td>v20.2 (control)</td><td>{r["segment"]:,}</td><td>{c["ratio"]:.2f}</td>'
+            body.append(f'<tr class=ref title="{rep(c)}"><td>{ctl} (control)</td><td>{r["segment"]:,}</td><td>{c["ratio"]:.2f}</td>'
                         f'<td>{c["zip_min"]:.2f}</td><td>{c["unzip_min"]:.2f}</td><td>{c["J"]:.2f}</td><td>{"yes" if c["exact"] else "NO"}</td><td>{job}</td></tr>')
             dr, dz, du, dj = r["ratio"] / c["ratio"] - 1, r["zip_min"] / c["zip_min"] - 1, r["unzip_min"] / c["unzip_min"] - 1, r["J"] - c["J"]
-            body.append(f'<tr title="{rep(r)}"><td>{V21_NAME[m]}</td><td>{r["segment"]:,}</td>'
+            body.append(f'<tr title="{rep(r)}"><td>{cname}</td><td>{r["segment"]:,}</td>'
                         f'<td>{r["ratio"]:.2f}{_dd(100 * dr, dr >= 0, "{:+.2f}%")}</td>'
                         f'<td>{r["zip_min"]:.2f}{_dd(100 * dz, dz <= 0, "{:+.1f}%")}</td><td>{r["unzip_min"]:.2f}{_dd(100 * du, du <= 0, "{:+.1f}%")}</td>'
                         f'<td>{r["J"]:.2f}{_dd(dj, dj <= 0, "{:+.2f}")}</td><td>{"yes" if r["exact"] else "NO"}</td><td>{job}</td></tr>')
@@ -2381,7 +2425,11 @@ def gb_v21_table():
            "red: the reverse). The v20.2 controls of different jobs agree on ratio and within 1% on time; <a href=\"01_runs.html#fig-2a\">Fig. 2a</a> draws "
            "w53b and its own control. ilogs-gpu-v20.3 writes the same bytes as v20.2 on these sets (same archive bytes on enwik8 and PairLogs at 8K and 16K, jobs 2683535-36; its per-archive mixture choice keeps the "
            "mixture there; data/benchmarks/results/type_panel/v203_summary.json, key t1), so v20.2&rsquo;s rows stand for v20.3. Exact: every round trip of both runs decodes to the input. "
-           "Data: data/benchmarks/results/v15_gb/prn_gb_table_v21.json (data/benchmarks/prn_gb_table.py --v21).")
+           "The w53b group also holds 512 to 2K and 32K (ilogs-gpu-v21-cand-w53b-v203, the same model on v20.3&rsquo;s rules; 32K takes its steady rate from the 4K job 2683577), "
+           "and the long-window rows compare ilogs-gpu-v21-cand-long-window with ilogs-gpu-v19.9-long-window-model; the job column gives the candidate&rsquo;s job, "
+           "then the control&rsquo;s where it ran in another job (the 8K and 32K long-window controls are older runs). w53b failed its pre-registered FINAL look "
+           "(type-mean ratio +0.16% against the +0.3% bar), so it stays a candidate. "
+           "Data: data/benchmarks/results/v15_gb/prn_gb_table_v21.json (data/benchmarks/prn_gb_table.py --v21) and prn_gb_table_v21_full.json (--full).")
     head = ("<thead><tr><th>version</th><th>segment</th><th>ratio</th><th>zip min/GB</th><th>unzip min/GB</th><th>J</th><th>exact</th><th>job</th></tr></thead>")
     return (f'<div class=wide style="margin:.4rem 0 1rem"><table id=tab-1-gb-v21 class=cmp><caption>{cap}</caption>{head}<tbody>{"".join(body)}</tbody></table></div>')
 
