@@ -1053,6 +1053,8 @@ def fig1_mac(pts):
                 continue
             if kd.name == "paq8px":  # enwik8_8 / _8L / _8LT: the classical point and the two LSTM points
                 key = ("classical", f"paq8px -{m[2]}")
+                if m[2] in ("8L", "8LT") and m[1] in mac.get(key, {}):  # keep the quiet-machine classical run's -8L / -8LT (same algorithm;
+                    continue  # the new runs shared the Mac with Nacrith's GPU jobs and ran about 2x slower per process: ilogs-mac, 2026-12-13)
             else:
                 labs = [q["src"][1] for q in pts if q.get("src", ("",))[0] == kd.name]
                 MAC_TAGS = {"llamazip": {"phi": "llama-zip, Phi-3.1-mini", "llama8b": "llama-zip, Llama-3.1-8B", None: "llama-zip, Qwen3.5-35B-A3B"}, "finezip": {f"c{c}_shared": next((l for l in labs if re.search(rf"\b{c:,}\b|\b{c}\b", l)), None) for c in (128, 512, 2048)}}  # line kinds: file tag -> point label (LLZ)
@@ -1143,7 +1145,7 @@ def fig1_mac(pts):
     absent = [NAME.get(k, k) for k in dict.fromkeys(p["src"][0] for p in pts if p.get("src"))
               if k not in {q["src"][0] for q in mpts if q.get("src")} and k not in ("v197lgb", "v197sgb", "gpu")]
     absent = [a for a in absent if a != "tufazip"]  # tufazip has its own sentence (not runnable on MPS) or a pending entry
-    absent = [a for a in absent if a.lower().replace("-", "") not in mac_cant]  # those that cannot run on macOS get their own sentence
+    absent = [a for a in absent if a not in {NAME.get(k, k) for k in mac_cant}]  # those that cannot run on macOS (by kind) get their own sentence
     tzs = (" tufazip: not runnable on the Mac (MPS lacks a deterministic embedding backward, which its online training needs because the decoder "
            "replays the same weight updates; xplat/results/mac_tufazip/status.json)." if tz_stop else "" if len(tz) < len(PARTS) else
            " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "

@@ -134,5 +134,6 @@
  "unzip_s_per_GB_workers": 9610.365474633434,
  "roundtrip": true,
  "times_from": "all files, each zipped and unzipped",
- "done": true
+ "done": true,
+ "concurrent": "none (quiet machine apart from this run)"
 }

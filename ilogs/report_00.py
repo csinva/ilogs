@@ -428,6 +428,7 @@ def benchmark_charts(overview, ablations):
                             note="logtools", hl=True, src=("logtools", name),
                             tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB · '
                                 f'{"every file restored exactly" if ok == len(fs) else f"{ok} of {len(fs)} files restored exactly"}'))
+        LOGHUB_PTS[:] = out  # for the text's Loghub numbers (values())
         return out
     views = (("zip", "Zip", zip_, "Zip time per GB"),  # no zip + unzip view: Fig. 1 shows it (user, 2026-12-13)
              ("unzip", "Unzip", unzip, "Unzip time per GB"),
@@ -518,6 +519,7 @@ def measured_factors(tag):
     return out
 
 
+LOGHUB_PTS = []  # Fig. 2's Loghub view points, kept for the text
 ABL_OVERVIEW = None  # data(): the v19.7 points for Fig. 3 while Fig. 1 shows the final release (bench.FIG1_FINAL)
 
 
@@ -725,6 +727,18 @@ def values(series=None, segment_k=8):
                 fast_lm_h=(fast_lm["zip"] + fast_lm["unzip"]) / 3600, fast_lm_name=fast_lm["src"][1].split(",")[0])
     nums["finezip"] = {int(re.search(r"([\d,]+)-token", p["src"][1])[1].replace(",", "")): (p["y"], p["zip"] / 3600, p["unzip"] / 3600)
                        for p in overview if p["src"][0] == "finezip"}  # by chunk length (tokens)
+    def lh(kind, label_end):  # a Loghub point: (ratio, zip + unzip hours)
+        q = next(p for p in LOGHUB_PTS if p["src"][0] == kind and p["src"][1].endswith(label_end))
+        return q["y"], (q["zip"] + q["unzip"]) / 3600
+    pq = next(p for p in overview if p["src"] == ("classical", "paq8px -8"))
+    nums.update(paq_ratio=pq["y"], paq_h=(pq["zip"] + pq["unzip"]) / 3600, ilogs_h=nums["round_trip_min"] / 60)
+    lg = next(p for p in overview if p["src"][0] == "v197lgb" and p["src"][1].endswith(" 8K"))  # as long_logs / long_wiki
+    beat = min((p for p in overview if p["src"][0] in __import__("long_bench_table").NEURAL_KINDS + ("yan",) and p["y"] > pq["y"]), key=lambda p: p["zip"] + p["unzip"])
+    nums.update(beat_paq_h=(beat["zip"] + beat["unzip"]) / 3600, beat_paq_name=CARDS.get(card_key(beat), (beat["src"][1],))[0])  # the fastest LM baseline above paq8px -8
+    nums.update(long_x=(lg["zip"] + lg["unzip"]) / 3600 / nums["ilogs_h"])  # the long-window model's time over the main model's
+    nums["lh"] = dict(ilogs=lh("v197sgb", " 8K"), long=lh("v197lgb", " 32K"), paq=lh("classical", "paq8px -8"), cmix=lh("cmix", ""),
+                      llz=lh("llamazip", "Qwen3.5-35B-A3B"), denum=lh("logtools", "Denum"), logshrink=lh("logtools", "LogShrink"),
+                      zstd=lh("classical", "zstd -19 --long"))
     nums["gptzipb"] = {p["src"][1].split(", ")[-1]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600) for p in overview if p["src"][0] == "gptzipb"}  # baselines named in the text
     ablate, factors = ablation_chart(overview)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
@@ -746,7 +760,7 @@ def analysis(overview, ratio, zip_s, unzip_s, small_times):
     ilogs, long_, v05 = find("v197sgb", " 8K"), find("v197lgb", " 8K"), find("gpu", "8,192 seg.")
     zstd, gz = pt["classical", "zstd -19 --long"], pt["gptzip", "gptzip, Qwen3-0.6B-Base"]
     mac = {p["src"]: p for p in bench.fig1_mac(overview)[0]}
-    mi, mp = mac.get(ilogs["src"], {}), mac.get(("classical", "paq8px -8LT"), {})
+    mi, mp = mac.get(ilogs["src"], {}), mac.get(("classical", "paq8px -8"), {})  # the classical paq8px setting (no LSTM)
     year = 12 * STORAGE_GB_MONTH
     zip_cost, unzip_cost = zip_s / 3600 * GPU_HOUR, unzip_s / 3600 * GPU_HOUR
     save_raw, save_zstd = year * (1 - 1 / ratio), year * (1 / zstd["y"] - 1 / ratio)
