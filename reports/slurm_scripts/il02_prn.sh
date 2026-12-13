@@ -27,6 +27,10 @@
 #   ARM=13 NAME=lc13_d5 JOB=il02-lc-d5 NODES=1 SEED=53 STEPS=5000 MERGE_EVERY=5000 TIME=02:00:00 LR=1.2e-4 POST=reports/slurm_scripts/il02_kvw_eval.sbatch NO_PAIR_EVAL=1
 #   ARM=13 START=$R/prn13d7_start NAME=lc13_d7 JOB=il02-lc-d7 (same flags); seed-53 cache once with CACHE_ONLY=1 JOB=il02-lc
 #   12L pairs (control hp_lr4 = prn12_start, seed 52): ARM=12 SEED=52 START=$R/prn12d57_start NAME=lc12_p57 JOB=il02-lc-p57 (and prn12d47_start / lc12_p47), other flags as above
+# il02-v7 (2026-12-13, user-approved last FT round; selection = best final DEV clean macro, fixed before engine numbers): mix v7 (v6 + decontam,
+#   seed-60 cache d4bf3411b65ff3e6), from w53b, 15K steps, 2 nodes, merges every 5K, POST = il02_prn_post:
+#   ARM=13 START=$R/v6_13l_w53b/merged MIX=v7 MIX_TOKENS=11.8e9 SEED=60 STEPS=15000 MERGE_EVERY=5000 LR=<3e-5|6e-5|1.2e-4> TIME=06:00:00 NAME=v7s_lr<3|6|12> JOB=il02-v7s-lr<..>
+#   (v7s_lr3 at P2: PART=P2 SB_EXTRA=--qos=p2_qos). DEV 4K finals, clean macro vs v20: lr3 -0.90, lr6 -0.91, lr12 -0.94 (picked; int eed7f465)
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
