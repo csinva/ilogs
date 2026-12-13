@@ -1296,3 +1296,15 @@ for _n, _mx in (("tier8m", 8 << 20), ("tier32", 32 << 20)):
         (1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40)), (_mx, dict(segment=8192, vfull_max_tokens=1 << 40))]))
 for _n, _f in (("wcol-a", "wcol"), ("wcol-c", "wcolc")):
     VERSIONS[f"ilogs-gpu-v21-fin-arm-{_n}"] = dict(_C21, archive=dict(_C21["archive"], fields=tuple(_C21["archive"]["fields"]) + (_f,)))
+# b64run: base64 runs whose decoded bytes are incompressible go to a byte side stream (ilogs/gb_b64.py, field option "b64").
+VERSIONS["ilogs-gpu-v21-fin-arm-b64run"] = dict(_C21, archive=dict(_C21["archive"], fields=tuple(_C21["archive"]["fields"]) + ("b64",)))
+# v21-cand-final-eng (2026-12-13, final engineering agent) = ilogs-gpu-v21-cand-w53b-v203 + the last-round levers that passed the
+# DEV gate: base64 runs whose decoded bytes LZMA cannot shrink by 5% leave the text for a byte side stream (field option "b64",
+# ilogs/gb_b64.py; side-blob kind byte 24, decoded by the same gb_fields restore path, so older archives are unchanged and still
+# read). Lever sweep on DEV (fin_b64.json): Base64 / binary-ish ratio +1.01%, J -43%; fires on no other DEV file and on no Table 1
+# set. Not adopted: table integer columns (wcol: DEV logs -2.1% ratio) and the 8K tier up to 8 / 32 MiB (CSV ghcn -3.3% ratio).
+# Also nmix_skip_seg 1024 (main's request, from the full v21 curve): segments of <= 1K tokens skip the per-archive mixture probe and
+# code plain (the probe switched the mixture off on every set there and cost 37-105 s of CPU per 64 MB); no API path uses such
+# segments (tiers 2K / 8K / 16K), so the DEV panel is unchanged by it; checked on the Table 1 sets at 512 and 1K (fin_t1.json).
+VERSIONS["ilogs-gpu-v21-cand-final-eng"] = dict(_C21, archive=dict(_C21["archive"], fields=tuple(_C21["archive"]["fields"]) + ("b64",),
+                                                                   nmix_skip_seg=1024))
