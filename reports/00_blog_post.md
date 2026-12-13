@@ -36,8 +36,7 @@ To remedy this we design `ilogs`, a solution that co-optimizes a language model 
 The ilogs-v1 line varies the
 segment length (2K to 16K events for our main model, lower, & 8K to 32K for a model whose attention looks further
 back, upper); longer segments give the model more context & cost time. A baseline drawn as a line varies one of its
-settings. Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores, 16 threads) or 8 CPU cores (16 threads) for
-the classical compressors.
+settings. Times are estimates given 8 CPU cores (16 threads) for all methods + an H100 GPU for the language-model methods.
 Hover for details on individual points.
 :::
 
@@ -45,7 +44,7 @@ Hover for details on individual points.
 
 We’re about to be swamped with agent logs. The [agent logs OpenAI reported](https://x.com/sama/status/2103567198690349362)
 in the HuggingFace incident were ~10,000x the size of [all Wikipedia text](https://huggingface.co/datasets/wikimedia/wikipedia).
-Outside frontier labs, agent logs used to build critical software are rapidly growing as well.
+Outside frontier labs, agent logs used to build & secure critical software are rapidly growing as well.
 Auditing thes logs requires us first to keep them despite their growing storage costs, urgently motivating improved text compression.
 
 People have been working on text compression [for](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x "Shannon, A Mathematical Theory of Communication (1948)") [a](https://doi.org/10.1109/JRPROC.1952.273898 "Huffman, A Method for the Construction of Minimum-Redundancy Codes (1952)") [long](https://doi.org/10.1109/TIT.1977.1055714 "Ziv and Lempel, A Universal Algorithm for Sequential Data Compression (1977)") [time](https://doi.org/10.1145/214762.214771 "Witten, Neal and Cleary, Arithmetic Coding for Data Compression (1987)").
@@ -54,7 +53,7 @@ We've seen significant recent progress in the perennial [large text-compression 
 However, the modern era has much larger text data and can make use of larger/better LLMs to compress in a way that generalizes.
 
 The new challenge becomes how to make these LLMs practically runnable.
-Existing LLM-based compressors take hours to *weeks* for a single GB (on an H100 gpu).
+Existing LLM-based compressors take hours to *weeks* for a single GB (on an H100).
 To radically reduce this, we cooptimize the model & the engine together to improve speed with minimal performance drop.
 Critically, we develop better solutions for speculation/parallelization during unzipping, which naively requires decoding one token at a time.
 Additionally, we build a faster LM model through careful pruning and healing of [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base).
@@ -62,45 +61,34 @@ The result is `ilogs-v1`, a truly practical LLM-based text compression package.
 
 ## 2. Results {#sec-2}
 
-Before getting into the methods, let's go deeper into the results. Our results evaluate on agent logs & Wikipedia: 6 long coding sessions from
-[PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) (2 each from OpenCode, Claude Code & Codex) & 8
-slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each (we extrapolate to 1 GB based on these estimates).[^gb]
-We emphasize agent logs as they are rapidly growing and particularly important to store for cybersecurity reasons.
+Before getting into the methods, let's go deeper into the results.
+
+**Data** Our results evaluate on agent logs & Wikipedia: 6 long coding sessions from
+[PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) (split evenly between OpenCode, Claude Code & Codex) & 8 slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each.
+We evenly weight each of the coding agents and Wikipedia (so Wikipedia is 1/4 of the total), and extrapolate results to 1 GB based on estimates from these smaller samples.[^gb]
 On all datasets, we report the compression ratio (the size of the input before compression divided by the size after compression).
 
-We compare ilogs with
-classical compressors & with 17 neural compressors: [cmix], [gptzip], [FineZip], [Nacrith], [tufazip v2][tufazip],
-[NNCP], [ts_zip], [TRACE], [StateSMix], [lstm-compress], [LLMZip], [llama-zip], [AlphaZip], [Hybrid-LLM], [LMIC], [Adams et al.][Adams] & [Yan et al.][Yan].
-Most pair a pretrained model with an arithmetic coder (gptzip, FineZip, Nacrith, ts_zip, LLMZip, llama-zip, AlphaZip,
-Hybrid-LLM & LMIC), others train their model as they compress (tufazip v2, NNCP, TRACE, StateSMix, lstm-compress & cmix),
-& Adams et al. & Yan et al. batch the coding to make it faster. Hover over a point in Fig. [1](#fig-1) or Fig. [2](#fig-2)
-for how each method works & how we ran it.
-
-
-Only llama-zip, which runs a 35B model, reaches a higher ratio than ilogs ({{base['llamazip'][0]:.1f}}×), at about
-{{base['llamazip'][1]/24:.0f}} days per GB each way. Times are estimates
-per GB on one H100 GPU, or on 8 CPU cores (16 threads) for the classical compressors.
-Fig. [2](#fig-2) is interactive: the buttons below it switch between nine views of the results, & hovering over a
-line, point or label highlights that compressor & shows how we ran it, with a link to its paper.
+**Baselines** We compare `ilogs` with
+classical compressors & with 17 neural compressors.
+Most pair a pretrained model with an arithmetic coder ([gptzip], [FineZip], [Nacrith], [ts_zip], [LLMZip], [llama-zip], [AlphaZip],
+[Hybrid-LLM] & [LMIC]), while others train their model as they compress ([tufazip v2][tufazip], [NNCP], [TRACE], [StateSMix], [lstm-compress] & [cmix]). 
+Two research works ([Adams et al.][Adams] & [Yan et al.][Yan]) further optimize coding speed and improve batching. Hover over a point in Fig. [2](#fig-2) for more details on a method. We find that `ilogs` achieves pareto-optimal performance against all baselines:
 
 ::: figure fig-2 toggle
 **Fig. 2.** Compression ratio against estimated time for every compressor; the buttons below the plot switch between views.
 
-{view total} Zip + unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores, 16 threads) & on 4 CPU
-cores (8 threads) for the classical compressors. Compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
-
-{view zip} Zip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores, 16 threads) & on 8 CPU cores (16 threads) for
+{view zip} Zip time per GB, on one H100 for the language models (ilogs also had 8 CPU cores, 16 threads) & on 8 CPU cores (16 threads) for
 the classical compressors. Compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
 
-{view unzip} Unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores, 16 threads) & on 8 CPU cores (16 threads)
+{view unzip} Unzip time per GB, on one H100 for the language models (ilogs also had 8 CPU cores, 16 threads) & on 8 CPU cores (16 threads)
 for the classical compressors. Compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
 
 {view maczip macunzip} Zip or unzip time per GB on an Apple M5 Max laptop with 48 GB. ilogs reads & writes the same
-archives as on the H100; ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU; tufazip cannot run there, & FineZip,
-& the other baselines have no Mac runs.
+archives as on the H100. tufazip, ts_zip, NNCP & Yan et al. cannot run on a Mac; the other baselines appear as
+their Mac runs finish.
 
 {view mb10} Zip + unzip time for one 10 MB archive. ilogs-v1 from small runs & 64 MB runs, counting one model load;
-ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB divided by 100.
+the other compressors as their time per GB divided by 100.
 
 {view wiki} Compression ratio & zip + unzip time per GB on Wikipedia alone (enwik8).
 
@@ -109,13 +97,11 @@ sessions.
 
 {view loghub} Compression ratio & zip + unzip time per GB on [Loghub](https://arxiv.org/abs/2008.06448), system logs
 from 14 systems. About 10 of them are absent from our training data; HDFS, OpenSSH, Linux & Apache partly
-appear in an agent-trace source in training (4% to 12% of their 32-token windows). We use 384 KB from each system for the ratio & 64 MB in all for the time. ilogs-v0.5,
+appear in an agent-trace source in training (4% to 12% of their 32-token windows). We use 384 KB from each system for the ratio & 64 MB in all for the time.
 gptzip, FineZip, Nacrith & tufazip v2 were not run on it, & LLMZip, llama-zip & AlphaZip only on 2 systems; ratios are pooled over the 14 systems. The log compressors are shown in brown; Logzip is left out because
 its code has no decompressor.
-
-Higher points mean smaller archives; farther left means faster, on a log scale. The ilogs-v1 line varies the segment
-length, as in Fig. [1](#fig-1); a baseline drawn as a line varies one of its settings. Hover over any point (or tap it)
-for its paper & how we ran it.
+Hover over any point for details.
+Times are estimates per GB on one H100, or on 8 CPU cores (16 threads) for the classical compressors.
 :::
 
 **Speed & ratio.** Per GB on one H100, ilogs sits about three orders of magnitude to the left of the other language
@@ -123,6 +109,8 @@ model compressors, at a higher ratio. Most classical compressors are faster stil
 bytes; paq8px comes closest in ratio & takes more than a day per GB. For ilogs, zip ({{zip_time}}) & unzip ({{unzip_time}}) now take about the same time. Zip scores a whole segment
 in one pass while unzip must recover tokens in order, & speculative drafts & our engine closed most of that gap.
 Classical compressors lean the other way: zstd spends {{zstd_zip}} per GB choosing matches & unpacks in under a second.
+Only llama-zip, which runs a 35B model, reaches a higher ratio than ilogs ({{base['llamazip'][0]:.1f}}×), at about
+{{base['llamazip'][1]/24:.0f}} days per GB each way.
 
 **Logs versus prose.** The gain depends on the text. On agent logs, ilogs reaches {{ilogs_logs:.1f}}×, against
 {{gptzip_logs:.1f}}× for gptzip with Qwen3-0.6B-Base & {{zstd_logs:.1f}}× for zstd. Logs repeat paths, commands & tool
@@ -160,8 +148,8 @@ compressor in Fig. [1](#fig-1) restored its inputs exactly, except LMIC, whose u
 & did not check. LLMZip, llama-zip & AlphaZip are so slow that we ran them on part of each set (one or two files,
 or their first 256 KB or 64 KB) & estimate the time per GB. Adams et al. is shown at its paper's best-ratio setting
 (512-token context) & is exact only with cuDNN attention turned off. On Wikipedia, Hybrid-LLM's & llama-zip's large
-models may have seen the same articles in training. The original gptzip loop runs one model pass per token without batching; we also time its
-batched mode, which codes many inputs in one pass. For FineZip we reimplemented the published method on
+models may have seen the same articles in training. We run gptzip in its batched mode, which codes many inputs in one pass (its original loop, one
+model pass per token without batching, is much slower). For FineZip we reimplemented the published method on
 Qwen3-0.6B-Base, since its code has no licence, & train one adapter per GB of input, shared by every chunk, as its
 paper does for its online memorization step. For Nacrith (4 processes on one H100), NNCP (v3.3, its LSTM settings) &
 TRACE (batch 128 as in its paper, several processes on one H100) we ran the published code. TRACE's decoder turns
@@ -212,7 +200,7 @@ pass, which vLLM already does well, & unzip decodes one token at a time, which i
 **Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v1, & for ilogs-v1 with one
 group of changes reverted to what ilogs-v0.5 used.
 
-Each line varies the segment length, 2K to 16K events (512 to 8,192 tokens for ilogs-v0.5); longer segments
+Each line varies the segment length, 2K to 16K events; longer segments
 raise the ratio & cost time. ilogs-v1's upper part is the model whose attention looks
 further back, at 8K to 32K events; the ablations are of the main model, the lower part. Each ablation multiplies the ilogs-v1 points by the change in ratio, zip & unzip time
 measured between that ablation & ilogs-v1 in the same job, on 64 MB of agent logs & 64 MB of Wikipedia (weighted 3/4
@@ -222,7 +210,7 @@ so its ratio here is slightly low. No custom kernels compares ilogs-v0.5 (the ba
 our engine without the compression engine at 8K, & applies that one factor at every length, keeping the ratio:
 on the base model the factor changes with length (unzip 2.2× at 2K, 1.8× at 8K) because both engines' costs grow with
 segment length at different rates, which does not carry over to our model, whose time hardly depends on length.
-ilogs-v0.5 is measured directly. Every round trip restored its input exactly. One H100 per job.
+Every round trip restored its input exactly. One H100 per job.
 :::
 
 ### 3.1. A smaller, fixed model {#sec-3-1}
