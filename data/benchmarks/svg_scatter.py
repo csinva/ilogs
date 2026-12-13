@@ -15,9 +15,10 @@ MARKERS = {"star": [tuple(map(float, q.split(","))) for q in STAR.split()],
            "triangle": [(0, -6.2), (5.6, 4), (-5.6, 4)]}
 
 
-def mark(x, y, color, marker=None, r=5):
-    """One filled marker at (x, y): a circle, or a MARKERS polygon."""
-    paint = f'fill="{color}" fill-opacity="0.55" stroke="{color}" stroke-width="1.5" stroke-linejoin="round"'
+def mark(x, y, color, marker=None, r=5, hollow=False):
+    """One filled marker at (x, y): a circle, or a MARKERS polygon; hollow: outline only (e.g. an estimated time)."""
+    paint = (f'fill="white" stroke="{color}" stroke-width="2" stroke-linejoin="round"' if hollow else
+             f'fill="{color}" fill-opacity="0.55" stroke="{color}" stroke-width="1.5" stroke-linejoin="round"')
     if marker in MARKERS:
         k = r / 5
         return f'<polygon points="{" ".join(f"{x + u * k:.1f},{y + v * k:.1f}" for u, v in MARKERS[marker])}" {paint}/>'
@@ -302,7 +303,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         hit = f'<g data-k="{pkey(p)}"><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
         if p.get("star") or p.get("marker"):  # a shape instead of a dot (star: the old flag for a 5-point star)
-            dot = hit + mark(x, y, p["color"], p.get("marker") or "star", p.get("mr", 5)) + "</g>"  # mr: marker radius (default 5)
+            dot = hit + mark(x, y, p["color"], p.get("marker") or "star", p.get("mr", 5), hollow=bool(p.get("marker") and p.get("hollow"))) + "</g>"  # mr: marker radius (default 5)
         elif p.get("hollow"):
             dot = hit + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="none" stroke="{p["color"]}" stroke-opacity="0.75" stroke-width="2.5"/></g>'
         else:
