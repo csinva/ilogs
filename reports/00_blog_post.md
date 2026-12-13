@@ -39,7 +39,7 @@ Higher points mean smaller archives. Farther left means faster on the log time s
 Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and
 8K to 32K for a model whose attention looks further back, upper, joined into one line); for ilogs-v0.5, the segment
 length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base), once with its one-token loop and once with its batched mode
-(dashed); for FineZip, the chunk length (128, 512 and 2,048 tokens); for Yan et al., its fast and paper settings and a 7B model.
+(labelled "batched"); for FineZip, the chunk length (128, 512 and 2,048 tokens); for Yan et al., its fast and paper settings and a 7B model.
 Longer segments give the model more context and cost time. All other compressors are single settings; a hollow marker
 marks an estimated time (LMIC's unzip).
 Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors;
@@ -124,7 +124,7 @@ left out because its code has no decompressor.
 Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for
 ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks
 further back, upper, joined into one line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the
-model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base), with its one-token loop and its batched mode (dashed); for FineZip, the
+model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base), with its one-token loop and its batched mode (labelled "batched"); for FineZip, the
 chunk length (128, 512 and 2,048 tokens); for Yan et al., its fast and paper settings and a 7B model. Longer segments
 give the model more context and cost time. All other compressors are single settings; a hollow marker marks an
 estimated time (LMIC's unzip).

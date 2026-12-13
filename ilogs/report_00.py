@@ -205,6 +205,7 @@ def benchmark_charts(overview, ablations):
                 name = "ilogs-v1 (ours)" + (", long-window model" if k == "v197lgb" else "")
             elif k == "classical":
                 v = C.get(p["src"][1]); name = p["src"][1]
+                p = dict(p, note=None) if name.startswith("paq8px") else p  # paq8px: own label here, no group heading
             else:
                 continue
             if v:
