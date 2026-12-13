@@ -184,6 +184,23 @@ def benchmark_charts(overview, ablations):
         return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0],
                      tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
                          f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
+    def loghub():  # Loghub (never fine-tuned on): ilogs-v1 and the classical compressors, the only ones run there
+        P, C = bench.loghub_points(), bench.loghub_classical()
+        out = []
+        for p in overview:
+            k = p["src"][0]
+            if k in P:
+                v = P[k].get(int(p["src"][1].split()[-1][:-1]) * 1024)
+                name = "ilogs-v1 (ours)" + (", long-window model" if k == "v197lgb" else "")
+            elif k == "classical":
+                v = C.get(p["src"][1]); name = p["src"][1]
+            else:
+                continue
+            if v:
+                out.append(dict(p, y=v["ratio"], zip=v["zip"], unzip=v["unzip"], x=v["zip"] + v["unzip"], parts=None,
+                                tip=f'{name}, Loghub · ratio {v["ratio"]:.1f}× · zip {duration(v["zip"])} · unzip {duration(v["unzip"])} · '
+                                    f'zip + unzip {duration(v["zip"] + v["unzip"])} per GB'))
+        return out
     views = (("total", "Zip + unzip", total, "Zip + unzip time per GB"),
              ("zip", "Zip", zip_, "Zip time per GB"),
              ("unzip", "Unzip", unzip, "Unzip time per GB"),
@@ -191,7 +208,8 @@ def benchmark_charts(overview, ablations):
              ("macunzip", "Mac unzip", [dict(p, x=p["unzip"]) for p in mac if p.get("unzip")], "Unzip time per GB on a Mac"),
              ("mb10", "10 MB", ten_mb(overview), "Zip + unzip time per 10 MB archive"),
              ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time per GB, Wikipedia only"),
-             ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"))
+             ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"),
+             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (never trained on)"))
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)

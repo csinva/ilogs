@@ -74,19 +74,21 @@ compresses the ranks with bzip2. Nacrith mixes a small language model (SmolLM2-1
 before arithmetic coding. tufazip v2 was built for the 1 GB Wikipedia file of
 the Large Text Compression Benchmark and trains its model as it compresses. Times are estimates
 per GB on one H100 GPU, or on 4 CPU cores for the classical compressors.
-[Fig. 2](#fig-2) is interactive: the buttons above it switch between eight views of the results, and hovering over a
+[Fig. 2](#fig-2) is interactive: the buttons above it switch between nine views of the results, and hovering over a
 line, point or label highlights that compressor.
 
 ::: figure fig-2 toggle
 **Fig. 2.** Compression ratio against estimated time for every compressor. The buttons switch between views: zip + unzip,
 zip and unzip time per GB on one H100; zip and unzip time per GB on a Mac; zip + unzip time for one 10 MB archive; and
-zip + unzip time per GB on Wikipedia or on the agent logs alone.
+and zip + unzip time per GB on Wikipedia, on the agent logs alone, or on
+[Loghub](https://arxiv.org/abs/2008.06448), system logs from 14 systems that no model here was trained on.
 
 Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks further back, upper, joined into one line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, Nacrith and tufazip v2 are single settings. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the
 classical compressors. Mac: an Apple M5 Max laptop with 48 GB; ilogs reads and writes the same archives as on the H100,
 ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU, tufazip cannot run there, and FineZip and Nacrith have no Mac runs. 10 MB: ilogs v1 from small runs and 64 MB runs, counting one model load;
 ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB over 100.
-The agent logs are the OpenCode, Claude Code and Codex sessions.
+The agent logs are the OpenCode, Claude Code and Codex sessions. Loghub: 384 KB from each of its 14 systems for the
+ratio and 64 MB for the time; only ilogs-v1 and the classical compressors were run on it.
 :::
 
 **Speed & ratio.** Per GB on one H100, ilogs sits about three orders of magnitude to the left of the other language
