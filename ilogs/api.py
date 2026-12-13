@@ -60,7 +60,7 @@ ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH"}
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
 # known-answer self-test: sha256 prefixes of the archives of _selftest_text() per coder (H100), one per archive path
 # (each size tier, then the default path), measured on H100 2026-12-12; None: round trip only
-SELFTEST = {"ilogs-gpu-v20": None, "ilogs-gpu-v20-12-layer": ("593148a7eb05b6c7", "37a8350244a26748"), "ilogs-gpu-v19.10": ("360f0fb2067fa48d", "0b78c4e1c2b4eb60"), "ilogs-gpu-v19.9": ("0b78c4e1c2b4eb60",)}
+SELFTEST = {"ilogs-gpu-v20": ("f9ffc32a8fc03755", "718dcf887c15d217"), "ilogs-gpu-v20-12-layer": ("593148a7eb05b6c7", "37a8350244a26748"), "ilogs-gpu-v19.10": ("360f0fb2067fa48d", "0b78c4e1c2b4eb60"), "ilogs-gpu-v19.9": ("0b78c4e1c2b4eb60",)}
 MODEL, XZ = 0, 1
 
 

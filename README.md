@@ -63,11 +63,11 @@ ilogs.decompress_file("large_text.txt.ilog")
   `ILOGS_RESEARCH=1`.
 - **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v20`, `ilogs/versions.py`), and
   decompress loads that coder.
-- **Weights.** The coder needs about 380 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
+- **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
   bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v20 DIR` writes one, and archives
   are byte-identical with either. The weights are not published yet.
-- **Speed.** On one H100, 1.2 x zip time + unzip time is about 21 min per GB at ratio 12.45; a 1 MB file zips in under
-  1 s and unzips in about 3 s, a 40 MB file in 18 s and 41 s ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
+- **Speed.** On one H100, 1.2 x zip time + unzip time is about 22 min per GB at ratio 12.59; a 1 MB file zips in under
+  1 s and unzips in about 3 s, a 40 MB file in 17 s and 42 s ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
 
 **Research code** (`pip install -e ".[dev,reports]"`): the CPU coder `ilogs.codec.ArithmeticCoder`, the vLLM coder
 `ilogs.vllm_coder.VllmCoder`, finetuning (`ilogs/finetune/`) and the report generators stay in the repo but are left out of
