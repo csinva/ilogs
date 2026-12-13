@@ -45,6 +45,9 @@ def byline():
             f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time></p>')
 
 
+PORTED = False  # report 00 follows long_bench_table.FIG1_FINAL only once its text is ported to the final release (all at once, user)
+
+
 def data(series=None, segment_k=8):
     import long_bench_table as bench
 
@@ -84,6 +87,8 @@ def data(series=None, segment_k=8):
     rows["ilogs v1"] = bench.wmean(stock)
     small = bench.MB10.get(default, {})
     small_times = bench.wmean(small)[1:] if set(small) == set(bench.PARTS) else None
+    if not PORTED:  # until the port: v19.7 everywhere in report 00, whatever report 01 shows
+        bench.FIG1_FINAL = None
     overview, _, _ = bench.figure_points({}, gb=releases, overview_series=series)
     global ABL_OVERVIEW
     if bench.FIG1_FINAL:  # Fig. 3's ablations were measured on v19.7: keep its v19.7 points when Fig. 1 shows the final release
