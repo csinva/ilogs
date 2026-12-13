@@ -1239,6 +1239,10 @@ for _n, _m, _i in (("s22500", "merged_step22500", "v6_13l_step22500"), ("s30000"
 VERSIONS["ilogs-gpu-v21-cand-w53"] = dict(
     VERSIONS["ilogs-gpu-v20.2"], model="/data20/chandan.singh/runs/lp03_ft/v6_13l_w53/merged",
     coder=dict(VERSIONS["ilogs-gpu-v20.2"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v6_13l_w53/model.safetensors"))
+# w53b: the same architecture, last merge of the continued heal (the v21 model by the DEV rule; int sha 594a05c5).
+VERSIONS["ilogs-gpu-v21-cand-w53b"] = dict(
+    VERSIONS["ilogs-gpu-v20.2"], model="/data20/chandan.singh/runs/lp03_ft/v6_13l_w53b/merged",
+    coder=dict(VERSIONS["ilogs-gpu-v20.2"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v6_13l_w53b/model.safetensors"))
 # v20.2-nomix (2026-12-13, type panel agent; research arm, not a release): ilogs-gpu-v20.2 with the n-gram draft mixture off
 # (archive nmix None: no version-7 wrapper), everything else equal, for the mixture on / off check of
 # data/benchmarks/results/fable_overfit_critique.md Sec. 2 (data/benchmarks/type_panel/bench.py).

@@ -1,0 +1,54 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v6_13l_w53/merged",
+ "name": "v6_13l_w53",
+ "set": "enwik8",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 2012,
+ "bytes": 34593884,
+ "orig_tokens": 9265386,
+ "events": 8240105,
+ "bits": 34378124.2,
+ "bpb": 0.993763,
+ "by_position": {
+  "0-64": {
+   "events": 128754,
+   "bits_per_event": 5.74454
+  },
+  "64-256": {
+   "events": 386271,
+   "bits_per_event": 4.3705
+  },
+  "256-1024": {
+   "events": 1545066,
+   "bits_per_event": 4.14787
+  },
+  "1024-2048": {
+   "events": 2060057,
+   "bits_per_event": 4.13671
+  },
+  "2048-4096": {
+   "events": 4119957,
+   "bits_per_event": 4.13104
+  }
+ },
+ "seconds": 131
+}
