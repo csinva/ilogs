@@ -1248,6 +1248,15 @@ VERSIONS["ilogs-gpu-v21-cand-w53b"] = dict(
 # data/benchmarks/results/fable_overfit_critique.md Sec. 2 (data/benchmarks/type_panel/bench.py).
 VERSIONS["ilogs-gpu-v20.2-nomix"] = dict(VERSIONS["ilogs-gpu-v20.2"], archive=dict(VERSIONS["ilogs-gpu-v20.2"]["archive"], nmix=None))
 
+# v20.3 (2026-12-13, type panel fixes agent) = v20.2 + a per-archive switch for the n-gram mixture (archive nmix_probe): zip runs the
+# GPU pass plain, derives each segment's mixed bounds from the plain ones on the CPU (ngram_mix.mixed_bounds_np, the GPU kernel's
+# integer formula), range-codes both and keeps the mixture only if it is shorter over the whole input including the 2-byte
+# wrapper (EngineCoder._zip_nmix_choice). Kept: the archive equals v20.2's; dropped: v20.2-nomix's (no version-7 wrapper). No
+# archive format change. Results: data/benchmarks/results/type_panel/v203_*.json and that README's v20.3 section.
+VERSIONS["ilogs-gpu-v20.3"] = dict(VERSIONS["ilogs-gpu-v20.2"], archive=dict(VERSIONS["ilogs-gpu-v20.2"]["archive"], nmix_probe=True))
+# v21-cand-w53b-v203 (2026-12-13, main's request): v20.3's rules (per-archive mixture choice) with the w53b model and coder.
+VERSIONS["ilogs-gpu-v21-cand-w53b-v203"] = dict(VERSIONS["ilogs-gpu-v21-cand-w53b"], archive=dict(VERSIONS["ilogs-gpu-v20.3"]["archive"]))
+
 
 def build(name, model_path=None):
     """The coder of a version (without the minify step: apply ilogs.minify.minify_exact to the input first when

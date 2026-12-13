@@ -1,0 +1,247 @@
+{
+ "type": "multiling",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2683595",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 12:47:59 UTC",
+ "arms": [
+  "ilogs-gpu-v21-cand-w53b-v203",
+  "ilogs-gpu-v20.3"
+ ],
+ "load_s": {
+  "ilogs-gpu-v21-cand-w53b-v203": 2.193391799926758,
+  "ilogs-gpu-v20.3": 2.226079225540161
+ },
+ "files": {
+  "multiling/tatoeba_jpn_1m.tsv": {
+   "bytes": 1048493,
+   "sha256": "0e12f9c42e81446efb557154c386c24bf2fe1add55d31b42487fee99ab5aa484",
+   "source": "tatoeba",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 122328,
+     "zip_s": 1.0200819969177246,
+     "unzip_s": 3.789092779159546,
+     "exact": true,
+     "archive_sha": "98f6744f02a2709d",
+     "nmix_probe": {
+      "segs": 123,
+      "bytes_plain": 121148,
+      "bytes_mixed": 121158,
+      "keep": false,
+      "cpu_s": 0.446,
+      "s": 0.783
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 123400,
+     "zip_s": 1.0188677310943604,
+     "unzip_s": 3.835906744003296,
+     "exact": true,
+     "archive_sha": "d3de8bdbb6cfebb0",
+     "nmix_probe": {
+      "segs": 123,
+      "bytes_plain": 122247,
+      "bytes_mixed": 122251,
+      "keep": false,
+      "cpu_s": 0.468,
+      "s": 0.788
+     }
+    }
+   }
+  },
+  "multiling/wikinews_ar.txt": {
+   "bytes": 2096659,
+   "sha256": "f913e02004a1390cc12be3f1a60adbc91ac22169061e1424134c35843f89f45e",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 240753,
+     "zip_s": 1.5861914157867432,
+     "unzip_s": 9.74214792251587,
+     "exact": true,
+     "archive_sha": "04d66fcb10392bcd",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 239766,
+      "bytes_mixed": 235692,
+      "keep": true,
+      "cpu_s": 0.439,
+      "s": 1.34
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 242422,
+     "zip_s": 1.6103146076202393,
+     "unzip_s": 9.524066925048828,
+     "exact": true,
+     "archive_sha": "c218fc9dd945dc33",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 241644,
+      "bytes_mixed": 237390,
+      "keep": true,
+      "cpu_s": 0.455,
+      "s": 1.345
+     }
+    }
+   }
+  },
+  "multiling/wikinews_de.txt": {
+   "bytes": 2097143,
+   "sha256": "e6352a0c7c6953f03383015448db54f127b0d281cdd3ddf2c36d9a5a72227c2d",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 309683,
+     "zip_s": 2.1482465267181396,
+     "unzip_s": 10.556700706481934,
+     "exact": true,
+     "archive_sha": "5acee6e708435057",
+     "nmix_probe": {
+      "segs": 78,
+      "bytes_plain": 310644,
+      "bytes_mixed": 307107,
+      "keep": true,
+      "cpu_s": 0.793,
+      "s": 1.875
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 311789,
+     "zip_s": 2.2196969985961914,
+     "unzip_s": 10.590584993362427,
+     "exact": true,
+     "archive_sha": "1a7dc59520872a41",
+     "nmix_probe": {
+      "segs": 78,
+      "bytes_plain": 312966,
+      "bytes_mixed": 309240,
+      "keep": true,
+      "cpu_s": 0.815,
+      "s": 1.891
+     }
+    }
+   }
+  },
+  "multiling/wikinews_ja.txt": {
+   "bytes": 2097104,
+   "sha256": "1d09346409169d934ea36066c3e788f0b268ecf4fa710f3ba05ddfab3ad9a8df",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 279157,
+     "zip_s": 2.0745463371276855,
+     "unzip_s": 10.094937086105347,
+     "exact": true,
+     "archive_sha": "bf3d06fbd5d194bf",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 281208,
+      "bytes_mixed": 276962,
+      "keep": true,
+      "cpu_s": 0.752,
+      "s": 1.826
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 280988,
+     "zip_s": 2.142988443374634,
+     "unzip_s": 10.155112028121948,
+     "exact": true,
+     "archive_sha": "0209b910d72557a4",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 283095,
+      "bytes_mixed": 278823,
+      "keep": true,
+      "cpu_s": 0.859,
+      "s": 1.871
+     }
+    }
+   }
+  },
+  "multiling/wikinews_ko.txt": {
+   "bytes": 1048545,
+   "sha256": "089f3fa8be0c1aa2e001a482bf9ece6ae340bc7190de5afb5393cd5c0c1e15cd",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 148571,
+     "zip_s": 1.221677541732788,
+     "unzip_s": 4.0624566078186035,
+     "exact": true,
+     "archive_sha": "04868a17e10c2271",
+     "nmix_probe": {
+      "segs": 156,
+      "bytes_plain": 145767,
+      "bytes_mixed": 145378,
+      "keep": true,
+      "cpu_s": 0.67,
+      "s": 1.011
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 149894,
+     "zip_s": 1.2941315174102783,
+     "unzip_s": 4.080585718154907,
+     "exact": true,
+     "archive_sha": "93cf496486c109e9",
+     "nmix_probe": {
+      "segs": 156,
+      "bytes_plain": 147135,
+      "bytes_mixed": 146729,
+      "keep": true,
+      "cpu_s": 0.668,
+      "s": 1.046
+     }
+    }
+   }
+  },
+  "multiling/wikinews_zh.txt": {
+   "bytes": 2097080,
+   "sha256": "ab216625770837eaff06c347c06e78daecc68672df84083970c813d369e338eb",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 261496,
+     "zip_s": 2.17779541015625,
+     "unzip_s": 10.200234174728394,
+     "exact": true,
+     "archive_sha": "a03f75f8547800fb",
+     "nmix_probe": {
+      "segs": 83,
+      "bytes_plain": 261154,
+      "bytes_mixed": 256964,
+      "keep": true,
+      "cpu_s": 0.73,
+      "s": 1.919
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 262184,
+     "zip_s": 2.2636196613311768,
+     "unzip_s": 10.21715235710144,
+     "exact": true,
+     "archive_sha": "0ef993237e91a62b",
+     "nmix_probe": {
+      "segs": 83,
+      "bytes_plain": 261893,
+      "bytes_mixed": 257681,
+      "keep": true,
+      "cpu_s": 0.8,
+      "s": 1.978
+     }
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 12:50:12 UTC"
+}

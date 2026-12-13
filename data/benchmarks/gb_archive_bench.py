@@ -38,7 +38,7 @@ else:  # older form: m_far m_near pairs
 arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
-VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "fmt", "vfull_max_tokens", "compact_max_bytes", "size_tiers", "nmix")}  # the version's mask rule (fmt, vfull_max_tokens: small-archive cuts, ilogs/gb_compact.py)
+VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "fmt", "vfull_max_tokens", "compact_max_bytes", "size_tiers", "nmix", "nmix_probe")}  # the version's mask rule (fmt, vfull_max_tokens: small-archive cuts, ilogs/gb_compact.py)
 if os.environ.get("GB_FMT0") == "1":  # per-GB curve: the 1 GB archive is above compact_max_bytes, so score small sets in the v2 layout too
     VM.pop("fmt", None); VM.pop("compact_max_bytes", None); VM.pop("size_tiers", None)
 if os.environ.get("GB_PAIRS"):  # token pairs (ilogs/pairs.py): GB_PAIRS="dict=archive|model|<pairs.npy>,n=4096,seg=tokens|events,rule=a|mean|file"
@@ -114,13 +114,14 @@ for mf, mn, thr, mask, kl, mk, g in arms:
         GA = dict(GA, scales=dict(lr=float(os.environ["GB_SCALES"]), sample_bytes=16_000_000, sample_texts=XTUNE))
     torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
+    nprobe = c.stats.get("nmix_probe") if VM.get("nmix_probe") else None  # v20.3 mixture switch: probe decision
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s",
                                        "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs", "ngram_index", "slot_steps", "gate_agr", "nmix")}  # unzip side
     if st.get("events"):  # token pairs: the coder's counts are events; steady rate in original residual tokens (archive-wide tokens per event)
         ust["tokens_per_event"] = round(st["residual"] / st["events"], 5)
     emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + ("/sc" if GA.get("scales") else "") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
-              sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), scale_flags=st.get("scale_flags"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
+              sha=hashlib.sha256(a).hexdigest()[:16], **({"nmix_probe": nprobe} if nprobe else {}), unzip_stats=ust, gains_info=st.get("gains_info"), scale_flags=st.get("scale_flags"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
               per_input=dict(body=st.get("body_bytes"), inp=st.get("in_bytes")) if st.get("body_bytes") else None,
               # GB_RSHA=1: sha256 of all input bytes and of all restored bytes (concatenated in input order), for real-GB checks
               **({"in_sha256": hashlib.sha256("".join(x).encode()).hexdigest(), "restored_sha256": hashlib.sha256("".join(y).encode()).hexdigest()}

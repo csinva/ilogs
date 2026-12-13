@@ -1,0 +1,199 @@
+{
+ "type": "multiling",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2683585",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 12:31:38 UTC",
+ "arms": [
+  "ilogs-gpu-v20.2",
+  "ilogs-gpu-v20.3"
+ ],
+ "load_s": {
+  "ilogs-gpu-v20.2": 2.266469955444336,
+  "ilogs-gpu-v20.3": 2.247694253921509
+ },
+ "files": {
+  "multiling/tatoeba_jpn_1m.tsv": {
+   "bytes": 1048493,
+   "sha256": "0e12f9c42e81446efb557154c386c24bf2fe1add55d31b42487fee99ab5aa484",
+   "source": "tatoeba",
+   "arms": {
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 123406,
+     "zip_s": 0.9168579578399658,
+     "unzip_s": 3.818781852722168,
+     "exact": true,
+     "archive_sha": "dc6f0e174d4ffa8a"
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 123400,
+     "zip_s": 1.0247385501861572,
+     "unzip_s": 3.848672389984131,
+     "exact": true,
+     "archive_sha": "d3de8bdbb6cfebb0",
+     "nmix_probe": {
+      "segs": 123,
+      "bytes_plain": 122247,
+      "bytes_mixed": 122251,
+      "keep": false,
+      "cpu_s": 0.44,
+      "s": 0.788
+     },
+     "same_sha_twice": true
+    }
+   }
+  },
+  "multiling/wikinews_ar.txt": {
+   "bytes": 2096659,
+   "sha256": "f913e02004a1390cc12be3f1a60adbc91ac22169061e1424134c35843f89f45e",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 242422,
+     "zip_s": 1.5757215023040771,
+     "unzip_s": 9.72075080871582,
+     "exact": true,
+     "archive_sha": "c41d1fee3b8c8baf"
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 242422,
+     "zip_s": 1.5692346096038818,
+     "unzip_s": 9.694340705871582,
+     "exact": true,
+     "archive_sha": "c218fc9dd945dc33",
+     "nmix_probe": {
+      "segs": 57,
+      "bytes_plain": 241644,
+      "bytes_mixed": 237390,
+      "keep": true,
+      "cpu_s": 0.451,
+      "s": 1.323
+     },
+     "same_sha_twice": true
+    }
+   }
+  },
+  "multiling/wikinews_de.txt": {
+   "bytes": 2097143,
+   "sha256": "e6352a0c7c6953f03383015448db54f127b0d281cdd3ddf2c36d9a5a72227c2d",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 311789,
+     "zip_s": 2.0330705642700195,
+     "unzip_s": 10.552252292633057,
+     "exact": true,
+     "archive_sha": "d14834118cdac104"
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 311789,
+     "zip_s": 2.1072051525115967,
+     "unzip_s": 10.597314834594727,
+     "exact": true,
+     "archive_sha": "1a7dc59520872a41",
+     "nmix_probe": {
+      "segs": 78,
+      "bytes_plain": 312966,
+      "bytes_mixed": 309240,
+      "keep": true,
+      "cpu_s": 0.794,
+      "s": 1.839
+     },
+     "same_sha_twice": true
+    }
+   }
+  },
+  "multiling/wikinews_ja.txt": {
+   "bytes": 2097104,
+   "sha256": "1d09346409169d934ea36066c3e788f0b268ecf4fa710f3ba05ddfab3ad9a8df",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 280988,
+     "zip_s": 1.96797513961792,
+     "unzip_s": 10.071541786193848,
+     "exact": true,
+     "archive_sha": "c4bcbca3bf8b3511"
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 280988,
+     "zip_s": 2.041372299194336,
+     "unzip_s": 10.17932391166687,
+     "exact": true,
+     "archive_sha": "0209b910d72557a4",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 283095,
+      "bytes_mixed": 278823,
+      "keep": true,
+      "cpu_s": 0.773,
+      "s": 1.792
+     },
+     "same_sha_twice": true
+    }
+   }
+  },
+  "multiling/wikinews_ko.txt": {
+   "bytes": 1048545,
+   "sha256": "089f3fa8be0c1aa2e001a482bf9ece6ae340bc7190de5afb5393cd5c0c1e15cd",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 149894,
+     "zip_s": 1.0736348628997803,
+     "unzip_s": 4.056668996810913,
+     "exact": true,
+     "archive_sha": "e41f47ae8bb3c55e"
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 149894,
+     "zip_s": 1.192070722579956,
+     "unzip_s": 4.057364225387573,
+     "exact": true,
+     "archive_sha": "93cf496486c109e9",
+     "nmix_probe": {
+      "segs": 156,
+      "bytes_plain": 147135,
+      "bytes_mixed": 146729,
+      "keep": true,
+      "cpu_s": 0.638,
+      "s": 0.986
+     },
+     "same_sha_twice": true
+    }
+   }
+  },
+  "multiling/wikinews_zh.txt": {
+   "bytes": 2097080,
+   "sha256": "ab216625770837eaff06c347c06e78daecc68672df84083970c813d369e338eb",
+   "source": "wikinews",
+   "arms": {
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 262184,
+     "zip_s": 2.1031129360198975,
+     "unzip_s": 10.180123805999756,
+     "exact": true,
+     "archive_sha": "4b00ec6ba037ba02"
+    },
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 262184,
+     "zip_s": 2.207962989807129,
+     "unzip_s": 10.1900315284729,
+     "exact": true,
+     "archive_sha": "0ef993237e91a62b",
+     "nmix_probe": {
+      "segs": 83,
+      "bytes_plain": 261893,
+      "bytes_mixed": 257681,
+      "keep": true,
+      "cpu_s": 0.744,
+      "s": 1.95
+     },
+     "same_sha_twice": true
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 12:33:49 UTC"
+}

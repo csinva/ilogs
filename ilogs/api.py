@@ -8,14 +8,20 @@
     ilogs.info("large_text.txt.ilog")      # coder, sizes, ratio, writer environment (reads headers only, no model)
     ilogs.doctor()                         # can this machine run ilogs? (versions, compiler, GPU, weights, self-test)
 
-Format 2: MAGIC | u8 format | u8 len(coder) | coder name (ascii) | frame*
+Format 3 (written since v20.3, 2026-12-13): MAGIC | u8 format (3) | u8 coder id | [u8 len(coder) | coder name, id 255 only] | frame*
+  coder id: CODER_IDS below (append-only registry); 0 = no coder (the input is one frame and it is not a model frame, so tiny
+  and binary inputs carry no coder name); 255 = an unregistered coder, its name follows
+Format 2 (read only): MAGIC | u8 format (2) | u8 len(coder) | coder name (ascii) | frame*
   frame = u8 mode | varint raw bytes | u32 crc32(raw) | varint payload bytes | payload
   mode 0 (model): 8-byte sha256 prefix of the integer weights | 8-byte sha256 prefix of tokenizer.json | varint len, writer
          environment (ascii: ilogs, torch, triton versions, GPU) | varint n | n patches (varint char offset delta, varint
          len, bytes) | ilogs GB archive (ilogs/gb_archive.py) of the frame's text; patches put back byte runs that are not
          UTF-8, so one stray byte does not cost the frame
   mode 1 (xz): the raw bytes, xz-compressed (empty input, mostly binary input, text the tokenizer cannot take, or small
-         inputs where xz is smaller)
+         inputs where xz is smaller); written by format 2 only, still read
+  mode 2 (stored): the raw bytes (format 3; when no coder makes them smaller, e.g. inputs of a few bytes)
+  mode 3 (lzma2): the raw bytes as a raw LZMA2 stream (format 3; preset 9e, no xz container: the frame's own length and
+         CRC32 check it), used where format 2 used mode 1
 A frame holds at most FRAME bytes, cut after a newline, so memory stays bounded and a 1 GB log is one frame, the size the
 benchmarks measure. decompress checks every frame's length and CRC32, and checks the weight and tokenizer hashes before it
 starts the model, so a mismatched install fails at once with a clear message instead of after a long decode.
@@ -48,7 +54,12 @@ from pathlib import Path
 from . import __version__
 
 MAGIC = b"ILGZ"
-FORMAT = 2
+FORMAT = 3  # written; READ_FORMATS are read
+READ_FORMATS = (2, 3)
+# coder ids of format 3 (append-only: an id is never reused or renumbered)
+CODER_IDS = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
+             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9"}
+NO_CODER, NAMED = 0, 255
 SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
 OLD_SUFFIXES = (".ilg",)
 DEFAULT_CODER = "ilogs-gpu-v20.2"
@@ -62,6 +73,7 @@ TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", nu
 # sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path). An
 # entry whose identity no longer matches (a version redefined) is ignored, and the self-test then checks the round trip only.
 SELFTEST = {
+    "ilogs-gpu-v20.3": ("e14407681ee0c5b8", ("845b6e212061bcf8", "81c456b773ce17f3", "4b850c23c0636e7d")),  # mixture off on this text
     "ilogs-gpu-v20.2": ("b3546ae8a853aff4", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # = v20.1 bytes
     "ilogs-gpu-v20.1": ("db18b75b90ad3a1a", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),
     "ilogs-gpu-v20": ("cd886ed225400700", ("f9ffc32a8fc03755", "718dcf887c15d217")),
@@ -69,7 +81,8 @@ SELFTEST = {
     "ilogs-gpu-v19.10": ("ecf513a699ac4b83", ("360f0fb2067fa48d", "0b78c4e1c2b4eb60")),
     "ilogs-gpu-v19.9": ("009a005ac70c30b4", ("0b78c4e1c2b4eb60",)),
 }
-MODEL, XZ = 0, 1
+MODEL, XZ, STORED, LZMA2 = 0, 1, 2, 3
+_L2 = [{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME}]
 
 
 class FormatError(ValueError):
@@ -390,7 +403,9 @@ def _join(text, patches):
 
 
 def _xz(data):
-    return XZ, lzma.compress(data, preset=9 | lzma.PRESET_EXTREME)
+    """(mode, payload) of a frame without the model: raw LZMA2 (format 3), or the bytes as they are when that is not smaller"""
+    p = lzma.compress(data, format=lzma.FORMAT_RAW, filters=_L2) if data else b""
+    return (LZMA2, p) if len(p) < len(data) else (STORED, bytes(data))
 
 
 def _meta(f):
@@ -433,11 +448,14 @@ def _encode(data, name, verify):
 
 
 def _decode(mode, payload, name, n):
-    if mode == XZ:
+    if mode in (XZ, LZMA2):
         try:  # bounded: a corrupted frame cannot inflate far past its declared length
-            return lzma.LZMADecompressor().decompress(payload, max_length=n + 1)
+            d = lzma.LZMADecompressor() if mode == XZ else lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=_L2)
+            return d.decompress(payload, max_length=n + 1)
         except lzma.LZMAError as e:
             raise FormatError(f"corrupted ilogs archive (xz frame: {e})") from None
+    if mode == STORED:
+        return bytes(payload)
     if mode != MODEL:
         raise FormatError(f"unknown frame mode {mode} (a newer ilogs?)")
     f = io.BytesIO(payload)
@@ -455,22 +473,43 @@ def _decode(mode, payload, name, n):
     return _join(text, patches)
 
 
-def _write_frame(w, data, name, verify):
-    mode, payload = _encode(data, name, verify)
-    w.write(bytes([mode]) + _varint(len(data)) + struct.pack("<I", zlib.crc32(data)) + _varint(len(payload)))
-    w.write(payload)
-    return len(data)
+def _frame(data, mode, payload):
+    return bytes([mode]) + _varint(len(data)) + struct.pack("<I", zlib.crc32(data)) + _varint(len(payload)), payload
+
+
+def _write_frames(w, chunks, name, verify):
+    """header + every frame of chunks ((bytes, last) pairs, at least one); the header waits for the first frame, so a
+    one-frame input coded without the model gets coder id 0 (no name). Returns the raw bytes written."""
+    total = 0
+    for i, (data, last) in enumerate(chunks):
+        mode, payload = _encode(data, name, verify)
+        if i == 0:
+            w.write(_header(None if last and mode != MODEL else name))
+        for b in _frame(data, mode, payload):
+            w.write(b)
+        total += len(data)
+    return total
 
 
 def _read_header(f):
+    """the archive's coder name (None: a format-3 archive without model frames)"""
     h = f.read(6)
     if len(h) < 6 or h[:4] != MAGIC:
         raise FormatError("not an ilogs archive")
-    if h[4] != FORMAT:
-        raise FormatError(f"ilogs archive format {h[4]}; this ilogs ({__version__}) reads format {FORMAT}"
+    if h[4] not in READ_FORMATS:
+        raise FormatError(f"ilogs archive format {h[4]}; this ilogs ({__version__}) reads formats {READ_FORMATS}"
                           + (" (upgrade ilogs)" if h[4] > FORMAT else ""))
+    k = h[5]
+    if h[4] == 3:
+        if k == NO_CODER:
+            return None
+        if k != NAMED:
+            if k not in CODER_IDS:
+                raise FormatError(f"unknown coder id {k} (a newer ilogs? upgrade ilogs)")
+            return CODER_IDS[k]
+        k = _read(f, 1)[0]
     try:
-        return _read(f, h[5]).decode("ascii")
+        return _read(f, k).decode("ascii")
     except UnicodeDecodeError:
         raise FormatError("corrupted ilogs archive (coder name)") from None
 
@@ -510,30 +549,50 @@ def _fill(r, n):
 
 def _chunks(r):
     """frames of at most FRAME bytes from a binary reader, each cut after its last newline when it has one."""
-    tail = b""
+    for c, _ in _chunks_last(r):
+        if c:
+            yield c
+
+
+def _chunks_last(r):
+    """(frame, last) pairs: frames of at most FRAME bytes from a binary reader, each cut after its last newline when it has
+    one; last is True only where the reader is known to be exhausted (a short final read), else False. An empty input gives
+    one empty frame."""
+    tail, first = b"", True
     while True:
         buf = tail + _fill(r, FRAME - len(tail))
         if len(buf) < FRAME:
-            if buf:
-                yield buf
+            if buf or first:
+                yield buf, True
             return
+        first = False
         cut = buf.rfind(b"\n") + 1 or FRAME
-        yield buf[:cut]
+        yield buf[:cut], False
         tail = buf[cut:]
 
 
 def _decompress_stream(r, w):
     name = _read_header(r)
     for mode, n, crc, payload in _frames(r):
+        if mode == MODEL and name is None:
+            raise FormatError("corrupted ilogs archive (model frame without a coder)")
         data = _decode(mode, payload, name, n)
         if len(data) != n or zlib.crc32(data) != crc:
             raise FormatError("ilogs archive check failed (length or CRC32 of the decoded data)")
         w.write(data)
 
 
+_IDS = {v: k for k, v in CODER_IDS.items()}
+
+
 def _header(name):
+    """format-3 header of coder name (None: no model frames)"""
+    if name is None:
+        return MAGIC + bytes([FORMAT, NO_CODER])
+    if name in _IDS:
+        return MAGIC + bytes([FORMAT, _IDS[name]])
     b = name.encode("ascii")
-    return MAGIC + bytes([FORMAT, len(b)]) + b
+    return MAGIC + bytes([FORMAT, NAMED, len(b)]) + b
 
 
 
@@ -542,13 +601,8 @@ def compress(data, *, coder=DEFAULT_CODER, verify=False):
     """Compress bytes (or a str, taken as UTF-8) losslessly; returns the archive. verify=True decodes each frame before
     returning (it costs a decode), so a faulty engine raises instead of handing out an unreadable archive."""
     data = data.encode("utf-8") if isinstance(data, str) else bytes(data)
-    v = bool(verify)
     w = io.BytesIO()
-    w.write(_header(coder))
-    for c in _chunks(io.BytesIO(data)):
-        _write_frame(w, c, coder, v)
-    if not data:
-        _write_frame(w, b"", coder, v)
+    _write_frames(w, _chunks_last(io.BytesIO(data)), coder, bool(verify))
     return w.getvalue()
 
 
@@ -578,14 +632,10 @@ def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=Fal
     """Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst. verify as in compress()."""
     src = Path(src)
     dst = _out(src, dst, force, Path(str(src) + SUFFIX))
-    v = bool(verify)
     tmp = dst.with_name(dst.name + ".part")
     try:
         with open(src, "rb") as r, open(tmp, "wb") as w:
-            w.write(_header(coder))
-            n = sum(_write_frame(w, c, coder, v) for c in _chunks(r))
-            if not n:
-                _write_frame(w, b"", coder, v)
+            _write_frames(w, _chunks_last(r), coder, bool(verify))
             w.flush()
             os.fsync(w.fileno())
         _replace(tmp, dst, src)
@@ -622,7 +672,7 @@ def info(archive):
         size = f.seek(0, 2)
     raw = sum(n for _, n, _, _ in fr)
     metas = [m for _, _, _, m in fr if m]
-    return dict(coder=name, frames=len(fr), modes=sorted({("model", "xz")[m] if m < 2 else m for m, _, _, _ in fr}),
+    return dict(coder=name, frames=len(fr), modes=sorted({("model", "xz", "stored", "xz")[m] if m < 4 else m for m, _, _, _ in fr}),
                 raw_bytes=raw, archive_bytes=size, ratio=round(raw / size, 3) if size else 0.0,
                 weights=sorted({m[0].hex() for m in metas}), tokenizer=sorted({m[1].hex() for m in metas}),
                 written_by=sorted({m[2] for m in metas}))

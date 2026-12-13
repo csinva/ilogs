@@ -322,6 +322,8 @@ def readme(S):
                 L.append(f"| {r['label']} | {v['ratio']:.3f} | {v['ratio_vs_v20']:+.2%} | {v['ratio_vs_v19']:+.2%} | {cc} | {v['over_xz']:.2f}x | "
                          f"{v['J_min_per_GB']:.1f} | {v['J_vs_v20_same_job']:+.1%} | {'yes' if v['exact'] else 'NO'} |")
         L += [""]
+    if (RES / "v203_summary.json").exists():  # v20.3 section (summarize_v203.py)
+        L += json.loads((RES / "v203_summary.json").read_text())["readme"]
     L += ["## Absolute ratios and times per arm", "",
           "| Type | " + " | ".join(ARMS) + " |", "|---|" + "---|" * len(ARMS)]
     for t, r in T.items():
