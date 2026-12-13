@@ -314,9 +314,14 @@ LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamond
 # The final release in Fig. 1 (Linux panel) and report 00: (short-window kind, long-window kind or None), kinds as in NEWGB.
 # None: v19.7. Set, its per-GB rows take the v19.7 slots ("v197sgb" / "v197lgb"), so every Fig. 1 consumer follows. Dry runs:
 # ILOGS_FIG1_FINAL=v21w53bgb (or "short,long") without editing this line.
-FIG1_FINAL = None
+FIG1_FINAL = ("v21gb", None)  # final release: v21 short line; long slot stays v19.7 until ilogs-gpu-v21-cand-v7l passes its checks
 if os.environ.get("ILOGS_FIG1_FINAL"):
     FIG1_FINAL = tuple((os.environ["ILOGS_FIG1_FINAL"].split(",") + [None])[:2])
+FIG1_WHO = ("ilogs-gpu-v21 (the final release)" + ("" if (FIG1_FINAL[1] if len(FIG1_FINAL) > 1 else None) else ", with ilogs-gpu-v19.7's long-window line") if FIG1_FINAL else "ilogs-gpu-v19.7")
+FIG1_NEWEST = (("ilogs-gpu-v21, the final release, one GB archive per part: its short-window model (stars, 512-32K segments) and "
+                + ("its long-window model (stars, 8K-32K)" if (FIG1_FINAL[1] if len(FIG1_FINAL) > 1 else None) else "ilogs-gpu-v19.7&rsquo;s long-window model (stars, 8K-32K; the release&rsquo;s long-window model is still in its checks)")
+                + " share a colour, and")
+               if FIG1_FINAL else "ilogs-gpu-v19.7, the newest version, one GB archive per part: its short-window model (stars, 2K-16K segments) and long-window model (stars, 8K-32K) share its colour, and")
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 # Fig. 2a: every v19 series, and only the best series of each earlier major version (user, 2026-12-12). Best: the largest area its
 # points dominate in Fig. 2a's axes (ratio from 6x up, against log10 time per GB to a common right edge), zip panel plus unzip panel;
@@ -881,9 +886,8 @@ def figure(S, gpu_only=False):
             'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 16 logical CPUs (8 physical cores), among them paq8px -8 (level 8 context mixing without its LSTM); paq8px -8L and -8LT add paq8px&rsquo;s LSTM model, trained online while coding as in cmix and lstm-compress, so they are with the language model baselines; '
             'dark gray under the bold label Language model baselines, the naive gptzip loop (estimated) and gptzip with its own batch API (labelled batched), tufazip v2 (an online-trained 163M Transformer), Nacrith (SmolLM2-135M mixed with an online token 4-gram), FineZip (ranks of Qwen3-0.6B-Base compressed with bzip2), NNCP and TRACE (Transformers trained online while coding), Hybrid-LLM, llama-zip (a line over its three models), AlphaZip, LMIC, LLMZip, Adams et al. and Yan et al. (pretrained models with fixed weights; see below), ts_zip (RWKV 169M), StateSMix (online Mamba + n-grams) and lstm-compress (an LSTM; the last three on CPU), each on one H100. Every plotted baseline uses its authors&rsquo; best settings that we could find for 1 MB inputs (data/benchmarks/results/baseline_audit.md); '
             'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one star per segment length (512 to 8,192 tokens); '
-            'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.7 on one H100 (per-GB estimate). '
-            'Classical: one CPU job with 16 logical CPUs (8 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, as the GPU jobs, up to 16 single-threaded inputs at once (each input repeated to keep 16 busy, times averaged); paq8px -8 in its own jobs with the same setup, its ratio on Table 1&rsquo;s files and its per-GB times from 64 MiB of the same text (the first 64 MiB of enwik9 in 1 MB inputs; PairLogs sessions, not minified). ilogs-gpu-v19.7, the newest version, one GB archive per part: '
-            'its short-window model (stars, 2K-16K segments) and long-window model (stars, 8K-32K) share its colour, and a solid line joins them at 8K. gptzip (dark gray): the naive starting point, the original gptzip loop '
+            'dark blue, labelled ilogs-v1 (ours), ' + FIG1_WHO + ' on one H100 (per-GB estimate). '
+            'Classical: one CPU job with 16 logical CPUs (8 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, as the GPU jobs, up to 16 single-threaded inputs at once (each input repeated to keep 16 busy, times averaged); paq8px -8 in its own jobs with the same setup, its ratio on Table 1&rsquo;s files and its per-GB times from 64 MiB of the same text (the first 64 MiB of enwik9 in 1 MB inputs; PairLogs sessions, not minified). ' + FIG1_NEWEST + ' a solid line joins them at 8K. gptzip (dark gray): the naive starting point, the original gptzip loop '
             '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit), with SmolLM2-135M (the small model of the early ilogs versions) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks), one gray line through the three models (bottom to top: GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); estimated from two '
