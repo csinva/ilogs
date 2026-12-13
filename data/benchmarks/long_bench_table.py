@@ -895,7 +895,9 @@ def fig1_mac(pts):
     K = lambda ss: "/".join(f"{s // 1024}K" for s in ss) or "none"  # noqa: E731
     pend = [f"{k} of the {'long' if m == 'l' else 'short'}-window model at {K(miss)}" for m in ("s", "l") for k, D in (("zip", zp), ("unzip", unz))
             if (miss := [s for (mm, s) in sorted(want) if mm == m and not have(D, m, s)])]
-    if len(tz) < len(PARTS):
+    tz_st = json.load(open(MAC_TZ / "status.json")) if (MAC_TZ / "status.json").exists() else {}
+    tz_stop = len(tz) < len(PARTS) and str(tz_st.get("status", "")).startswith("stopped")
+    if len(tz) < len(PARTS) and not tz_stop:
         pend.append("tufazip")
     if not v05_own:
         pend.append("ilogs-v0.5")
@@ -905,13 +907,20 @@ def fig1_mac(pts):
             f"(its archives do not decode; the forward alone would take {fmt(min(v05_fw))} to {fmt(max(v05_fw))} per GB); ratios: "
             + ("the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container." if all(v05_own) else "the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container where measured, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else
                "the H100 point&rsquo;s at the same segment length (the Mac&rsquo;s own test container costs about 4%, with 4-byte counts and a 5-byte flush per segment; its ratios in ilogs-gpu-v1&rsquo;s layout are still to come)."))
-    tzs = ("" if len(tz) < len(PARTS) else
+    NAME = {"tufazip": "tufazip", "nacrith": "Nacrith"}  # H100-only series named in the caption
+    absent = [NAME.get(k, k) for k in dict.fromkeys(p["src"][0] for p in pts if p.get("src"))
+              if k not in {q["src"][0] for q in mpts if q.get("src")} and k not in ("v197lgb", "v197sgb", "gpu")]
+    if absent and tz_stop and "tufazip" in absent:
+        absent[absent.index("tufazip")] = "tufazip, which MPS cannot run"
+    absent = [a for a in absent if not (a == "tufazip" and "tufazip" in pend)]
+    tzs = (" tufazip: not runnable on the Mac (MPS lacks a deterministic embedding backward, which its online training needs because the decoder "
+           "replays the same weight updates; xplat/results/mac_tufazip/status.json)." if tz_stop else "" if len(tz) < len(PARTS) else
            " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "
            + ("its own ratios." if all(tz_own.values()) else "the H100 row&rsquo;s ratios."))
     meas = "; ".join(f"{nm} {', '.join(f'{k} at {K(ss)}' for k, D in (('zipped', zp), ('unzipped', unz)) if (ss := segs(m, D)))}"
                      for m, nm in (("s", "short-window model"), ("l", "long-window model (dotted line to the short-window model at 8K)"))
                      if segs(m, zp) or segs(m, unz)) or "none measured yet"
-    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "every method of the panel above" + (" (those not yet measured are listed at the end)" if pend else "") + ', on the same axes. '
+    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "every method of the panel above" + (f" but {' and '.join(absent)}" if absent else "") + (" (those not yet measured are listed at the end)" if pend else "") + ', on the same axes. '
            f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
            f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
            f'(the Mac sampled one chunk per part).{tzs}{v05s} ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets: {meas}; '
