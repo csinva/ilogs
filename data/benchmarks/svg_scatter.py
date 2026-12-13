@@ -180,8 +180,9 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
                 if pts[a].get("group") != pts[b].get("group"):
                     trace(xy[a], xy[b])
                     o.append(f'<line data-k="{pkey(pts[a])} {pkey(pts[b])}" x1="{xy[a][0]:.1f}" y1="{xy[a][1]:.1f}" x2="{xy[b][0]:.1f}" y2="{xy[b][1]:.1f}" '
-                             f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" stroke-width="1.6" stroke-dasharray="1.5 3" '
-                             'stroke-linecap="round"/>')
+                             f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" '
+                             + (f'stroke-width="{pts[a].get("gwidth", 1.6)}" stroke-opacity="0.95"' if pts[a].get("lsolid") else 'stroke-width="1.6" stroke-dasharray="1.5 3"')
+                             + ' stroke-linecap="round"/>')  # lsolid: a solid join at the line's width (one model's two parts)
         named = {G[g][0] for g in G}
         galts = {G[g][0]: list(G[g]) for g in G if pts[G[g][0]].get("gany")}  # gany: the line's label may sit at any of its points
         pts = [p if p.get("gkeep") or "group" not in p else dict(p, label=p["glabel"]) if i in named else dict(p, label=None)

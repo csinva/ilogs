@@ -35,7 +35,7 @@ When a phrase repeats, the engine predicts what follows and our integer GPU kern
 
 Higher points mean smaller archives. Farther left means faster on the log time scale.
 Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and
-8K to 32K for a model whose attention looks further back, upper, joined by a dotted line); for ilogs-v0.5, the segment
+8K to 32K for a model whose attention looks further back, upper, joined into one line); for ilogs-v0.5, the segment
 length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and
 2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, Nacrith and tufazip v2 are single settings.
 Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors.
@@ -82,7 +82,7 @@ line, point or label highlights that compressor.
 zip and unzip time per GB on one H100; zip and unzip time per GB on a Mac; zip + unzip time for one 10 MB archive; and
 zip + unzip time per GB on Wikipedia or on the agent logs alone.
 
-Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks further back, upper, joined by a dotted line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, Nacrith and tufazip v2 are single settings. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the
+Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks further back, upper, joined into one line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, Nacrith and tufazip v2 are single settings. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the
 classical compressors. Mac: an Apple M5 Max laptop with 48 GB; ilogs reads and writes the same archives as on the H100,
 ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU, tufazip cannot run there, and FineZip and Nacrith have no Mac runs. 10 MB: ilogs v1 from small runs and 64 MB runs, counting one model load;
 ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB over 100.
@@ -174,10 +174,11 @@ pass, which vLLM already does well, and unzip decodes one token at a time, which
 group of changes reverted to what ilogs-v0.5 used.
 
 Each line varies the segment length, 2K to 16K events (512 to 8,192 tokens for ilogs-v0.5); longer segments
-raise the ratio and cost time. ilogs-v1's upper part, joined by a dotted line, is the model whose attention looks
+raise the ratio and cost time. ilogs-v1's upper part is the model whose attention looks
 further back, at 8K to 32K events; the ablations are of the main model, the lower part. Each ablation multiplies the ilogs-v1 points by the change in ratio, zip and unzip time
 measured between that ablation and ilogs-v1 in the same job, on 64 MB of agent logs and 64 MB of Wikipedia (weighted 3/4
-and 1/4). The base model runs in our engine with integer weights it was not trained for, which costs it 1 to 5% in bits,
+and 1/4). For no custom compression engine, the time factor is the average over segment lengths, since the
+per-length factors differ by only a few percent, about the run-to-run noise. The base model runs in our engine with integer weights it was not trained for, which costs it 1 to 5% in bits,
 so its ratio here is slightly low. No custom kernels compares ilogs-v0.5 (the base model in vLLM) with the base model in
 our engine without the compression engine at 8K, and applies that one factor at every length, keeping the ratio:
 on the base model the factor changes with length (unzip 2.2× at 2K, 1.8× at 8K) because both engines' costs grow with

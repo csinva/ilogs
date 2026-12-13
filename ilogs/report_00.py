@@ -284,11 +284,15 @@ def ablation_chart(overview):
     blue = bench.ILOGS_BLUE
     pts, factors = [], {}
     for p in ours:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6, noleader=True,
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,
                         tip=f'ilogs-v1 (ours), {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
         meas = measured_factors(MEASURED[key]) if key in MEASURED else {}
+        if key == "engine" and meas:  # ratio per length (exact), time as the geometric mean over lengths: the per-length time
+            gz, gu = (math.exp(sum(math.log(f[i]) for f in meas.values()) / len(meas)) for i in (1, 2))  # factors differ by a few
+            meas = {k: (f[0], gz, gu) for k, f in meas.items()}  # percent, within run-to-run noise of 64 MB runs (which do not fill
+            # every slot at 8K and longer), and would put the points out of order in time
         if key == "kernels":  # vLLM over our kernels, both on the base model with ilogs-v0.5's archive: v0.5's measured per-GB times
             ab = measured_factors(KERNELS_VIA)  # over (ours x the base-model-no-engine factors) at the same nominal segment length;
             v05k = {int(q["src"][1].split()[0].replace(",", "")) // 1024: q for q in v05}  # the ratio is kept (a float model would
@@ -316,7 +320,7 @@ def ablation_chart(overview):
                             tip=f'{"Measured" if m else "Estimate"}, {what}, {seg} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
     for p in (p for p in overview if p["src"][0] == "v197lgb"):  # the curve's upper part: the long-window model (8K-32K),
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=None, label=None, marker="circle", mr=6, noleader=True,  # one label (the lower part's); not ablated
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=None, label=None, marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,  # one label (the lower part's); not ablated
                         tip=f'ilogs-v1 (ours), long-window model, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
                             f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for p in v05:
