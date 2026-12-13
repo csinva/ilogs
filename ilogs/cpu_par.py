@@ -22,7 +22,8 @@ def pmap(fn, items, procs=None, min_chars=4 << 20, size=len):
     procs = PROCS if procs is None else procs
     sz = [size(x) for x in items]
     n = sum(sz)
-    if procs <= 1 or n < min_chars or len(items) < 2:
+    from .procs import can_fork
+    if procs <= 1 or n < min_chars or len(items) < 2 or not can_fork():  # daemonic process (Pool worker): serial, same outputs
         return [fn(x) for x in items]
     groups, cur, s = [], [], 0
     for i, z in enumerate(sz):
@@ -50,6 +51,9 @@ def in_child(fn, *args):
     Used to keep long pure-Python work (gb_fields.extract) off the parent's GIL while the parent drives the GPU."""
     import multiprocessing as mp
     import traceback
+    from .procs import can_fork
+    if not can_fork():  # daemonic process (Pool worker): run here
+        return fn(*args)
     ctx = mp.get_context("fork")
     r, w = ctx.Pipe(duplex=False)
 

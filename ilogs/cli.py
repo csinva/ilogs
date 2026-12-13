@@ -9,6 +9,7 @@
 """
 import argparse
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -16,7 +17,56 @@ from pathlib import Path
 from . import __version__, api
 
 
-def _one(a, f):
+def _mb(n):
+    return f"{n / 1e6:,.0f} MB" if n >= 10e6 else f"{n / 1e6:,.1f} MB"
+
+
+def _clock(s):
+    s = int(s)
+    return f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
+
+
+class Bar:
+    """A one-line progress bar on stderr: drawn only on a terminal, and only once a job has run for 1 s (quick jobs
+    print nothing). Its rate and time left are measured from the first coded byte (model loading excluded)."""
+
+    def __init__(self, label, enabled):
+        self.label, self.on, self.t0, self.t_draw, self.first, self.shown = label, enabled, time.time(), 0.0, None, False
+
+    def __call__(self, done, total):
+        now = time.time()
+        if done and self.first is None:
+            self.first = (now, done)
+        if not self.on or now - self.t0 < 1.0 or (now - self.t_draw < 0.2 and done != total):
+            return
+        self.t_draw = now
+        cols = shutil.get_terminal_size((80, 20)).columns
+        label = self.label if len(self.label) <= 32 else "..." + self.label[-29:]
+        if not total:
+            line = f"{label}  {_mb(done)}  {_clock(now - self.t0)}"
+        else:
+            f = done / total
+            tail = f"{f:4.0%}  {_mb(done)} / {_mb(total)}  {_clock(now - self.t0)}"
+            if self.first and done > self.first[1] and f < 1:
+                rate = (done - self.first[1]) / max(1e-6, now - self.first[0])
+                tail += f", ~{_clock((total - done) / rate)} left"
+            elif not done:
+                tail += ", starting"  # model load (first file only) and the coder's preparation pass
+            w = max(10, min(30, cols - len(label) - 48))  # fixed per terminal: the bar does not jump as the text changes
+            k = int(w * f)
+            line = f"{label} [{'#' * k}{'.' * (w - k)}] {tail}"
+        sys.stderr.write("\r" + line[: cols - 1] + "\033[K")
+        sys.stderr.flush()
+        self.shown = True
+
+    def close(self):
+        if self.shown:
+            sys.stderr.write("\r\033[K")
+            sys.stderr.flush()
+            self.shown = False
+
+
+def _one(a, f, bar):
     t = time.time()
     if a.list:
         i = api.info(sys.stdin.buffer.read() if f == "-" else f)
@@ -24,21 +74,23 @@ def _one(a, f):
               + (f"\t{'; '.join(i['written_by'])}" if a.verbose and i["written_by"] else ""))
         return
     if a.test:
-        api.decompress(sys.stdin.buffer.read() if f == "-" else Path(f).read_bytes())
+        api.decompress(sys.stdin.buffer.read() if f == "-" else Path(f).read_bytes(), progress=bar)
         print(f"{f}: OK", file=sys.stderr)
         return
     if f == "-" or a.stdout:
         src = sys.stdin.buffer.read() if f == "-" else Path(f).read_bytes()
-        out = api.decompress(src) if a.decompress else api.compress(src, coder=a.coder, verify=a.verify)
+        out = (api.decompress(src, progress=bar) if a.decompress
+               else api.compress(src, coder=a.coder, verify=a.verify, progress=bar))
         sys.stdout.buffer.write(out)
         n_in, n_out = len(src), len(out)
     else:
         fn = api.decompress_file if a.decompress else api.compress_file
         kw = {} if a.decompress else {"coder": a.coder, "verify": a.verify or a.rm}
-        dst = fn(f, a.output, force=a.force, **kw)
+        dst = fn(f, a.output, force=a.force, progress=bar, **kw)
         n_in, n_out = os.path.getsize(f), os.path.getsize(dst)
         if a.rm:
             os.remove(f)
+    bar.close()
     if a.verbose:
         raw, packed = (n_out, n_in) if a.decompress else (n_in, n_out)
         print(f"{f}: ratio {raw / max(1, packed):.2f}, {time.time() - t:.1f} s", file=sys.stderr)
@@ -59,6 +111,7 @@ def main(argv=None):
     p.add_argument("-l", "--list", action="store_true", help="show the coder, sizes and ratio of archives")
     p.add_argument("-t", "--test", action="store_true", help="decompress and check archives, write nothing")
     p.add_argument("-v", "--verbose", action="store_true", help="print ratio and time per file")
+    p.add_argument("-q", "--quiet", action="store_true", help="no progress bar (it is drawn only on a terminal)")
     p.add_argument("--coder", default=api.DEFAULT_CODER, help=f"coder version (default {api.DEFAULT_CODER})")
     p.add_argument("-V", "--version", action="version", version=f"ilogs {__version__}")
     a = p.parse_args(argv)
@@ -78,11 +131,16 @@ def main(argv=None):
         p.error("refusing to write an archive to a terminal (redirect stdout)")
     rc = 0
     for f in files:
+        bar = Bar(f"ilogs: {'stdin' if f == '-' else f}", sys.stderr.isatty() and not a.quiet and not a.list)
         try:
-            _one(a, f)
+            _one(a, f, bar)
         except (OSError, ValueError, RuntimeError) as e:
+            bar.close()
             print(f"ilogs: {f}: {e}", file=sys.stderr)
             rc = 1
+        except KeyboardInterrupt:
+            bar.close()
+            raise
     return rc
 
 

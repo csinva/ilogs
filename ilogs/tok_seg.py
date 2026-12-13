@@ -107,9 +107,38 @@ def _groups(sizes, procs):
     return groups
 
 
+class _Serial:
+    """the Pool calls tok_seg makes (map, map_async, close, join), run in this process with _W set (procs.can_fork() False:
+    daemonic process, e.g. a multiprocessing.Pool worker). The same functions over the same groups: the same ids."""
+
+    def __init__(self, w):
+        self.w = w
+
+    def map(self, fn, groups, chunksize=1):
+        global _W
+        _W = self.w
+        try:
+            return [fn(g) for g in groups]
+        finally:
+            _W = None
+
+    def map_async(self, fn, groups, chunksize=1):
+        res = self.map(fn, groups)
+        return type("_Done", (), {"get": lambda self, timeout=None: res})()
+
+    def close(self):
+        pass
+
+    def join(self):
+        pass
+
+
 def _pool(procs, tok, groups, texts, cache):
     global _W
     import multiprocessing as mp
+    from .procs import can_fork
+    if not can_fork():
+        return _Serial((tok, texts, cache))
     _W = (tok, texts, cache)
     try:
         pool = mp.get_context("fork").Pool(min(procs, max(1, len(groups))))  # workers fork here and inherit _W

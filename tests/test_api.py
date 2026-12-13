@@ -39,9 +39,27 @@ def test_roundtrip(fake, data):
 
 def test_modes(fake):
     assert ilogs.info(ilogs.compress(b"text\n"))["modes"] == ["model"]
-    assert ilogs.info(ilogs.compress(b"a \xff b" + b"c" * 500))["modes"] == ["model"]  # one stray byte: a patch, not xz
+    assert ilogs.info(ilogs.compress(b"a \xff b" + b"c" * 500))["modes"] == ["model"]  # one stray byte: PUA text, not xz
     assert ilogs.info(ilogs.compress(bytes(range(256)) * 4))["modes"] == ["xz"]  # mostly not UTF-8
     assert ilogs.info(ilogs.compress(b""))["modes"] == ["stored"]
+
+
+def test_xz_pick(fake, monkeypatch):
+    """archive option xz_pick: a frame goes to LZMA2 only when that beats the model frame; xz_pick never reaches gb_archive"""
+    from ilogs import gb_archive
+    seen = []
+    monkeypatch.setattr(gb_archive, "compress_archive", lambda c, texts, **o: seen.append(o) or texts[0].encode("utf-8"))
+    monkeypatch.setattr(api, "SMALL", 1 << 10)
+    monkeypatch.setattr(api, "XZ_SAMPLE", (4, 1 << 10))
+    rep = b"the same log line again\n" * 2000  # identity "model" frame is ~48 KB, LZMA2 far smaller
+    for opts, mode in (({}, "model"), ({"xz_pick": True}, "xz")):
+        monkeypatch.setattr(api, "_coder", lambda name, o=opts: (None, dict(o)))
+        for data in (rep, rep[:3000]):  # sampled (> 4 x 1 KiB) and exact (<= 4 KiB) paths
+            blob = ilogs.compress(data)
+            assert ilogs.decompress(blob) == data and ilogs.info(blob)["modes"] == [mode]
+    assert all("xz_pick" not in o for o in seen)
+    monkeypatch.setattr(api, "XZ_COMMIT", 1e9)  # sample never close enough: the whole-frame run is abandoned
+    assert ilogs.info(ilogs.compress(rep))["modes"] == ["model"]
 
 
 def test_small_header(fake, monkeypatch):
@@ -70,10 +88,27 @@ def test_format2_still_reads(fake):
     assert ilogs.decompress(old) == d
 
 
-def test_patches_keep_text_valid(fake):
-    ilogs.compress(b"ab\xffcd" + b"e" * 300 + b"\xc3")
+def test_pua_text(fake):
+    d = b"ab\xffcd" + b"e" * 300 + "\ue0ff".encode() + b"\xc3"  # 2 stray bytes and a character from the PUA range
+    blob = ilogs.compress(d)
     (text,) = fake[-1]
-    assert text == "abcd" + "e" * 300 and text.encode("utf-8")
+    assert text == "ab\ue0ffcd" + "e" * 300 + "\ue0ee\ue083\ue0bf" + "\ue0c3" and text.encode("utf-8")
+    assert ilogs.decompress(blob) == d and ilogs.info(blob)["modes"] == ["model"]
+    n = len(fake)
+    binary = bytes(range(128, 256)) * 3 + b"text" * 100  # 45% non-UTF-8: xz, the model is not called
+    assert ilogs.decompress(ilogs.compress(binary)) == binary and len(fake) == n
+    edge = b"\xff" * 5 + b"a" * 95  # exactly MAX_PUA: still the model
+    assert ilogs.decompress(ilogs.compress(edge)) == edge and len(fake) == n + 1
+
+
+def test_reads_patched_frames(fake):
+    """model frames of earlier writers cut non-UTF-8 bytes out as patches (mode 0); they still decode"""
+    data = b"ab\xffcd\xe2\x82 tail"
+    text = "abcd tail"
+    rec = api._varint(2) + api._varint(1) + b"\xff" + api._varint(2) + api._varint(2) + b"\xe2\x82"
+    payload = b"W" * 8 + b"T" * 8 + api._varint(3) + b"old" + api._varint(2) + rec + text.encode()
+    hdr, frame = api._header(api.DEFAULT_CODER), api._frame(data, api.MODEL, payload)
+    assert ilogs.decompress(hdr + frame[0] + frame[1]) == data
 
 
 def test_frames(fake, monkeypatch):
@@ -179,13 +214,18 @@ def test_research_flags(monkeypatch):
         api._check_env()
     monkeypatch.setenv("ILOGS_RESEARCH", "1")
     api._check_env()
+    monkeypatch.delenv("ILOGS_HEAD_WINDOWS"); monkeypatch.delenv("ILOGS_RESEARCH")
+    monkeypatch.setenv("ILOGS_GPU_GB", "8")  # a memory cap does not change bytes: allowed
+    api._check_env()
 
 
 def test_fork_guard(monkeypatch):
-    monkeypatch.setattr(api, "_cur", ("c", None, {}, -1))  # loaded by another pid
+    inherited = ("c", object(), {}, -1)  # loaded by another pid
+    monkeypatch.setattr(api, "_cur", inherited)
+    monkeypatch.setattr(api, "_orphans", [])
     with pytest.raises(RuntimeError, match="fork"):
         api._coder("c")
-    assert api._cur is None
+    assert api._cur is None and api._orphans == [inherited]  # kept alive: collecting it would run the parent's cleanup
 
 
 def test_short_reads(fake, monkeypatch):
@@ -200,17 +240,66 @@ def test_short_reads(fake, monkeypatch):
     assert b"".join(api._chunks(Trickle(data))) == data
 
 
-def test_split_join_fuzz():
+def test_progress(fake, monkeypatch, tmp_path):
+    monkeypatch.setattr(api, "FRAME", 100)
+    data = b"".join(b"line %d of the log\n" % i for i in range(60))
+    seen = []
+    blob = ilogs.compress(data, progress=lambda d, t: seen.append((d, t)))
+    assert seen[0] == (0, len(data)) and seen[-1] == (len(data), len(data)) and len(seen) > 5
+    assert all(a[0] < b[0] for a, b in zip(seen, seen[1:]))  # strictly increasing
+    seen.clear()
+    assert ilogs.decompress(blob, progress=lambda d, t: seen.append((d, t))) == data
+    assert seen[0] == (0, len(data)) and seen[-1] == (len(data), len(data))
+    src = tmp_path / "a.log"; src.write_bytes(data); seen.clear()
+    dst = ilogs.compress_file(src, progress=lambda d, t: seen.append((d, t)))
+    assert seen[-1] == (len(data), len(data)); seen.clear()
+    ilogs.decompress_file(dst, tmp_path / "b.log", progress=lambda d, t: seen.append((d, t)))
+    assert seen[-1] == (len(data), len(data)) and (tmp_path / "b.log").read_bytes() == data
+
+
+def test_progress_engine_hook(fake, monkeypatch):
+    """a coder with the engine hook: progress inside a frame, never past the frame, hook cleared afterwards"""
+    from ilogs import gb_archive
+
+    class C:
+        progress = None
+    c = C()
+    monkeypatch.setattr(api, "_coder", lambda name: (c, {}))
+    def comp(coder, texts, **o):
+        for k in range(5 if coder.progress else 0):  # the engine calls the hook only when it is set
+            coder.progress(k, 4)  # k = 4 and the overshoot: capped at the frame
+        return texts[0].encode()
+    monkeypatch.setattr(gb_archive, "compress_archive", comp)
+    seen = []
+    data = b"x" * 1000 + b"\n"
+    ilogs.compress(data, progress=lambda d, t: seen.append(d))
+    assert seen == [0, 250, 500, 750, 1001] and c.progress is None
+    ilogs.compress(data)  # without a callback the hook stays None
+    assert c.progress is None
+
+
+def test_cli_bar(capsys):
+    from ilogs.cli import Bar
+    b = Bar("ilogs: x", enabled=False)  # not a terminal: draws nothing
+    b(0, 10); b(10, 10); b.close()
+    assert capsys.readouterr().err == ""
+    b = Bar("ilogs: x", enabled=True); b.t0 -= 5
+    b(0, 100); b.t_draw = 0; b(40, 100); b.t_draw = 0; b(50, 100); b.close()
+    err = capsys.readouterr().err
+    assert "starting" in err and "50%" in err and "left" in err and err.endswith("\r\033[K")
+
+
+def test_pua_fuzz():
     import random
     rng = random.Random(0)
     pieces = [b"a", b"\n", "\u00e9".encode(), "\u65e5".encode(), "\U0001f680".encode(), b"\xff", b"\xc3", b"\xe2\x82",
-              b"\x00", b"\xed\xa0\x80"]
+              b"\x00", b"\xed\xa0\x80", "\ue080".encode(), "\ue0ff".encode(), "\ue07f".encode(), "\ue100".encode()]
     for _ in range(2000):
         d = b"".join(rng.choice(pieces) for _ in range(rng.randint(0, 40))) + b"x" * rng.choice([0, 500])
-        sp = api._split(d)
-        if sp is not None:
-            assert api._join(*sp) == d
-            sp[0].encode("utf-8")  # no surrogates left: valid UTF-8 text
+        text, nbad = api._pua(d)
+        assert api._unpua(text) == d
+        text.encode("utf-8")  # no surrogates left: valid UTF-8 text
+        assert nbad == sum(0xdc80 <= ord(c) <= 0xdcff for c in d.decode("utf-8", "surrogateescape"))
 
 
 def test_selftest_entries():

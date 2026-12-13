@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # il02-gen v7 watcher (2026-12-13): every 5 min, submits il02_gen_panel.sbatch for each new complete merge dir (merged_step<N>,
 # merged; model.safetensors.sha256 present, nothing written for 2 min) of the v7 round:
-#   short (4K-event DEV panel + quality_diag Fig. 2a context): v7s_lr6 v7s_lr12
+#   short (4K-event DEV panel + quality_diag Fig. 2a context): v7s_lr6 v7s_lr12 v7s_lr3
 #   long (16K / 32K-event DEV panel, no Fig. 2a run):          v7l_lr3 v7l_lr6
 # A final "merged" identical (sha256) to a scored merged_step<N> is not scored again. Submitted dirs go to $STATE.
 # Run: nohup bash reports/slurm_scripts/il02_gen_watch_v7.sh > /data20/chandan.singh/results/gen_panel/watch_v7.log 2>&1 &
 LC=/data/chandan.singh/misc/ilogs; R=/data20/chandan.singh/runs/lp03_ft
 STATE=${STATE:-/data20/chandan.singh/results/gen_panel/watch_v7_submitted.txt}; touch $STATE
-SHORT=${SHORT:-"v7s_lr6 v7s_lr12"}; LONG=${LONG:-"v7l_lr3 v7l_lr6"}; SEGS_LONG=${SEGS_LONG:-"16384 32768"}
+SHORT=${SHORT:-"v7s_lr6 v7s_lr12 v7s_lr3"}; LONG=${LONG:-"v7l_lr3 v7l_lr6"}; SEGS_LONG=${SEGS_LONG:-"16384 32768"}
 DEADLINE=$(TZ=America/New_York date -d "${DEADLINE:-2026-12-14 12:00}" +%s)
 while [ $(date +%s) -lt $DEADLINE ]; do
   for run in $SHORT $LONG; do

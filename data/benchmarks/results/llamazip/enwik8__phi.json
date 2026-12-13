@@ -1,0 +1,71 @@
+{
+ "method": "llama-zip (llama.cpp next-token distribution + 64-bit arithmetic coder, sliding window; author's code, one GPU)",
+ "paper": "none (github.com/AlexBuz/llama-zip README)",
+ "code": "github.com/AlexBuz/llama-zip@d682e5e (MIT)",
+ "commit": "3ff227f6",
+ "model": "Phi-3.1-mini-128k-instruct Q4_K_M GGUF (bartowski), one of the README's three models",
+ "model_key": "phi",
+ "config": "llama-cpp-python detokenize buffer fix (see detokenize()); n_ctx 32768, window overlap 25% (8191 tokens), n_gpu_layers -1, llama-cpp-python 0.3.29; each file's first 262,144 bytes only (cut at a newline)",
+ "prefix_bytes": 262144,
+ "files_per_part": 2,
+ "subset": "each file's first 262,144 bytes (cut at a newline), 2 of 8 files (enwik8_2.xml, enwik8_7.xml)",
+ "extrapolation": "ratio over the 2 prefixes only; per GB = load_s + (seconds / bytes) x 1e9 over the 2 prefixes (523,709 bytes), both zipped and unzipped exactly",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "set": "enwik8",
+ "files": {
+  "enwik8_2.xml": {
+   "mode": "exact",
+   "bytes": 262041,
+   "tokens": 79431,
+   "size": 23479,
+   "ratio": 11.160654201626986,
+   "zip_s": 505.9084374390077,
+   "file_bytes": 999733,
+   "slurm_job": "2686568",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 508.3578659960185,
+   "roundtrip": true,
+   "first_diff_byte": null
+  },
+  "enwik8_7.xml": {
+   "mode": "exact",
+   "bytes": 261668,
+   "tokens": 78954,
+   "size": 22016,
+   "ratio": 11.885356104651162,
+   "zip_s": 502.4559445659979,
+   "file_bytes": 1000000,
+   "slurm_job": "2686568",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 504.5590582200093,
+   "roundtrip": true,
+   "first_diff_byte": null
+  }
+ },
+ "load_s_jobs": {
+  "2686568": 9.967291998036671
+ },
+ "load_s": 9.967291998036671,
+ "slurm_job": [
+  "2686568"
+ ],
+ "ratio_gm": 11.517306523107209,
+ "ratio_pooled": 11.511352895922629,
+ "n_files": 2,
+ "n_files_set": 8,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 8 files (enwik8_2.xml, enwik8_7.xml); the other files were not run",
+ "ratio_gm_exact": 11.517306523107209,
+ "zip_s_per_MB": 1925.4287820239972,
+ "unzip_s_per_MB": 1934.1216672160072,
+ "zip_s_per_GB": 1925438.7493159953,
+ "unzip_s_per_GB": 1934131.634508005,
+ "roundtrip": true,
+ "tok_per_s_zip": 157.07119651040367,
+ "tok_per_s_unzip": 156.36524201882202,
+ "times_from": "subset: 2 of 8 files zipped and unzipped exactly (enwik8_2.xml, enwik8_7.xml); per-MB / per-GB times extrapolated from them",
+ "done": false,
+ "subset_complete": true,
+ "context_choice": "n_ctx 32768: the README's phi-32k column beats phi-8k on every file (geometric mean 11.66 vs 11.05)",
+ "concurrency": "3 jobs of this model (one per part) on 3 GPUs of one node at once; one GPU each"
+}

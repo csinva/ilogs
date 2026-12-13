@@ -9,7 +9,9 @@ entry: no reload between arms, every size tier compiled before timing (warm-up a
 (round trip of every archive path) runs once at the start.
 Per file the arms run in order A B .. Z then Z .. B A (two reps per arm, balanced order); zip_s / unzip_s are wall seconds of one
 ilogs.api.compress_file / decompress_file call (warm). Both zips of an arm must give the same archive (determinism); every round
-trip is checked by sha256. Writes data/benchmarks/results/type_panel/<FIN_OUT> (merged into an existing file: done files skipped).
+trip is checked by sha256. FIN_MANIFEST: another manifest of the same layout (e.g. /data20/chandan.singh/data/xz_pick_stress/
+manifest.json, built by xz_pick_stress.py) instead of DEV. FIN_XZ=1: also time raw LZMA2 9e (Python lzma, the API's mode-3 frame
+coder, one thread) per file, as rec["xz"]. The API's xz pick diagnostics (api.last_xz_pick) go into each arm as "xz_pick". Writes data/benchmarks/results/type_panel/<FIN_OUT> (merged into an existing file: done files skipped).
 """
 import hashlib, json, os, shutil, sys, time
 from pathlib import Path
@@ -40,7 +42,7 @@ def main():
     import torch
     from ilogs import api, gb_archive
     from ilogs.versions import VERSIONS
-    man = json.loads((RES / "dev_manifest.json").read_text())
+    man = json.loads(Path(os.environ.get("FIN_MANIFEST", RES / "dev_manifest.json")).read_text())
     root = Path(man["root"])
     outp = RES / os.environ["FIN_OUT"]
     res = json.loads(outp.read_text()) if outp.exists() else dict(arms=ARMS, runs=[], files={})
@@ -82,8 +84,11 @@ def main():
             for p in (arc, back):
                 p.unlink(missing_ok=True)
             t = time.time()
+            api.last_xz_pick.clear()
             api.compress_file(src, arc, coder=a, force=True)
             zs = time.time() - t
+            if api.last_xz_pick:
+                rec["arms"][a]["xz_pick"] = dict(api.last_xz_pick)
             use(a)
             t = time.time()
             try:
@@ -101,6 +106,16 @@ def main():
             if api._cur[2].get("nmix_probe") and coder.stats.get("nmix_probe") is not None:
                 r["nmix_probe"] = coder.stats.get("nmix_probe")
             print(f"  {f['file']} {a}: ratio {f['bytes'] / max(1, len(blob)):.4f} zip {zs:.2f} unzip {us:.2f} exact {ok}", flush=True)
+        if os.environ.get("FIN_XZ") == "1":
+            import lzma
+            raw = src.read_bytes()
+            t = time.time()
+            z = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=api._L2)
+            zs = time.time() - t
+            t = time.time()
+            ok = lzma.decompress(z, format=lzma.FORMAT_RAW, filters=api._L2) == raw
+            rec["xz"] = dict(archive_bytes=len(z), zip_s=zs, unzip_s=time.time() - t, exact=ok)
+            print(f"  {f['file']} lzma2-9e: ratio {f['bytes'] / max(1, len(z)):.4f} zip {zs:.2f}", flush=True)
         for a in ARMS:
             r = rec["arms"][a]
             r["deterministic"] = len(set(r["sha"])) == 1

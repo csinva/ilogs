@@ -379,7 +379,8 @@ def _spans(kind, texts):
         groups.append(cur)
     _JOB = (kind, texts)
     try:
-        if PROCS <= 1 or n < (8 << 20):
+        from .procs import can_fork
+        if PROCS <= 1 or n < (8 << 20) or not can_fork():  # not can_fork: daemonic process (Pool worker), serial
             res = [_scan(g) for g in groups]
         else:
             import multiprocessing as mp

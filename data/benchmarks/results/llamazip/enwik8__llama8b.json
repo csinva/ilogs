@@ -1,0 +1,71 @@
+{
+ "method": "llama-zip (llama.cpp next-token distribution + 64-bit arithmetic coder, sliding window; author's code, one GPU)",
+ "paper": "none (github.com/AlexBuz/llama-zip README)",
+ "code": "github.com/AlexBuz/llama-zip@d682e5e (MIT)",
+ "commit": "d5b848ee",
+ "model": "Meta-Llama-3.1-8B Q4_K_M GGUF (QuantFactory), one of the README's three models",
+ "model_key": "llama8b",
+ "config": "llama-cpp-python detokenize buffer fix (see detokenize()); n_ctx 8192, window overlap 25% (2047 tokens), n_gpu_layers -1, llama-cpp-python 0.3.29; each file's first 262,144 bytes only (cut at a newline)",
+ "prefix_bytes": 262144,
+ "files_per_part": 2,
+ "subset": "each file's first 262,144 bytes (cut at a newline), 2 of 8 files (enwik8_2.xml, enwik8_7.xml)",
+ "extrapolation": "ratio over the 2 prefixes only; per GB = load_s + (seconds / bytes) x 1e9 over the 2 prefixes (523,709 bytes), both zipped and unzipped exactly",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "set": "enwik8",
+ "files": {
+  "enwik8_2.xml": {
+   "mode": "exact",
+   "bytes": 262041,
+   "tokens": 65565,
+   "size": 19567,
+   "ratio": 13.391986507895947,
+   "zip_s": 404.6729570890311,
+   "file_bytes": 999733,
+   "slurm_job": "2686572",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 406.5585133630084,
+   "roundtrip": true,
+   "first_diff_byte": null
+  },
+  "enwik8_7.xml": {
+   "mode": "exact",
+   "bytes": 261668,
+   "tokens": 65263,
+   "size": 18103,
+   "ratio": 14.454399823233718,
+   "zip_s": 403.8968516670284,
+   "file_bytes": 1000000,
+   "slurm_job": "2686572",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 405.7676395449671,
+   "roundtrip": true,
+   "first_diff_byte": null
+  }
+ },
+ "load_s_jobs": {
+  "2686572": 11.0326567980228
+ },
+ "load_s": 11.0326567980228,
+ "slurm_job": [
+  "2686572"
+ ],
+ "ratio_gm": 13.913056005510777,
+ "ratio_pooled": 13.902548447040084,
+ "n_files": 2,
+ "n_files_set": 8,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 8 files (enwik8_2.xml, enwik8_7.xml); the other files were not run",
+ "ratio_gm_exact": 13.913056005510777,
+ "zip_s_per_MB": 1543.929565380888,
+ "unzip_s_per_MB": 1551.1021443358345,
+ "zip_s_per_GB": 1543940.5980376862,
+ "unzip_s_per_GB": 1551113.1769926324,
+ "roundtrip": true,
+ "tok_per_s_zip": 161.8017375658284,
+ "tok_per_s_unzip": 161.05353684805084,
+ "times_from": "subset: 2 of 8 files zipped and unzipped exactly (enwik8_2.xml, enwik8_7.xml); per-MB / per-GB times extrapolated from them",
+ "done": false,
+ "subset_complete": true,
+ "context_choice": "n_ctx 8192: the README's llama-8k column has the better average ratio (15.20 vs 15.19 for llama-32k; geometric mean 14.33 vs 14.23)",
+ "concurrency": "3 jobs of this model (one per part) on 3 GPUs of one node at once; one GPU each"
+}

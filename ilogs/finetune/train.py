@@ -421,6 +421,7 @@ def main():
         assert a.splice == "B", "--train-marker needs --splice B"
         params = params + [model.enable_marker(MARKER)]
     pd, pair_params = None, []
+    composer, rand = None, None  # also for runs without --pairs: save() reads composer (2026-12-13, v7l crash at the first save)
     if a.pairs:  # token pairs: new input / output rows (trainable), packed student rows, pair_kd loss
         from ilogs.finetune import pairs as PP
         assert a.splice in ("none", "B") and not a.long_eval, "--pairs: plain or splice B rows"

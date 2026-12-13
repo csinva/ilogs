@@ -147,9 +147,174 @@ def ten_mb(overview):
         else:
             d = {part: (v[0], v[1] / 100, v[2] / 100) for part, v in p["parts"].items()}
         r, z, u = bench.wmean(d)
-        out.append(dict(p, x=z + u, y=r, tip=f'{p["tip"].split(":")[0]} · one 10 MB archive · ratio {r:.1f}× · zip {duration(z)} · '
+        out.append(dict(p, x=z + u, y=r, zip=z, unzip=u, tip=f'{p["tip"].split(":")[0]} · one 10 MB archive · ratio {r:.1f}× · zip {duration(z)} · '
                                             f'unzip {duration(u)} · total {duration(z + u)}'))
     return out
+
+
+HF = "https://huggingface.co/"
+CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three short bullets on how we ran it); keys: the points' src kind
+    "gptzip": ("gptzip", "https://github.com/jxmorris12/gptzip", (
+        "A minimal coder: a pretrained language model & an arithmetic coder, one model pass per token", f'Swept three Hugging Face models: <a href="{HF}openai-community/gpt2">GPT-2</a>, <a href="{HF}HuggingFaceTB/SmolLM2-135M">SmolLM2-135M</a> '
+        f'and <a href="{HF}Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a>',
+        "Original loop: one forward pass per token, no batching, on one H100",
+        "Time estimated from a sample of each input set")),
+    "gptzipb": ("gptzip, batched", "https://github.com/jxmorris12/gptzip", (
+        "The same three models, with gptzip's own batch API (128, 32 & 16 chunks per batch)",
+        "One H100; timed on the first input of each set")),
+    "tufazip": ("tufazip v2", "https://tufalabs.ai/research/tufazip/", (
+        "Built for enwik9 (1 GB of Wikipedia) in the Large Text Compression Benchmark", "Published code: trains a 163M Transformer as it compresses", "One H100")),
+    "finezip": ("FineZip", "https://arxiv.org/abs/2409.17141", (
+        "Codes each token's rank under the model & compresses the ranks with bzip2", "Our reimplementation on Qwen3-0.6B-Base (the published code has no licence)",
+        "One LoRA adapter trained per GB & shared by every chunk, as in the paper",
+        "Swept the chunk length: 128, 512 & 2,048 tokens; one H100")),
+    "nacrith": ("Nacrith", "https://arxiv.org/abs/2602.19626", (
+        "Mixes a small language model with simple online predictors before arithmetic coding", "Official code: SmolLM2-135M in llama.cpp", "4 processes on one H100")),
+    "cmix": ("cmix v21", "https://www.byronknoll.com/cmix.html", (
+        "Mixes thousands of models bit by bit on the CPU", "Official code; its mixer includes an LSTM trained online", "CPU: 24 to 28 single-thread processes on 1 MB files")),
+    "nncp": ("NNCP v3.3", "https://bellard.org/nncp/", ("Trains a Transformer as it compresses", "Official code with its LSTM settings", "One H100")),
+    "ts_zip": ("ts_zip", "https://bellard.org/ts_zip/", (
+        "A small pretrained RWKV model with exact arithmetic, so a file decodes on another machine", "RWKV 169M, official CPU build (its GPU build stored our files uncompressed)", "64 single-thread processes on 1 MB files")),
+    "trace": ("TRACE", "https://arxiv.org/abs/2203.16114", (
+        "Trains a single Transformer layer as it compresses", "Official code at batch 128, as in the paper; several processes on one H100",
+        "We fixed one decoder step that turned newlines into spaces")),
+    "statesmix": ("StateSMix", "https://arxiv.org/abs/2605.02904", (
+        "Trains a small Mamba model as it compresses & mixes it with n-gram counts", "Official C code",
+        "One thread per input (with more, archives differ between runs), 8 inputs at once")),
+    "lstmcompress": ("lstm-compress", "https://github.com/byronknoll/lstm-compress", (
+        "Trains an LSTM as it compresses: cmix's LSTM alone, official code", "8 single-thread processes")),
+    "hybridllm": ("Hybrid-LLM", "https://arxiv.org/abs/2603.25526", (
+        "Codes text with a pretrained LLM", "Author's code with Llama-3.1-8B-Instruct on one H100",
+        "Time extrapolated from the first 128 KB of each file")),
+    "llamazip": ("llama-zip", "https://github.com/AlexBuz/llama-zip", (
+        "Codes text with a pretrained LLM in llama.cpp", "Author's code in llama.cpp with 8-bit weights, one H100; the line sweeps Phi-3.1-mini, Llama-3.1-8B & Qwen3.5-35B-A3B (32K-token context)",
+        "2 files per set, first 256 KB of each; time extrapolated")),
+    "alphazip": ("AlphaZip", "https://arxiv.org/abs/2409.15046", (
+        "Codes each token's rank under a pretrained LLM", "Authors' encoder (token ranks under GPT-2 XL, then Brotli-11) & our decoder, as theirs has none",
+        "2 files per set, 64 KB of each; time extrapolated")),
+    "lmic": ("LMIC", "https://arxiv.org/abs/2309.10668", (
+        "Codes text with a small byte-level Transformer (Delétang et al., 2023)", "Official code: a 6.4M-parameter byte Transformer trained on enwik9, 2,048-byte chunks",
+        "Unzip time estimated (hollow marker); round trip not checked")),
+    "llmzip": ("LLMZip", "https://arxiv.org/abs/2306.04050", (
+        "Codes text with Llama, from the paper that estimated an upper bound on the entropy of English", "Authors' code with Llama-2-7b & a 511-token window, one H100",
+        "A subset of files; time extrapolated")),
+    "adams": ("Adams et al.", "https://arxiv.org/abs/2610.17586", (
+        "Speeds up LLM coding by batching many chunks on the GPU", "Authors' code: Qwen2.5-0.5B, 512-token context, batch 256", "Exact only with cuDNN attention turned off")),
+    "yan": ("Yan et al.", "https://arxiv.org/abs/2611.05871", (
+        "Speeds up LLM coding with batching & arithmetic coding on the GPU", "Authors' code: arithmetic coding on the GPU",
+        "Qwen2.5-0.5B-Instruct at batch 1,024 & 256 (the paper's setting), & Qwen2.5-7B at 256")),
+    "gpu": ("ilogs-v0.5 (our early version)", f"https://github.com/{REPO}", (
+        "Stock Qwen3-0.6B-Base with FP8 weights in batch-invariant vLLM 0.31",
+        "No fine-tuning & no custom engine; swept the segment length, 512 to 8,192 tokens")),
+    "gzip": ("gzip", "https://www.rfc-editor.org/rfc/rfc1952", ("Python's gzip at level 9", "16 logical CPUs (8 cores); median of 5 runs")),
+    "zstd": ("zstd", "https://www.rfc-editor.org/rfc/rfc8878", ("Command line, level 19 with long-range matching", "16 logical CPUs (8 cores)")),
+    "xz": ("xz", "https://tukaani.org/xz/", ("Python's lzma, preset 9 extreme", "16 logical CPUs (8 cores); median of 5 runs")),
+    "brotli": ("brotli", "https://www.rfc-editor.org/rfc/rfc7932", ("Quality 11", "16 logical CPUs (8 cores); median of 5 runs")),
+    "PPMd": ("PPMd", "https://github.com/miurahr/pyppmd", ("pyppmd, model order 32", "16 logical CPUs (8 cores); median of 5 runs")),
+    "paq8px": ("paq8px v217", "https://github.com/hxim/paq8px", (
+        "Built from source, level 8 (-8L adds an LSTM trained online, -8LT also pretrained text models)", "16 single-thread processes")),
+    "LogReducer": ("LogReducer", "https://www.usenix.org/conference/fast21/presentation/wei", (
+        "Official code, with its decoder bugs fixed so every file is restored exactly", "One CPU stream, divided over 16 logical CPUs")),
+    "LogShrink": ("LogShrink", "https://arxiv.org/abs/2309.09479", (
+        "Official code, with its decoder bugs fixed so every file is restored exactly", "One CPU stream, divided over 16 logical CPUs")),
+    "Denum": ("Denum", "https://arxiv.org/abs/2408.05760", (
+        "Official code; it does not restore every file exactly", "One CPU stream, divided over 16 logical CPUs")),
+    "LogLite": ("LogLite", "https://arxiv.org/abs/2507.10337", (
+        "Official code; restores every file exactly", "One CPU stream, divided over 16 logical CPUs")),
+}
+LABELLED = {"gptzip", "gptzipb", "tufazip", "cmix", "nncp", "ts_zip", "llamazip", "yan", "gzip", "zstd", "xz", "brotli", "logtools"}  # the main baselines keep their labels
+
+
+def card_key(p):
+    kind, label = p["src"]
+    return label.split()[0] if kind in ("classical", "logtools") else kind
+
+
+def trim_labels(points):
+    """Only the main baselines keep a label; the others are found by hovering (their card names them). Ours always keep theirs."""
+    ours = ("v197sgb", "v197lgb", "gpu")
+    out = []
+    for p in points:
+        if p["src"] == ("classical", "paq8px -8"):  # the strongest classical setting: own label, outside the classical group (no connector line)
+            out.append(dict(p, note=None))
+        elif p["src"][0] == "llamazip" and p.get("group"):  # llama-zip as a line over three models: one label for the line, the card names the model
+            out.append({**{k: v for k, v in p.items() if k not in ("lpos", "lnear", "gany")}, "gkeep": False, "label": None, "glabel": "llama-zip"})
+        elif p["src"][0] == "cmix":  # below and right of its square, leaving room for Yan et al.'s label
+            out.append({**{k: v for k, v in p.items() if k not in ("lpos", "lnear", "gany")}, "lpos": "belowright"})
+        elif p["src"][0] == "gpu":  # ilogs-v0.5: right of its line's top, away from the end of ilogs-v1's line
+            out.append(dict(p, lpos="right"))
+        elif p["src"][0] in ours:
+            out.append(p)
+        elif card_key(p) in LABELLED or p["src"][0] in LABELLED:  # placement hints were set for the fully labelled figure: let labels sit by their dots
+            out.append({k: v for k, v in p.items() if k not in ("lpos", "lnear", "gany")})
+        else:
+            out.append(dict(p, label=None, glabel=None))
+    return out
+
+
+def with_cards(points, unit):
+    """Attach the hover card key and the point's own numbers (setting, ratio, times in this view's unit)."""
+    from long_bench_table import fmt
+    out = []
+    for p in points:
+        k = card_key(p)
+        if k not in CARDS:
+            out.append(p)
+            continue
+        name, setting = CARDS[k][0], p["src"][1]
+        for pre in (name + ", ", "gptzip, batched, ", "gptzip, ", "Yan et al., ", "FineZip, "):
+            setting = setting[len(pre):] if setting.startswith(pre) else setting
+        setting = re.sub(r"^([\d,]+) seg\.$", r"\1-token segments", setting)
+        setting = "" if setting in (name, CARDS[k][0].split()[0]) or k in ("tufazip", "cmix", "nncp") else setting + " · "
+        z, u = p.get("zip"), p.get("unzip")
+        times = f" · zip {fmt(z)} · unzip {fmt(u)}" if z and u else ""
+        out.append(dict(p, card=k, cardnum=f"{setting}ratio {p['y']:.1f}×{times} {unit}".replace("×  ", "× ")))
+    return out
+
+
+CARD_JS = """<div id="bcard" role="tooltip" hidden></div><script>(()=>{const C=%s,c=document.getElementById("bcard");let t=null,cur=null;
+const hide=()=>{t=setTimeout(()=>{c.hidden=true;cur=null},250)},keep=()=>clearTimeout(t);
+function show(g){keep();if(cur===g&&!c.hidden)return;cur=g;const d=C[g.dataset.card];if(!d)return;
+c.innerHTML=`<a class="bc-name" href="${d[1]}" target="_blank" rel="noopener">${d[0]} &#8599;</a><div class="bc-num">${g.dataset.num}</div><ul>${d[2].map(b=>`<li>${b}</li>`).join("")}</ul>`;
+c.hidden=false;const r=g.getBoundingClientRect(),w=c.offsetWidth,h=c.offsetHeight;let x=r.right+8,y=r.top-8;
+if(x+w>innerWidth-8)x=r.left-w-8;if(x<8)x=8;if(y+h>innerHeight-8)y=innerHeight-h-8;if(y<8)y=8;c.style.left=x+"px";c.style.top=y+"px"}
+document.addEventListener("pointerover",e=>{const g=e.target.closest&&e.target.closest("[data-card]");if(g)show(g);else if(c.contains(e.target))keep()});
+document.addEventListener("pointerout",e=>{const g=e.target.closest&&e.target.closest("[data-card]");if(g||c.contains(e.target))hide()});
+document.addEventListener("click",e=>{const g=e.target.closest&&e.target.closest("[data-card]");if(g){show(g);e.stopPropagation()}else if(!c.contains(e.target)){c.hidden=true;cur=null}});
+})()</script>"""
+CARD_CSS = """#cite ~ pre code{background:none;border:0;padding:0;font-size:inherit}
+#cite + p + pre{font-size:12.5px;background:#f3f5f7;border:1px solid #e1e5ea;border-radius:6px;padding:10px 12px;overflow-x:auto}
+sup.fn{font-size:.72em;line-height:0;margin-left:1px}sup.fn a{font-weight:700}
+.footnotes{font-size:.78em;line-height:1.45;color:var(--text-2)}.footnotes h2{font-size:1.15rem}.footnotes ol{padding-left:20px}.footnotes li{margin:6px 0}.fn-back{margin-left:2px}
+a, a:hover, a:visited {text-decoration:none}  /* this page: links are not underlined (user, 2026-12-13) */
+#bcard{position:fixed;z-index:50;max-width:330px;background:#fff;border:1px solid #d5dbe0;border-radius:8px;
+box-shadow:0 6px 22px rgba(20,40,60,.16);padding:9px 12px 8px;font-size:13px;line-height:1.4;color:var(--text-2,#333)}
+#bcard .bc-name{font-weight:700;color:#1f5f86;text-decoration:none}
+#bcard .bc-num{color:var(--text-3,#666);font-size:12px;margin:2px 0 4px}#bcard ul{margin:0;padding-left:16px}#bcard li{margin:1px 0}
+#bcard a{color:#1f5f86}
+"""
+
+
+_BETTER = [0]
+
+
+def better(svg, left=46, top=26):
+    """Mark the plot's top-left corner as the better region, styled apart from the data labels: a faint blue wash fading out of
+    the corner (behind the data) and a small blue pill with an arrow and BETTER in spaced capitals (on top)."""
+    _BETTER[0] += 1
+    gid, x, y = f"better{_BETTER[0]}", left, top
+    wash = (f'<defs><radialGradient id="{gid}" cx="{x}" cy="{y}" r="140" gradientUnits="userSpaceOnUse">'
+            f'<stop offset="0" stop-color="#1864ab" stop-opacity="0.10"/><stop offset="1" stop-color="#1864ab" stop-opacity="0"/>'
+            f'</radialGradient></defs><rect x="{x}" y="{y}" width="200" height="160" fill="url(#{gid})" pointer-events="none"/>')
+    px, py = x + 8, y + 7
+    pill = (f'<g aria-label="Better: higher ratio, less time" pointer-events="none">'
+            f'<rect x="{px}" y="{py}" width="66" height="19" rx="9.5" fill="#e7f1fb" stroke="#a5c8ec" stroke-width="1"/>'
+            f'<path d="M{px + 15} {py + 13.5} L{px + 8} {py + 6.5} M{px + 8} {py + 11} L{px + 8} {py + 6.5} L{px + 12.5} {py + 6.5}" '
+            f'fill="none" stroke="#1864ab" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<text x="{px + 20}" y="{py + 13.3}" fill="#1864ab" font-size="10" font-weight="700" letter-spacing="1.2">BETTER</text></g>')
+    open_end = svg.index(">", svg.index("<svg")) + 1
+    head, sep, tail = svg[open_end:].partition("</svg>")
+    return svg[:open_end] + wash + head + pill + sep + tail
 
 
 def benchmark_charts(overview, ablations):
@@ -164,6 +329,7 @@ def benchmark_charts(overview, ablations):
                                    lambda m: f"{m[1]}{float(m[2]):.1f}", p["tip"])) for p in overview]
     LPOS = {}  # labels by their own squares (ts_zip: not FineZip's line end;
     overview = [dict(p, lpos=LPOS[p["src"][0]]) if p["src"][0] in LPOS else p for p in overview]  # StateSMix and lstm-compress nearly coincide)
+    overview = trim_labels(overview)
     total = [dict(p, x=p["zip"] + p["unzip"],
                   tip=f'{p["tip"]} · zip + unzip {duration(p["zip"] + p["unzip"])} per GB') for p in overview]
     unzip = [dict(p, x=p["unzip"]) for p in overview]
@@ -172,17 +338,19 @@ def benchmark_charts(overview, ablations):
     def panel(points, title, xlabel, width, height, *, zoom=False):
         desktop = scatter(points, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                           W=width, H=height, xfmt=fmt, left=58 if zoom else 46,
-                          notes=() if zoom else notes, bold_first=xlabel.split(" time")[0])
+                          notes=() if zoom else notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
         # A second viewBox keeps labels readable on phones without changing any plotted value.
         small = [dict(p, glabel="ilogs (vLLM)") if p.get("glabel") == "ilogs (early vLLM implementation)" else p
                  for p in points]
         mobile_notes = tuple(dict(n, text="Classical" if n["id"] == "classical" else n["text"]) for n in notes)
         mobile = scatter(small, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                          W=335, H=250, xfmt=fmt, left=58 if zoom else 46,
-                         notes=() if zoom else mobile_notes, bold_first=xlabel.split(" time")[0])
+                         notes=() if zoom else mobile_notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
+        if not zoom:
+            desktop = better(desktop)  # desktop only: the phone chart has no free corner
         return f'<div class="chart-desktop">{desktop}</div><div class="chart-mobile">{mobile}</div>'
 
-    hero = panel(total, "Compression ratio against zip + unzip time", "Zip + unzip time per GB", 780, 270)
+    hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time per GB", 780, 270)
     zoom = panel(ablations, "Unzip detail for selected ilogs versions", "Unzip time per GB (detail)", 760, 275, zoom=True)
     series = {p["key"]: p for p in ablations}
     legend = "".join(f'<span>{legend_icon(p["color"], p["marker"], p["key"])}{E(p["series_name"])}</span>'
@@ -192,7 +360,7 @@ def benchmark_charts(overview, ablations):
     import long_bench_table as bench
     mac = [p for p in bench.fig1_mac(overview)[0]]
     def per_part(part):
-        return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0],
+        return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0], zip=p["parts"][part][1], unzip=p["parts"][part][2],
                      tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
                          f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
     def loghub():  # Loghub (about 10 of 14 systems unseen; HDFS, OpenSSH, Linux, Apache partly in hcompany_cu, finetune leak_audit_full.json): ilogs-v1 and the classical compressors, the only ones run there
@@ -205,7 +373,7 @@ def benchmark_charts(overview, ablations):
                 name = "ilogs-v1 (ours)" + (", long-window model" if k == "v197lgb" else "")
             elif k == "classical":
                 v = C.get(p["src"][1]); name = p["src"][1]
-                p = dict(p, note=None) if name.startswith("paq8px") else p  # paq8px: own label here, no group heading
+                p = dict(p, note=None)  # each classical point is labelled here; the group heading sat on the log compressors
             else:
                 continue
             if v:
@@ -225,13 +393,13 @@ def benchmark_charts(overview, ablations):
                             **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
                             tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
         for tool, name, fn in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
-            f = ROOT / "data/benchmarks/results" / tool / f"{fn}.json"  # per-GB times over 8 workers as for the classical ones
+            f = ROOT / "data/benchmarks/results" / tool / f"{fn}.json"  # per-GB times over 16 workers as for the classical ones
             r = json.loads(f.read_text()) if f.exists() else {}
             fs = list(r.get("files", {}).values())
             if not fs or r.get("zip_s_per_GB") is None or r.get("unzip_s_per_GB") is None:  # Logzip: no decompressor
                 continue
             y = r.get("ratio_pooled") or sum(x["bytes"] for x in fs) / sum(x["size"] for x in fs)
-            z, u = r["zip_s_per_GB"] / 8, r["unzip_s_per_GB"] / 8
+            z, u = r["zip_s_per_GB"] / 16, r["unzip_s_per_GB"] / 16
             ok = sum(bool(x["roundtrip"]) for x in fs)
             out.append(dict(label=name, y=y, zip=z, unzip=u, x=z + u, color=LOGTOOL_COLOR, tcolor=darken(LOGTOOL_COLOR), marker="square",
                             note="logtools", hl=True, src=("logtools", name),
@@ -250,7 +418,9 @@ def benchmark_charts(overview, ablations):
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
-    panels = "".join(f'<div class="view view-{k}">{panel(pts, f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290)}</div>'
+    UNIT = {"maczip": "per GB on the Mac", "macunzip": "per GB on the Mac", "mb10": "for one 10 MB archive", "wiki": "per GB of Wikipedia",
+            "logs": "per GB of agent logs", "loghub": "per GB of Loghub"}
+    panels = "".join(f'<div class="view view-{k}">{panel(with_cards(pts, UNIT.get(k, "per GB")), f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290)}</div>'
                      for k, name, pts, xl in views)
     rules = "".join(f"figure:has(#fig3-{k}:checked) .vsub-{k} {{display:block}} "
                     f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
@@ -515,6 +685,8 @@ def values(series=None, segment_k=8):
         pairlogs_ratio=parts["pairlogs"][0], enwik8_ratio=parts["enwik8"][0],
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
+    import long_bench_table as _lbt
+    nums.update(zip_cal=_lbt.ZIP_CAL, unzip_cal=_lbt.UNZIP_CAL)  # the per-GB estimator's calibration to real 1 GB archives (footnote)
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
                     for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress", "hybridllm",
                                                          "llamazip", "alphazip", "lmic", "llmzip", "adams")}
@@ -612,6 +784,19 @@ def render_markdown(text, nums, graphics, tables):
         return E(format(v, spec)) if isinstance(v, (int, float)) or spec else E(str(v))
     text = re.sub(r"\{\{(.+?)(?::([^{}:]*))?\}\}", number, text)
     text = number_blocks(text)
+    # footnotes: "[^name]" in the text, "[^name]: text" (continuation lines indented) anywhere; numbered by first use, listed at the end
+    fdefs = {m[1]: " ".join(x.strip() for x in m[2].splitlines()) for m in re.finditer(r"^\[\^([\w-]+)\]:[ \t]*(.*(?:\n[ \t]{2,}\S.*)*)", text, re.M)}
+    text = re.sub(r"^\[\^([\w-]+)\]:[ \t]*.*(?:\n[ \t]{2,}\S.*)*\n?", "", text, flags=re.M)
+    forder = []
+
+    def fmark(m):
+        assert m[1] in fdefs, f"footnote [^{m[1]}] has no definition"
+        if m[1] not in forder:
+            forder.append(m[1])
+        k = forder.index(m[1]) + 1
+        return f'<sup class="fn" id="fnref-{m[1]}"><a href="#fn-{m[1]}" aria-label="Note {k}">{k}</a></sup>'
+    text = re.sub(r"\[\^([\w-]+)\](?!:)", fmark, text)
+    text = number_blocks(text)
     refs = "\n\n" + "\n".join(l for l in text.splitlines() if re.match(r"^\[[^\]]+\]:\s", l))  # link definitions, for inline renders
 
     env = {}
@@ -673,11 +858,17 @@ def render_markdown(text, nums, graphics, tables):
     k = body.index("<h2")
     abstract, body = body[:k], body[k:]
     abstract = abstract.replace("<p>", '<p class="box">', 1)
+    if forder:
+        items = "".join(f'<li id="fn-{n}">{inline(fdefs[n])} <a class="fn-back" href="#fnref-{n}" aria-label="Back to the text">&#8617;</a></li>' for n in forder)
+        notes = f'<section class="footnotes" aria-label="Footnotes"><h2 id="footnotes">Footnotes</h2><ol>{items}</ol></section>'
+        k = body.find('<h2 id="cite">')  # notes before the citation, which stays last
+        body = body[:k] + notes + body[k:] if k >= 0 else body + notes
     return title, abstract, body
 
 
 def contents(body):
-    items = "".join(f'<li><a href="#{i}">{t}</a></li>' for i, t in re.findall(r'<h2 id="([\w-]+)">(.*?)</h2>', body))
+    items = "".join(f'<li><a href="#{i}">{t}</a></li>' for i, t in re.findall(r'<h2 id="([\w-]+)">(.*?)</h2>', body)
+                    if i not in ("footnotes", "cite"))  # numbered sections only
     return f'<nav class="contents" aria-label="Table of contents"><strong>Contents</strong><ol>{items}</ol></nav>'
 
 
@@ -691,7 +882,7 @@ def page(series=None, segment_k=8):
 <link rel="stylesheet" href="theme.css">
 {FONT}
 <style>
-{CSS}{FONT_CSS}
+{CSS}{FONT_CSS}{CARD_CSS}
 </style></head><body><article>
 <!-- Generated by ilogs/report_00.py from reports/00_blog_post.md: edit the markdown, not this file. -->
 <header class="abstract" aria-label="Abstract">
@@ -703,6 +894,7 @@ def page(series=None, segment_k=8):
 </header>
 {body}
 </article>
+{CARD_JS % json.dumps(CARDS)}
 {REVEAL}
 </body></html>
 """

@@ -64,10 +64,12 @@ def main():
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--size", choices=SIZES, default="100k", help="input length: 100k (default) or 1m (10x)")
     ap.add_argument("--workers", type=int, default=8, help="classical: inputs compressed at once, one process each")
+    ap.add_argument("--outdir", help="result directory (default: the size's results/long_bench* directory)")
+    ap.add_argument("--fill", action="store_true", help="classical: repeat inputs so at least --workers processes run at once (times averaged)")
     a = ap.parse_args()
     if a.config in SKIP.get(a.size, ()):
         raise SystemExit(f"{a.config} is not run at {a.size} (slower than the one-forward zip at 100 KB)")
-    OUT = OUTS[a.size]
+    OUT = Path(a.outdir) if a.outdir else OUTS[a.size]
     if a.config == "minify" and a.part != "pairlogs":
         raise SystemExit("minify applies to the JSONL part only")
     out = OUT / f"{a.part}__{a.config}.json"
@@ -75,7 +77,7 @@ def main():
     if res.get("done"):
         print("skip", out.name); return
     if a.config == "classical":
-        return run_classical(a.part, out, a.size, a.workers)
+        return run_classical(a.part, out, a.size, a.workers, a.fill)
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from ilogs import ArithmeticCoder
@@ -129,7 +131,7 @@ def _classical_one(raw):
     return r
 
 
-def run_classical(part, out, size="100k", workers=1):
+def run_classical(part, out, size="100k", workers=1, fill=False):
     """Every classical compressor on every input of the part, zip and unzip timed, round trip checked: one result file.
     workers > 1: up to that many inputs are compressed at once, one process each (the job's cores; the in-process
     compressors and paq8px are single-threaded), and wall_s records the wall time of the whole part."""
@@ -141,8 +143,18 @@ def run_classical(part, out, size="100k", workers=1):
     x = inputs(part, size)
     out.parent.mkdir(parents=True, exist_ok=True)
     t = time.perf_counter()
+    reps = -(-workers // len(x)) if fill else 1  # fill: each input run reps times at once, so every worker is busy (as on a full GB)
+    res.update(reps=reps)
+    names = [n for _ in range(reps) for n in x]
+    runs = {}
     with ProcessPoolExecutor(max_workers=workers) as ex:
-        for name, r in zip(x, ex.map(_classical_one, x.values())):
+        for name, r in zip(names, ex.map(_classical_one, [x[n] for n in names])):
+            runs.setdefault(name, []).append(r)
+            if len(runs[name]) < reps:
+                continue
+            rs = runs[name]
+            r = {m: dict(rs[0][m], zip_s=sum(q[m]["zip_s"] for q in rs) / reps, unzip_s=sum(q[m]["unzip_s"] for q in rs) / reps,
+                         roundtrip=all(q[m]["roundtrip"] for q in rs)) for m in rs[0]}  # mean time over the repeats
             res["files"][name] = dict(bytes=len(x[name]), methods=r)
             print(time.strftime("%H:%M:%S"), name, {m: round(len(x[name]) / v["bytes"], 2) for m, v in r.items()}, flush=True)
             out.write_text(json.dumps(res, indent=1))

@@ -1,0 +1,264 @@
+{
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "config": "classical",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "workers": 16,
+ "cores": 16,
+ "slurm_jobs": [
+  "2686339"
+ ],
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "methods": {
+    "gzip -9": {
+     "bytes": 199932,
+     "zip_s": 0.041256178985349834,
+     "unzip_s": 0.003747971340393027,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 131096,
+     "zip_s": 0.45237361734810594,
+     "unzip_s": 0.00844789199375858,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 127872,
+     "zip_s": 1.9401245439851966,
+     "unzip_s": 0.0021756880062942705,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 72610,
+     "zip_s": 838.7020365140052,
+     "unzip_s": 837.1552039353215,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 70631,
+     "zip_s": 880.2339612726743,
+     "unzip_s": 846.6348397793481,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 136139,
+     "zip_s": 0.40435470966622233,
+     "unzip_s": 0.0066165143507532775,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "methods": {
+    "gzip -9": {
+     "bytes": 237385,
+     "zip_s": 0.06223094500213241,
+     "unzip_s": 0.004273981981289883,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 140912,
+     "zip_s": 0.49578276100025204,
+     "unzip_s": 0.008985312015283853,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 137608,
+     "zip_s": 2.1751754743163474,
+     "unzip_s": 0.0025177983334288,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 78279,
+     "zip_s": 831.3796196343222,
+     "unzip_s": 835.0113585166788,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 76415,
+     "zip_s": 879.5104470046741,
+     "unzip_s": 850.02616543901,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 147401,
+     "zip_s": 0.5791166260217627,
+     "unzip_s": 0.007901607333527258,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "methods": {
+    "gzip -9": {
+     "bytes": 256138,
+     "zip_s": 0.04210952933256825,
+     "unzip_s": 0.004300542330990235,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 167496,
+     "zip_s": 0.504610734351445,
+     "unzip_s": 0.010294580676903328,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 164079,
+     "zip_s": 2.42848915734794,
+     "unzip_s": 0.0028166433136599758,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 100088,
+     "zip_s": 847.7020714246513,
+     "unzip_s": 857.0004317500085,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 98298,
+     "zip_s": 903.4998371010103,
+     "unzip_s": 863.8799867046959,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 173440,
+     "zip_s": 0.34347284567775205,
+     "unzip_s": 0.005719003655637304,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "methods": {
+    "gzip -9": {
+     "bytes": 235888,
+     "zip_s": 0.04440582368988544,
+     "unzip_s": 0.004184958660819878,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 158116,
+     "zip_s": 0.459572638986477,
+     "unzip_s": 0.009843609994277358,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 155100,
+     "zip_s": 2.0637516446683244,
+     "unzip_s": 0.0025738709761450687,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 94756,
+     "zip_s": 843.6346800363002,
+     "unzip_s": 860.3739745133207,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 92195,
+     "zip_s": 906.59585774135,
+     "unzip_s": 860.7217665666636,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 165917,
+     "zip_s": 0.28389167100734386,
+     "unzip_s": 0.005453214320975046,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "methods": {
+    "gzip -9": {
+     "bytes": 218811,
+     "zip_s": 0.13543382001807913,
+     "unzip_s": 0.003967455995734781,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 167816,
+     "zip_s": 0.5562391786758477,
+     "unzip_s": 0.009851295675616711,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 164665,
+     "zip_s": 2.294637800679387,
+     "unzip_s": 0.002931712680341055,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 99596,
+     "zip_s": 694.9384006969825,
+     "unzip_s": 662.1706918029813,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 97140,
+     "zip_s": 696.5517718900034,
+     "unzip_s": 676.0693515140059,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 172160,
+     "zip_s": 0.4170622249948792,
+     "unzip_s": 0.0066390720118458075,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "methods": {
+    "gzip -9": {
+     "bytes": 251461,
+     "zip_s": 0.0854217146600907,
+     "unzip_s": 0.004386088694445789,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 190888,
+     "zip_s": 0.5466247466780866,
+     "unzip_s": 0.011435234666957209,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 185979,
+     "zip_s": 2.3992517263201685,
+     "unzip_s": 0.004000697013301154,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 121744,
+     "zip_s": 697.9244273636917,
+     "unzip_s": 667.6388214453085,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 119371,
+     "zip_s": 705.5828499059813,
+     "unzip_s": 689.832041215656,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 196959,
+     "zip_s": 0.29922759166220203,
+     "unzip_s": 0.005205563657606642,
+     "roundtrip": true
+    }
+   }
+  }
+ },
+ "reps": 3,
+ "wall_s": 4755.394232395978,
+ "done": true
+}
