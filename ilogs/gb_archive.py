@@ -23,6 +23,7 @@ import time
 
 import numpy as np
 
+from .procs import can_fork
 from . import _native, copy_dp, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod, unzip_stream
 from .vllm_coder import MAGIC, _read_varint, _varint
 
@@ -674,7 +675,7 @@ def _decompress_archive(coder, blob):
     if fl & 1:
         present = _vocab_dec(mblob, fl, coder.eng.V) if vraw is None else gb_compact.vocab_from_raw(vraw, fl, coder.eng.V)
     sm = None
-    if unzip_stream.ON and fast_detok.get(coder.tok) is not None and hasattr(coder, "_decode_spec") and coder.spec:
+    if unzip_stream.ON and can_fork() and fast_detok.get(coder.tok) is not None and hasattr(coder, "_decode_spec") and coder.spec:
         try:
             if fside is not None:
                 from . import gb_fields

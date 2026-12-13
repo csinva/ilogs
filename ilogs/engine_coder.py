@@ -15,6 +15,7 @@ import torch
 from . import dedup as dedup_mod
 from . import hoist as hoist_mod
 from . import gpu_range
+from .procs import can_fork
 from . import vllm_coder as vc
 from .engine import BN_ATT, Qwen3Engine, layer_windows, ring_sizes, tiles_for, QPT
 from .vllm_coder import MAGIC, _varint, _read_varint
@@ -937,7 +938,7 @@ class EngineCoder(vc.VllmCoder):
         cpu, off_np, n_host, pend, pulled, host_s = None, None, None, None, 0, 0.0
         cth = cfut = None  # ILOGS_CPU_THREAD
         self._ct = None
-        if self.gate_k and self.cpu_draft and sum(counts) >= int(os.environ.get("ILOGS_CPU_DRAFT_MIN", CPU_DRAFT_MIN)):
+        if self.gate_k and self.cpu_draft and can_fork() and sum(counts) >= int(os.environ.get("ILOGS_CPU_DRAFT_MIN", CPU_DRAFT_MIN)):
             # CPU drafter (ilogs-finetune specx): workers build context-hash -> chain tables
             from .specx import cpu_draft as CD
             assert self.spec == CD.DM, f"cpu_draft needs spec = {CD.DM}"

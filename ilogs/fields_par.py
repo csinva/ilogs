@@ -154,7 +154,8 @@ def extract(texts, kinds, procs=None):
     dec10 = "dec10" in kinds
     kinds = tuple(k for k in kinds if k != "dec10")
     xk = [k for k in kinds if k in X.KINDS]
-    if any(k not in XK_OK for k in xk) or procs <= 1 or len(texts) < 2 or sum(len(t) for t in texts) < MIN_CHARS:
+    from .procs import can_fork
+    if not can_fork() or any(k not in XK_OK for k in xk) or procs <= 1 or len(texts) < 2 or sum(len(t) for t in texts) < MIN_CHARS:
         return F.extract(texts, kinds + (("dec10",) if dec10 else ()), _serial=True)
     kinds = tuple(k for k in kinds if k not in X.KINDS)
     auto = tuple(kinds) == ("auto",)

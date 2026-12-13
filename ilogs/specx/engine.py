@@ -25,6 +25,7 @@ from ilogs import gpu_range, vllm_coder as vc
 from ilogs.engine_coder import EngineCoder, _SpecAdapt  # noqa: F401
 from ilogs.gpu_draft import _hash, _slot
 from . import cpu_draft as CD
+from ilogs.procs import can_fork
 
 DM = CD.DM
 GPU_ORDERS = (32, 16, 8, 4, 2, 1)
@@ -58,7 +59,7 @@ def _clook(S, OUTT, OUTS, TOK, OFF, N, ORD, KEY, DTOK, DSC, NORD: tl.constexpr, 
 class SpecXCoder(EngineCoder):
     def __init__(self, model, ravg=3.0, workers=8, tbits=19, gcal=None, tau_min=0.02, use_cpu=True, **kw):
         super().__init__(model, **kw)
-        self.ravg, self.workers, self.tbits, self.tau_min, self.use_cpu = float(ravg), int(workers), int(tbits), float(tau_min), bool(use_cpu)
+        self.ravg, self.workers, self.tbits, self.tau_min, self.use_cpu = float(ravg), int(workers), int(tbits), float(tau_min), bool(use_cpu) and can_fork()  # no CPU drafter in a daemonic process (Pool worker): drafts only change speed
         # GPU chain scores: P(first j + 1 drafts accepted) per matched order (rows: GPU_ORDERS, then "none")
         g = np.asarray(gcal if gcal is not None else [[0.6 * 0.85 ** j for j in range(DM)]] * len(GPU_ORDERS), np.float32)
         self._gcal = torch.zeros(33, DM, dtype=torch.float32, device="cuda")

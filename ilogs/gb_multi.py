@@ -108,7 +108,8 @@ def compress_multi(coder, texts, chunk=GB, pipe=None, **kw):
     """One container of GB archives, each over at most `chunk` bytes; kw goes to gb_archive.compress_archive.
     pipe (None = ILOGS_MULTI_PIPE): prep of the next chunk in a worker process while this one codes (same bytes)."""
     parts = split(texts, chunk)
-    pipe = PIPE if pipe is None else pipe
+    from .procs import can_fork
+    pipe = (PIPE if pipe is None else pipe) and can_fork()  # daemonic process (Pool worker): no prep worker
     out = [MMAGIC, bytes([MVERSION]), _varint(len(parts))]
     stats = []
     job = None
