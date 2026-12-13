@@ -153,25 +153,29 @@ Both paths use the same fixed language model. The diagram shows the basic loop b
 Our first version, ilogs-v0.5, ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs-v1 one measured
 step at a time, keeping a change only when it made zip or unzip faster for a similar ratio. The changes fall into three
 groups: a smaller model ([Sec. 3.1](#sec-3-1)), a compression engine ([Sec. 3.2](#sec-3-2)) and kernel work
-([Sec. 3.3](#sec-3-3)). [Fig. 3](#fig-ablate) reverts one group at a time to what ilogs-v0.5 used. With the base
-Qwen3-0.6B-Base in place of our model, unzip is {{model_unzip:.0f}}× slower and zip {{model_zip:.1f}}× slower. The ratio
-rises by {{100/(1+model_ratio/100)-100:.0f}}%: our model has half the layers and mostly looks back only a short window,
-which costs ratio, and fine-tuning on logs wins back only part of it. Without the compression engine, which we
-measured, the ratio is {{100-100/(1+engine_ratio/100):.0f}}% lower, zip {{engine_zip:.1f}}× slower and unzip
-{{engine_unzip:.1f}}× slower. Nearly all of that is on logs, where copies and side streams catch repeated lines, IDs and
-timestamps (ratio 18% lower at 8K); on Wikipedia the engine changes the ratio by less than 1%. With vLLM in place of our
-kernels, unzip is {{kernels_unzip:.1f}}× slower at the same ratio.
+([Sec. 3.3](#sec-3-3)). [Fig. 3](#fig-ablate) reverts one group at a time to what ilogs-v0.5 used, each measured on one H100. With the base Qwen3-0.6B-Base in
+place of our model, unzip is {{model_unzip:.0f}}× slower and zip {{model_zip:.1f}}× slower at 8K segments. Most of the
+unzip cost is memory: with 28 layers that each look back over the whole segment, only about 120 segments fit on the GPU
+at once, against 2,449 for our model. The base model's ratio is {{100/(1+model_ratio/100)-100:.0f}}% higher at 8K, and
+higher still on Wikipedia, but the gap closes at short segments (1% at 2K), where our model's short windows lose
+little. So at 8K our model gives up about 9% of ratio for a 25× faster unzip. Without the compression engine, the ratio
+is {{100-100/(1+engine_ratio/100):.0f}}% lower, zip {{engine_zip:.1f}}× slower and unzip {{engine_unzip:.1f}}× slower.
+Nearly all of that is on logs, where copies and side streams catch repeated lines, IDs and timestamps (ratio 18% lower
+at 8K); on Wikipedia the engine changes the ratio by less than 1%. With vLLM in place of our kernels, unzip is
+{{kernels_unzip:.1f}}× slower, while vLLM zips about {{100-100*kernels_zip:.0f}}% faster at 8K: zip scores the whole input in one
+pass, which vLLM already does well, and unzip decodes one token at a time, which is where our kernels gain.
 
 ::: figure fig-ablate ablate
 **Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v1, and for ilogs-v1 with one
 group of changes reverted to what ilogs-v0.5 used.
 
 Each line varies the segment length, 2K to 16K events (512 to 8,192 tokens for ilogs-v0.5); longer segments
-raise the ratio and cost time. Solid lines are measured: "No custom compression engine" multiplies each ilogs-v1 point by
-the change in ratio, zip and unzip time between that ablation and ilogs-v1 run in the same job on 64 MB of agent logs and 64 MB
-of Wikipedia (weighted 3/4 and 1/4). Dashed lines are estimates until measured: they multiply the ilogs-v1 points by the change
-that the group's steps added up to when we built ilogs-v1 step by step ([report 01, Sec. 3](01_runs.html#sec-3)).
-ilogs-v0.5 is measured. One H100.
+raise the ratio and cost time. Each ablation multiplies the ilogs-v1 points by the change in ratio, zip and unzip time
+measured between that ablation and ilogs-v1 in the same job, on 64 MB of agent logs and 64 MB of Wikipedia (weighted 3/4
+and 1/4). The base model runs in our engine with integer weights it was not trained for, which costs it 1 to 5% in bits,
+so its ratio here is slightly low. No custom kernels compares ilogs-v0.5 (the base model in vLLM) with the base model in
+our engine without the compression engine, at the same segment length (16K uses the 8K factor), and keeps the ratio.
+ilogs-v0.5 is measured directly. Every round trip restored its input exactly. One H100 per job.
 :::
 
 ### 3.1. A smaller, fixed model {#sec-3-1}
