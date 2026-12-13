@@ -10,8 +10,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import long_bench_table as L  # noqa: E402
 
-NMIX, R128, R2 = "--nmix" in sys.argv, "--r128" in sys.argv, "--r2" in sys.argv
-VERS = {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p12lr4-cand": "P12lr4", "ilogs-gpu-v20-p13lr4-cand": "P13lr4"} if R2 else ({"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p13-nmix-cand": "P13+nmix", "ilogs-gpu-v20-p12-nmix-cand": "P12+nmix"} if NMIX else
+NMIX, R128, R2, R3 = "--nmix" in sys.argv, "--r128" in sys.argv, "--r2" in sys.argv, "--r3" in sys.argv
+# --r3: ilogs-gpu-v20 (= ilogs-gpu-v20-p13lr4-cand with a 16K default; the bench sets the segment) at 512 / 1K / 32K against
+# v19.11; 32K takes its steady rate from 4K (gb_points), i.e. from the round-2 4K job 2679809 (its p13lr4 rows count as v20;
+# its v19.11 rows give the control's 32K steady rate)
+R2 = R2 or R3
+VERS = {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20": "P13lr4"} if R3 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p12lr4-cand": "P12lr4", "ilogs-gpu-v20-p13lr4-cand": "P13lr4"} if R2 else ({"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p13-nmix-cand": "P13+nmix", "ilogs-gpu-v20-p12-nmix-cand": "P12+nmix"} if NMIX else
         {"ilogs-gpu-v19.10": "v19.10", "ilogs-gpu-v20-p13-cand": "P13", "ilogs-gpu-v20-p12-cand": "P12"})
 jobs = {a for a in sys.argv[1:] if not a.startswith("--")}
 def _rows(f):  # skip a line another running job is still writing
@@ -21,6 +25,9 @@ def _rows(f):  # skip a line another running job is still writing
         except json.JSONDecodeError:
             pass
 R = list(_rows(L.GBRES))
+if R3:
+    R = [dict(r, version="ilogs-gpu-v20") if r.get("job") == "2679809" and r.get("version") == "ilogs-gpu-v20-p13lr4-cand" else r for r in R]
+    jobs.add("2679809")
 keep = [r for r in R if r.get("version") not in VERS]
 mine = [r for r in R if r.get("version") in VERS and r.get("job") in jobs]
 def compute(R128):
@@ -58,7 +65,7 @@ def compute(R128):
       for (kind, lab), d in L.gb_points(L.load_v15()).items():
           if kind != "prn" or len(d) < 2:
               continue
-          seg = int(lab.split()[-1][:-1]) * 1024
+          seg = int(lab.split()[-1][:-1]) * 1024 or 512  # gb_points labels by seg // 1024 ("0K" = 512, the only segment below 1K run)
           r, z, u = L.wmean(d)
           res.setdefault((name, seg), []).append((r, z / 60, u / 60, all(x[3] for x in d.values()), {p: list(v) for p, v in d.items()}))
   return res
@@ -68,7 +75,7 @@ res = compute(R128)
 print(f"{'model':7} {'seg':>6} {'ratio':>16} {'zip min':>15} {'unzip min':>15} {'J':>15} exact  (A/B zip; A/B unzip)")
 out = []
 V10 = json.load(open("data/benchmarks/results/v15_gb/prn_gb_table_r128.json"))["rows"] if R2 else []
-for seg in sorted({s for _, s in res}):
+for seg in sorted({s for _, s in res if not (R3 and s in (2048, 4096, 8192, 16384))}):
     ref = res.get((next(iter(VERS.values())), seg))
     for name in VERS.values():
         x = res.get((name, seg))
@@ -88,4 +95,4 @@ for seg in sorted({s for _, s in res}):
         print(line + f" {ok}  ({'/'.join(f'{a[1]:.2f}' for a in x)}; {'/'.join(f'{a[2]:.2f}' for a in x)})")
         out.append(dict(model=name, segment=seg, ratio=r, zip_min=z, unzip_min=u, J=J, exact=ok, reps=[a[:4] for a in x],
                         parts=x[-1][4]))  # parts: {part: [ratio, zip s/GB, unzip s/GB, exact]} as gb_points returns (Fig. 2a)
-Path(f"data/benchmarks/results/v15_gb/prn_gb_table{'_r2' if R2 else ''}{'_nmix' if NMIX else ''}{'_r128' if R128 else ''}.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out), indent=1))
+Path(f"data/benchmarks/results/v15_gb/prn_gb_table{'_r3_v20' if R3 else '_r2' if R2 else ''}{'_nmix' if NMIX else ''}{'_r128' if R128 and not R3 else ''}.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out), indent=1))
