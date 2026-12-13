@@ -1,0 +1,90 @@
+{
+ "method": "Nacrith GPU (official code, one GPU)",
+ "paper": "arXiv 2602.19626",
+ "code": "github.com/robtacconelli/Nacrith-GPU@ff29c42",
+ "commit": "0e90b54",
+ "model": "SmolLM2-135M, F32 GGUF in llama.cpp (llama-cpp-python 0.3.38)",
+ "config": "CLI defaults: 4-gram + mixer (lr 0.5) + adaptive head (lr 1e-3) + LLM skip at 1.5 bits, warmup 100, CDF 2^24, ctx 2048 slide 512",
+ "workers": 8,
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "slurm_job": [
+  "2680290"
+ ],
+ "load_s_jobs": {
+  "2680290": 8.704054961970542
+ },
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "tokens": 286066,
+   "size": 118330,
+   "ratio": 8.448423899264768,
+   "zip_s": 1197.6524602010031,
+   "unzip_s": 1212.404143007996,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680290",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797139251.3846962,
+   "t1": 1797141662.1501846
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "tokens": 294474,
+   "size": 129297,
+   "ratio": 7.730527390426692,
+   "zip_s": 1249.786304505018,
+   "unzip_s": 1261.915482063021,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680290",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797139251.3810391,
+   "t1": 1797141763.7898538
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "tokens": 284167,
+   "size": 130754,
+   "ratio": 7.645907582177219,
+   "zip_s": 1221.704209525953,
+   "unzip_s": 1232.828073131037,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680290",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797139251.3807364,
+   "t1": 1797141706.7177281
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "tokens": 288898,
+   "size": 125609,
+   "ratio": 7.9602655860646925,
+   "zip_s": 1205.6997165119974,
+   "unzip_s": 1214.2678229450248,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680290",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797139251.2682807,
+   "t1": 1797141672.0900745
+  }
+ },
+ "load_s": 8.690525325015187,
+ "procs": 4,
+ "ratio_gm": 7.992582603324239,
+ "ratio_pooled": 7.9888781663210136,
+ "zip_s_per_MB": 304.76528819185336,
+ "unzip_s_per_MB": 307.67692718825907,
+ "zip_s_per_GB": 304773.9787171784,
+ "unzip_s_per_GB": 307685.6177135841,
+ "zip_s_per_GB_1proc_equiv": 1219069.8432927385,
+ "roundtrip": true,
+ "n_files": 8,
+ "n_files_timed": 4,
+ "ratio_from": "data/benchmarks/results/nacrith/enwik8.json",
+ "tweak": "procs4",
+ "note": "4 Nacrith processes at once on one H100 (8 llama.cpp worker threads each, the CLI maximum), each on its own inputs. The job was preempted after 68 min: times are from the inputs finished by then, all coded while 4 processes ran (4 of 8 inputs); their archives are byte-identical to the single-process run, so ratio_gm and the round trip cover all inputs of enwik8.json. per GB = load + per-file times / bytes x 1e9 / 4",
+ "done": true
+}
