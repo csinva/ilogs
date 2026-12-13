@@ -1,0 +1,101 @@
+{
+ "method": "Nacrith GPU (official code, one GPU)",
+ "paper": "arXiv 2602.19626",
+ "code": "github.com/robtacconelli/Nacrith-GPU@ff29c42",
+ "commit": "16bf9ad",
+ "model": "SmolLM2-135M, F32 GGUF in llama.cpp (llama-cpp-python 0.3.38)",
+ "config": "CLI defaults: 4-gram + mixer (lr 0.5) + adaptive head (lr 1e-3) + LLM skip at 1.5 bits, warmup 100, CDF 2^24, ctx 2048 slide 512",
+ "workers": 8,
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "slurm_job": [
+  "2679377",
+  "2679380"
+ ],
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "tokens": 383925,
+   "size": 126344,
+   "ratio": 7.894716013423669,
+   "zip_s": 695.1244797870168,
+   "unzip_s": 682.3050642829912,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679377",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "tokens": 393175,
+   "size": 123898,
+   "ratio": 8.033309657944438,
+   "zip_s": 661.5118651769881,
+   "unzip_s": 670.905812596,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679380",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "tokens": 377138,
+   "size": 87104,
+   "ratio": 11.404367193240265,
+   "zip_s": 659.8919938270119,
+   "unzip_s": 656.9602426119964,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679380",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "tokens": 316612,
+   "size": 103150,
+   "ratio": 9.548414929714008,
+   "zip_s": 570.40566132401,
+   "unzip_s": 574.7265317070123,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679380",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "tokens": 368303,
+   "size": 90982,
+   "ratio": 10.925853465520653,
+   "zip_s": 708.0624544300081,
+   "unzip_s": 796.066876775003,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679380",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "tokens": 393859,
+   "size": 120300,
+   "ratio": 8.278802992518703,
+   "zip_s": 784.0270497569873,
+   "unzip_s": 784.0892139859789,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679380",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "load_s_jobs": {
+  "2679377": 3.1800876470224466,
+  "2679380": 2.7423679630155675
+ },
+ "load_s": 2.961227805019007,
+ "ratio_gm": 9.245762553470428,
+ "zip_s_per_MB": 684.2802825918727,
+ "unzip_s_per_MB": 698.7123630330036,
+ "zip_s_per_GB": 684283.2438196777,
+ "unzip_s_per_GB": 698715.3242608086,
+ "roundtrip": true,
+ "tok_per_s_zip": 547.4378849851956,
+ "done": true
+}

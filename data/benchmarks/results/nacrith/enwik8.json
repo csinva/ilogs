@@ -1,0 +1,125 @@
+{
+ "method": "Nacrith GPU (official code, one GPU)",
+ "paper": "arXiv 2602.19626",
+ "code": "github.com/robtacconelli/Nacrith-GPU@ff29c42",
+ "commit": "16bf9ad",
+ "model": "SmolLM2-135M, F32 GGUF in llama.cpp (llama-cpp-python 0.3.38)",
+ "config": "CLI defaults: 4-gram + mixer (lr 0.5) + adaptive head (lr 1e-3) + LLM skip at 1.5 bits, warmup 100, CDF 2^24, ctx 2048 slide 512",
+ "workers": 8,
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "slurm_job": [
+  "2679376",
+  "2679379"
+ ],
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "tokens": 286066,
+   "size": 118330,
+   "ratio": 8.448423899264768,
+   "zip_s": 478.284183627984,
+   "unzip_s": 483.57501298500574,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679376",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "tokens": 294474,
+   "size": 129297,
+   "ratio": 7.730527390426692,
+   "zip_s": 515.4342367569916,
+   "unzip_s": 533.038743387995,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679379",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "tokens": 284167,
+   "size": 130754,
+   "ratio": 7.645907582177219,
+   "zip_s": 505.08188953998615,
+   "unzip_s": 509.9628690289974,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679379",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "tokens": 288898,
+   "size": 125609,
+   "ratio": 7.9602655860646925,
+   "zip_s": 529.2343376830104,
+   "unzip_s": 645.0292694840173,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679379",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "tokens": 307147,
+   "size": 126521,
+   "ratio": 7.902055785205618,
+   "zip_s": 607.9668818630162,
+   "unzip_s": 572.372239963006,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679379",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "tokens": 284548,
+   "size": 124867,
+   "ratio": 7.998646559939776,
+   "zip_s": 509.4789619310177,
+   "unzip_s": 513.628377312998,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679379",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "tokens": 297187,
+   "size": 120928,
+   "ratio": 8.265298359354327,
+   "zip_s": 548.7252022719767,
+   "unzip_s": 560.1638236519939,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679379",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "tokens": 285393,
+   "size": 124698,
+   "ratio": 8.019374809539848,
+   "zip_s": 542.0553612369986,
+   "unzip_s": 535.9884983369848,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2679379",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "load_s_jobs": {
+  "2679376": 3.260709042981034,
+  "2679379": 2.885849168000277
+ },
+ "load_s": 3.0732791054906556,
+ "ratio_gm": 7.992582603324239,
+ "zip_s_per_MB": 529.7379715450928,
+ "unzip_s_per_MB": 544.4308892923367,
+ "zip_s_per_GB": 529741.0448241982,
+ "unzip_s_per_GB": 544433.9625714422,
+ "roundtrip": true,
+ "tok_per_s_zip": 549.5128769983031,
+ "done": true
+}
