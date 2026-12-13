@@ -1,0 +1,36 @@
+{
+ "loghub": {
+  "status": "done",
+  "ratio_pooled": 27.0734747279989,
+  "roundtrip": false,
+  "roundtrip_nows": false,
+  "files_ok": "14/14",
+  "roundtrip_note": "the only decoder (Denum_python_package/decompress.py, written for Apache per the README) does not restore the C++ archives: numbers come back with separators dropped; times reported, not exact"
+ },
+ "pairlogs": {
+  "status": "cannot run",
+  "reason": "denum_compress accepts only the 16 Loghub log names ('Unknown logname'): not applicable to generic text",
+  "errors": {
+   "entire-5e823f0d2fde4dff.jsonl": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "entire-962c011007c81d7c.jsonl": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "entire-97a8457ea218b225.jsonl": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "entire-9eb064acd0634165.jsonl": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "entire-e389a4297c937e50.jsonl": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "entire-f509303d3b318fe5.jsonl": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n"
+  }
+ },
+ "enwik8": {
+  "status": "cannot run",
+  "reason": "denum_compress accepts only the 16 Loghub log names ('Unknown logname'): not applicable to generic text",
+  "errors": {
+   "enwik8_0.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "enwik8_1.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "enwik8_2.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "enwik8_3.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "enwik8_4.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "enwik8_5.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "enwik8_6.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "enwik8_7.xml": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n"
+  }
+ }
+}

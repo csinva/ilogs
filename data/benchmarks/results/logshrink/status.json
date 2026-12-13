@@ -1,0 +1,30 @@
+{
+ "loghub": {
+  "status": "done",
+  "ratio_pooled": 23.83495574454818,
+  "roundtrip": false,
+  "roundtrip_nows": false,
+  "files_ok": "14/14",
+  "roundtrip_note": "decoder output differs from the input: BGL.log 1/3082 lines equal, HDFS.log 1275/2810 lines equal, HPC.log 3841/4638 lines equal, Hadoop.log 2017/2502 lines equal, HealthApp.log 2961/4166 lines equal, Linux.log 2231/3465 lines equal, Mac.log 176/2381 lines equal, OpenStack.log 9/1328 lines equal, Proxifier.log 2164/3270 lines equal, Thunderbird.log 684/2909 lines equal, Zookeeper.log 1/2998 lines equal"
+ },
+ "pairlogs": {
+  "status": "cannot run",
+  "reason": "training.py's sampler needs >= 1,000 lines (PairLogs sessions have 54 to 980) and run.py cannot skip it",
+  "errors": {
+   "entire-5e823f0d2fde4dff.jsonl": "6c/tmp/tmp2oezy__8/out/input finished, total time cost: 0.9472672939300537 , thread accum time: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp2oezy__8/out/input Main finished, total time cost: 0.9472792148590088 , error num: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp2oezy__8/out/input\n",
+   "entire-962c011007c81d7c.jsonl": "6c/tmp/tmpx2idsjlk/out/input finished, total time cost: 0.9306726455688477 , thread accum time: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpx2idsjlk/out/input Main finished, total time cost: 0.9306850433349609 , error num: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpx2idsjlk/out/input\n",
+   "entire-97a8457ea218b225.jsonl": "6c/tmp/tmpskja6p0q/out/input finished, total time cost: 0.9614415168762207 , thread accum time: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpskja6p0q/out/input Main finished, total time cost: 0.9614584445953369 , error num: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpskja6p0q/out/input\n",
+   "entire-9eb064acd0634165.jsonl": "6c/tmp/tmpniheia66/out/input finished, total time cost: 0.9472236633300781 , thread accum time: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniheia66/out/input Main finished, total time cost: 0.9472415447235107 , error num: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniheia66/out/input\n",
+   "entire-e389a4297c937e50.jsonl": "6c/tmp/tmpd6d9vu9p/out/input finished, total time cost: 0.9413795471191406 , thread accum time: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpd6d9vu9p/out/input Main finished, total time cost: 0.9413971900939941 , error num: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpd6d9vu9p/out/input\n",
+   "entire-f509303d3b318fe5.jsonl": "6c/tmp/tmp0x8sq4q1/out/input finished, total time cost: 0.9678194522857666 , thread accum time: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp0x8sq4q1/out/input Main finished, total time cost: 0.9678323268890381 , error num: 0\n/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp0x8sq4q1/out/input\n"
+  }
+ },
+ "enwik8": {
+  "status": "done",
+  "ratio_pooled": 2.9648056038759103,
+  "roundtrip": false,
+  "roundtrip_nows": false,
+  "files_ok": "8/8",
+  "roundtrip_note": "decoder output differs from the input: enwik8_0.xml 7879/11622 lines equal, enwik8_1.xml 8067/11104 lines equal, enwik8_2.xml 7210/9740 lines equal, enwik8_3.xml 7297/10540 lines equal, enwik8_4.xml 9244/12305 lines equal, enwik8_5.xml 7687/10390 lines equal, enwik8_6.xml 8254/11418 lines equal, enwik8_7.xml 6853/9325 lines equal"
+ }
+}

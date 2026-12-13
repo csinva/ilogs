@@ -1,0 +1,57 @@
+{
+ "method": "LogLite-b (VLDB '25)",
+ "code": "github.com/benzhaotang/LogLite@68f851e",
+ "licence": "none stated in the repository",
+ "commit": "ad8aa5a",
+ "set": "enwik8",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679610"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included)",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp6d36sm2b/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp6d36sm2b/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp6d36sm2b/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp6d36sm2b/a.lite\n",
+   "slurm_job": "2679610"
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpbozqhb13/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpbozqhb13/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpbozqhb13/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpbozqhb13/a.lite\n",
+   "slurm_job": "2679610"
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpxgpzao7n/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpxgpzao7n/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpxgpzao7n/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpxgpzao7n/a.lite\n",
+   "slurm_job": "2679610"
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpc4lgarnp/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpc4lgarnp/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpc4lgarnp/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpc4lgarnp/a.lite\n",
+   "slurm_job": "2679610"
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmphcpy0_6u/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmphcpy0_6u/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmphcpy0_6u/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmphcpy0_6u/a.lite\n",
+   "slurm_job": "2679610"
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpakkm8m1o/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpakkm8m1o/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpakkm8m1o/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpakkm8m1o/a.lite\n",
+   "slurm_job": "2679610"
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp1_t1w76f/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp1_t1w76f/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp1_t1w76f/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp1_t1w76f/a.lite\n",
+   "slurm_job": "2679610"
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b-large', '--compress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniz4y0zf/input.log', '--com-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniz4y0zf/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniz4y0zf/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniz4y0zf/a.lite\n",
+   "slurm_job": "2679610"
+  }
+ },
+ "done": false
+}
