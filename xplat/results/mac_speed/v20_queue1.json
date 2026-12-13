@@ -104,7 +104,8 @@
   },
   "pairlogs_all_103MB_s": {
    "384": 735.55,
-   "768": 698.05
+   "768": 698.05,
+   "1024": 667.43
   },
   "pairlogs_all_sha16": "55fbd8b4e0fa6482",
   "pairlogs_all_ratio": 17.9409,
@@ -117,7 +118,21 @@
    "rate_enwik8_64": 558.95,
    "note": "no gain vs 384 (341.93 / 546.5); zip stays 384"
   },
-  "banked": "unzip default --batch 768 (exact by construction; -5.1% all PairLogs, -7.3% steady)"
+  "banked": "unzip default --batch 1024 (exact by construction): -9.3% vs 384 on all PairLogs, -2.6% vs 768 on mix_170",
+  "mix_170_171.7MB_s": {
+   "768": 1506.59,
+   "1024": 1467.3,
+   "1536": 1464.11
+  },
+  "mix_170_sha16": "30127d735c7cca69",
+  "mix_170_ratio": 12.1566,
+  "steady_tok_s": {
+   "enwik8_64 384": 20848.7,
+   "enwik8_64 768": 22494.4,
+   "enwik8_64 1001 alive (1024/1536 requested)": 24542.2,
+   "mix_170 1536": 23328.6,
+   "mix_170 2048": 22605.0
+  }
  },
  "prmb": {
   "unzip_s": [
