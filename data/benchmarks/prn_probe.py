@@ -10,6 +10,7 @@ per-KV-head windows (v19: layers 3 and 10), static QAT steps and norms, so the h
   write   start dirs for the best single (prn13_start) and the best pair (prn12_start), or --drop13 / --drop12 overrides: v19's
           tensors with the kept layers renumbered (model.safetensors and model_int8.safetensors, exact copies, no re-rounding),
           config lists subset (ilogs_kept_layers, ilogs_windows, ilogs_static_steps) and ilogs_head_windows renumbered
+  write1  one start dir: --drop (stored indices) --name (dir under lp03_ft), e.g. il02-lc (2026-12-13): write1 --drop 7 --name prn13d7_start
   check   load each start dir with qwen3.load (the path train.py takes) and score the same subsets: must equal the in-memory drop
 Run: sbatch reports/slurm_scripts/il02_prn_probe.sbatch (rank, write, check in one job)
 """
@@ -159,6 +160,13 @@ def cmd_write(a):
     save_res(dict(load_res(), write=w))
 
 
+def cmd_write1(a):
+    d = [int(x) for x in a.drop.split(",")]
+    c = write_start(V19, d, R / a.name)
+    save_res(dict(load_res(), **{f"write1_{a.name}": dict(dir=str(R / a.name), dropped_stored=d, kept_base=c["ilogs_kept_layers"],
+                                                          windows=c["ilogs_windows"], head_windows=c["ilogs_head_windows"])}))
+
+
 def cmd_check(a):
     res = load_res()
     rk, ck = res["rank"], {}
@@ -177,13 +185,14 @@ def cmd_check(a):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("cmd", choices=["rank", "write", "check", "all"])
+    p.add_argument("cmd", choices=["rank", "write", "write1", "check", "all"])
     p.add_argument("--nseg4", type=int, default=32); p.add_argument("--nseg8", type=int, default=16)
     p.add_argument("--top", type=int, default=6)
     p.add_argument("--drop13", default=None); p.add_argument("--drop12", default=None)
+    p.add_argument("--drop", default=None); p.add_argument("--name", default=None)  # write1
     a = p.parse_args()
     for c in (["rank", "write", "check"] if a.cmd == "all" else [a.cmd]):
-        dict(rank=cmd_rank, write=cmd_write, check=cmd_check)[c](a)
+        dict(rank=cmd_rank, write=cmd_write, write1=cmd_write1, check=cmd_check)[c](a)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@
 # (C extensions built in the snapshot). Sets: Table 1's t1_enwik8 / t1_pairlogs and the 64 MB rate sets
 # (data/benchmarks/gb_archive_bench.py, GB_FMT0=1, 64 48/128/mk --no-base); the rate sets again in reverse order (time noise).
 # MODE=smoke: t1_pairlogs twice per candidate (round trip + same sha over 2 zips); exits 1 on a failure.
+# MODE=nmix: the same bench for ilogs-gpu-v19.11 (control) and the -nmix candidates, P13 t1_pairlogs zipped twice (same sha), and at
+# 4K rate_pairlogs at 128 MB too (tagged "[t128-<v>]": at 64 MB / 4K the pruned models leave little or no steady phase).
 # sbatch -J il01b-prn-sSEG -p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=240G --time=.. --exclude=.. \
 #   -o reports/slurm_scripts/slurm_logs/%x_%j.out --export=ALL,SEG=8192,MODE=bench reports/slurm_scripts/il01b_prn_gb.sh
 set -eu
@@ -26,12 +28,21 @@ echo "start $(TZ=America/New_York date) on $(hostname) SEG=$SEG MODE=$MODE"
 if [ "$MODE" = smoke ]; then
   out=$(for v in $P13 $P12; do for i in 1 2; do run $v t1_pairlogs; done; done); echo "$out"
   $PY - "$out" <<'EOF'
-import json, sys
-rows = [json.loads(l) for l in sys.argv[1].splitlines() if l.startswith("{")]
+import re, sys  # rows are cut to 300 chars: read the leading fields only
+rows = [dict(ratio=float(re.search(r'"ratio": ([0-9.]+)', l)[1]), roundtrip='"roundtrip": true' in l, sha=re.search(r'"sha": "(\w+)"', l)[1])
+        for l in sys.argv[1].splitlines() if l.startswith("{")]
 ok = len(rows) == 4 and all(r["roundtrip"] for r in rows) and rows[0]["sha"] == rows[1]["sha"] and rows[2]["sha"] == rows[3]["sha"]
 print("SMOKE", "OK" if ok else "FAIL", [(r["ratio"], r["sha"], r["roundtrip"]) for r in rows])
 sys.exit(0 if ok else 1)
 EOF
+elif [ "$MODE" = nmix ]; then
+  C=ilogs-gpu-v19.11; P13=ilogs-gpu-v20-p13-nmix-cand; P12=ilogs-gpu-v20-p12-nmix-cand
+  run $P13 t1_pairlogs  # warm-up + determinism pair with the next one
+  for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run $C $s; run $P13 $s; run $P12 $s; done
+  for s in rate_pairlogs rate_enwik8; do run $P12 $s; run $P13 $s; run $C $s; done
+  if [ "$SEG" = 4096 ]; then
+    for v in $C $P13 $P12; do (export GB_VERSION=$v GB_TAG=t128-${v#ilogs-gpu-}; $PY $B rate_pairlogs 128 48/128/mk --no-base 2>&1 | grep -E '^\{|Error' | cut -c1-300); done
+  fi
 else
   for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run $C $s; run $P13 $s; run $P12 $s; done
   for s in rate_pairlogs rate_enwik8; do run $P12 $s; run $P13 $s; run $C $s; done

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = Path("/data20/chandan.singh/runs/lp03_ft")
-ARMS = {"hp_c": "LR 3e-5, KD 0.5", "hp_lr2": "LR 6e-5", "hp_lr4": "LR 1.2e-4", "hp_kd8": "KD 0.8", "hp_kd2": "KD 0.2"}
+ARMS = {"hp_c": "LR 3e-5, KD 0.5", "hp_lr2": "LR 6e-5", "hp_lr4": "LR 1.2e-4", "hp_kd8": "KD 0.8", "hp_kd2": "KD 0.2", "hp_lr8": "LR 2.4e-4", "hp_lr16": "LR 4.8e-4"}
 AT = (1000, 2500, 5000)
 
 

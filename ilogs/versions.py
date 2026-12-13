@@ -794,6 +794,23 @@ VERSIONS = {
                                        copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
                                        size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))], nmix=1),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.11 (2026-12-13, ngram-mix agent; first named v20.0, renamed: v20 is reserved for the pruned-model round) = v19.10 + the exact n-gram draft mixture (ilogs/ngram_mix.py; = v20.0-cand). Each segment
+    # keeps a deterministic draft table over its own coded events (orders 32..1, last occurrence, hash-verified), and zip and the
+    # gated unzip mix the draft into the integer CDF, Q' = A - (A L >> 16) + 2j + [j > d] (Bq L >> 16), L from table 1 (fit on
+    # held-out / training text only). Archive version byte 7 wraps the archive; without it the bytes equal v19.10 (64 MB shas
+    # d3208ab1 / 43c25ed1). Per GB, same jobs (2679299/2679300, Fig. 2a weights, raw Table 1 archive ratio): 4K ratio 11.770 -> 11.880
+    # (+0.9%), 8K 11.915 -> 12.156 (+2.0%); zip +0.0..0.5%, unzip +0.2..0.5% (steady step +0.2..0.5%, measured in jobs 2679253/54).
+    # Mac / CPU decode needs ngram_mix's drafts, buckets, table 1 and the mixed quantization (not ported yet).
+    "ilogs-gpu-v19.11": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
+                                       size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))], nmix=1),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     "ilogs-gpu-v19.9-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
                           coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
@@ -1175,6 +1192,9 @@ for _n, _d in (("p13", "prn13"), ("p12", "prn12")):
     VERSIONS[f"ilogs-gpu-v20-{_n}-cand"] = dict(
         VERSIONS["ilogs-gpu-v19.10"], model=f"/data20/chandan.singh/runs/lp03_ft/{_d}_heal/merged",
         coder=dict(VERSIONS["ilogs-gpu-v19.10"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_d}/model.safetensors"))
+    # -nmix: the same on ilogs-gpu-v19.11's archive (+ the exact n-gram draft mixture, nmix table 1, fit with the v19 model)
+    VERSIONS[f"ilogs-gpu-v20-{_n}-nmix-cand"] = dict(VERSIONS[f"ilogs-gpu-v20-{_n}-cand"],
+                                                     archive=dict(VERSIONS["ilogs-gpu-v19.10"]["archive"], nmix=1))
 
 
 def build(name, model_path=None):
