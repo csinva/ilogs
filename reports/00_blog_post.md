@@ -49,8 +49,7 @@ cmix, ts_zip, StateSMix and lstm-compress ran on CPUs, as 8 to 64 single-thread 
 ## 1. Introduction {#sec-1}
 
 We’re about to be swamped with agent logs. The [agent logs OpenAI reported](https://x.com/sama/status/2103567198690349362)
-in its review of the Hugging Face incident and other events were at least 7,000 times the size of a
-[2023 snapshot of Wikipedia articles across languages](https://huggingface.co/datasets/wikimedia/wikipedia).
+in its review of the Hugging Face incident and other events were ~10,000x the size of [all Wikipedia text](https://huggingface.co/datasets/wikimedia/wikipedia).
 When an agent breaks a build, its trace records the commands it ran, the code it changed, and the tests it skipped.
 Finding the same mistake across thousands of sessions starts with being able to afford to keep them.
 
@@ -359,6 +358,10 @@ logs and prose and tested it only on text, so images, audio or files that are al
 other tools. The same approach, a small model and engine trained and built for one kind of data, could be extended to
 other domains, such as biological images; small pretrained transformers already compress images and audio better than
 standard codecs, even with their own size counted ([Heurtel-Depeiges et al., 2024](https://arxiv.org/abs/2410.05078)).
+Another way to shrink agent logs is to produce fewer tokens in the first place: looped models, which repeat their
+layers to reason in hidden states rather than in written text, may reduce the huge number of tokens that frontier
+models produce (although this is probably quite a bad thing for monitorability, since much of the reasoning would no
+longer be readable).
 Check out the code today on
 [GitHub](https://github.com/csinva/ilogs)!
 
