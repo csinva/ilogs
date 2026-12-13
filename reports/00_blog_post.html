@@ -421,8 +421,12 @@ also checks that the model weights and tokenizer match the ones used to zip.</p>
 <p>ilogs has clear limits. It is slow next to classical compressors: unzipping a GB takes 13.2 min on an H100 and
 2.6 h on a laptop, where zstd takes under a second, and every read needs the model and, in practice, a GPU. It
 suits archives that are written once and read now and then, such as agent traces kept for later review, not data read
-often. It is also built for text only: we trained the model on logs and prose and tested it only on text, so images,
-audio or files that are already compressed are better left to other tools. Check out the code today on
+often. Our ratios also leave out the model itself: the integer weights and the token-pair table (about 400 MB) are not
+counted in any compressed size. They are a fixed cost, needed once on each machine that zips or unzips, not stored in
+each archive, so they matter less the more data they serve. ilogs is also built for text only: we trained the model on
+logs and prose and tested it only on text, so images, audio or files that are already compressed are better left to
+other tools. The same approach, a small model and engine trained and built for one kind of data, could be extended to
+other domains, such as biological images. Check out the code today on
 <a href="https://github.com/csinva/ilogs">GitHub</a>.</p>
 <details class="more fail"><summary>What we tried &amp; left out</summary>
 <ul>
