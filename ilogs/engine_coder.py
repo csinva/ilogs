@@ -347,6 +347,8 @@ class EngineCoder(vc.VllmCoder):
         # spec_adapt: speculative unzip picks the drafts per step from {0, 1, .., spec} at run time by measured tokens per
         # second (step graphs per draft count, timed between the host syncs that already happen; see _decode_spec)
         self.spec_adapt = bool(spec_adapt)
+        self.progress = None  # optional callable(done_tokens, total_tokens), set by the API around a frame; host counts only, never a GPU sync
+        self._prog_t = 0.0
         self.drafter = drafter  # None: gpu_draft (most recent occurrence); "mg": gpu_draft_mg (majority vote, chained)
         self.head = None
         if draft_head:
@@ -701,8 +703,11 @@ class EngineCoder(vc.VllmCoder):
             from . import ngram_mix as _NM
             nmr = _NM.ZipLazy(self, segs, calls, dev) if _NM.LAZY else _NM.zip_prepare(self, segs, fz, ZIP_GRAPH, dev)
         zp = _ZipStream(sink, offs, lo_all, hi_all, dev) if sink is not None else None
+        tot_ = int(offs[-1])
+        self._prog(0, tot_, force=True)
         for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
+            self._prog(r0, tot_)
             if zp is not None:  # ILOGS_ZIP_STREAM: every ZIP_STREAM_EVERY calls ship the segments finished by the calls already queued,
                 # then note the segments whose last rows are in this call
                 if ci % ZIP_STREAM_EVERY == 0 and ci:
@@ -743,6 +748,7 @@ class EngineCoder(vc.VllmCoder):
             r0 += M
         if nmr is not None and _NM.LAZY:
             nmr.close()
+        self._prog(tot_, tot_, force=True)
         if zp is not None:
             zp.done.extend(k for k in range(len(segs)) if lens[k] == 0)
             zp.finish()
@@ -804,6 +810,19 @@ class EngineCoder(vc.VllmCoder):
         e["n"] += 1
         return b["lo"], b["hi"]
 
+    def _prog(self, done, total, force=False):
+        """Report progress to self.progress (at most every 0.5 s unless force); host-side counts, no byte change."""
+        cb = self.progress
+        if cb is None:
+            return
+        t = time.time()
+        if force or t - self._prog_t >= 0.5:
+            self._prog_t = t
+            try:
+                cb(int(done), int(total))
+            except Exception:  # noqa: BLE001  (a broken progress callback must not break coding)
+                self.progress = None
+
     def _zip_calls(self, lens, S):
         """Forward calls [[(segment, first position, rows), ..], ..] of at most zip_rows rows and S - 1 segments (slot =
         segment index mod S never repeats within a call; a segment split across calls keeps its slot). With a ring cache
@@ -861,6 +880,8 @@ class EngineCoder(vc.VllmCoder):
         step = 0
         q = 0
         t0 = time.time(); replays = 0
+        tot_, fin_ = int(sum(counts)), 0
+        self._prog(0, tot_, force=True)
         while q < len(order) or active:
             # admit into free slots
             adm_s, adm_g = [], []
@@ -902,8 +923,11 @@ class EngineCoder(vc.VllmCoder):
                             agg[ev.key[:60]] = agg.get(ev.key[:60], 0) + t / 1000 / 16  # ms per step
             step = until
             for s in [s for s, (_, f) in active.items() if f <= step]:
+                fin_ += counts[active[s][0]]
                 del active[s]; free.append(s)
+            self._prog(fin_ + sum(counts[j] - (f - step) for j, f in active.values()), tot_)
         torch.cuda.synchronize()
+        self._prog(tot_, tot_, force=True)
         self.stats.update(unzip_gpu_s=time.time() - t0, unzip_steps=replays, slots=S)
         g.check()
         logged = g.logged()
@@ -990,8 +1014,11 @@ class EngineCoder(vc.VllmCoder):
             ad.Ds = [D for D in ad.Ds if D >= 1]  # a marker step needs a second row
         pipe = UNZIP_PIPE if (UNZIP_PIPE and ad is None and 0 < UNZIP_PIPE < chunk and not PROF and not SEL_LOG) else 0
         h2d = (lambda x: _h2d(x, dev)) if pipe else (lambda x: torch.tensor(x, device=dev))  # noqa: E731
+        tot_, fin_ = int(sum(counts)), 0
+        self._prog(0, tot_, force=True)
         while q < len(order) or active:
             adm_s, adm_g = [], []
+            nn_c = None
             while free and q < len(order):
                 j = order[q]; q += 1
                 if counts[j] == 0:
@@ -1136,11 +1163,16 @@ class EngineCoder(vc.VllmCoder):
                     fin.append(active[s])
                     del active[s]; free.append(s)
                     st["stream"][s] = -1
+            if self.progress is not None:  # finished streams' counts plus, where this chunk already copied them, the live streams' positions
+                fin_ += sum(counts[j] for j in fin)
+                live = int(np.asarray(nn_c[0])[~np.asarray(done, dtype=bool)].sum()) if nn_c is not None else 0
+                self._prog(fin_ + live, tot_)
             if sm is not None:
                 sm.on_done(fin, g, bool(pipe))
             if STEP_LOG:  # ILOGS_STEP_LOG: live slots at the chunk start, row bucket, finished, accepted / slot-steps so far, time
                 torch.cuda.synchronize()
                 self.__dict__.setdefault("_slog", []).append((replays, len(act), R, len(fin), *st["cnt"].tolist(), time.time() - t0))
+        self._prog(tot_, tot_, force=True)
         if cth is not None:  # ILOGS_CPU_THREAD: the last fill is dropped (no step left to draft for)
             if cfut is not None:
                 cfut.result()
