@@ -1,0 +1,57 @@
+{
+ "method": "TRACE (official code, one GPU)",
+ "paper": "arXiv 2203.16114",
+ "code": "github.com/mynotwo/A-Fast-Transformer-based-General-Purpose-LosslessCompressor@328cd7e",
+ "licence": "none stated (run unmodified from its clone; not redistributed)",
+ "commit": "ad8aa5a",
+ "set": "loghub",
+ "config": "README example: batch_size 512, hidden_dim 256, ffn_dim 4096, seq_len 8, learning_rate 0.001, vocab_dim 64; 1 layer, 8 heads, sqr features; torch 2.5.1+cu124",
+ "adjustments": [
+  "decoder output written as chr(byte) instead of chr(max(32, byte)) (lossless newlines)"
+ ],
+ "hardware": "NVIDIA H100 80GB HBM3 (host CPU Intel(R) Xeon(R) Platinum 8468V)",
+ "host": "voyage-gpu-9.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679609"
+ ],
+ "files": {
+  "Apache.log": {
+   "bytes": 99973,
+   "size": 23536,
+   "ratio": 4.2476631543167915,
+   "zip_s": 15.899950333987363,
+   "unzip_s": 4.902758336043917,
+   "roundtrip": true,
+   "sha": "be3ab2d1068e11b0",
+   "slurm_job": "2679609",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "BGL.log": {
+   "bytes": 99936,
+   "size": 24313,
+   "ratio": 4.11039361658372,
+   "zip_s": 3.0169097339967266,
+   "unzip_s": 4.719474579032976,
+   "roundtrip": true,
+   "sha": "31185f29efff515e",
+   "slurm_job": "2679609",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "load_s_jobs": {
+  "2679609": 6.689582970982883
+ },
+ "load_s": 6.689582970982883,
+ "n_files": 2,
+ "bytes": 199909,
+ "size": 47849,
+ "ratio_gm": 4.178464731800617,
+ "ratio_pooled": 4.177913853999039,
+ "zip_s_per_MB": 94.62735578680345,
+ "unzip_s_per_MB": 48.133065120014074,
+ "zip_s_per_GB": 94634.04536977444,
+ "unzip_s_per_GB": 48139.754702985054,
+ "roundtrip": true,
+ "gpu_s": 28.539092983060982,
+ "done": false
+}

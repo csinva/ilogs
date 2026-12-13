@@ -1,0 +1,32 @@
+{
+ "tool": "ts_zip_cpu",
+ "set": "enwik8",
+ "runs": [
+  {
+   "slurm_job": "2679718",
+   "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+   "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 thread(s) per process, 16 cores in the job",
+   "files": {
+    "enwik8_0.xml": {
+     "unzip_s": 172.31558891094755,
+     "roundtrip": true,
+     "zip_host": "voyage-gpu-10",
+     "zip_job": "2679581"
+    },
+    "enwik8_1.xml": {
+     "unzip_s": 197.39466172398534,
+     "roundtrip": true,
+     "zip_host": "voyage-gpu-10",
+     "zip_job": "2679581"
+    },
+    "enwik8_2.xml": {
+     "unzip_s": 164.47308841499034,
+     "roundtrip": true,
+     "zip_host": "voyage-gpu-10",
+     "zip_job": "2679581"
+    }
+   },
+   "roundtrip": true
+  }
+ ]
+}
