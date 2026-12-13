@@ -1,0 +1,65 @@
+{
+ "type": "ref",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2682566",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 09:29:52 UTC",
+ "arms": [
+  "ilogs-gpu-v21-cand-s30000",
+  "ilogs-gpu-v20.2"
+ ],
+ "load_s": {
+  "ilogs-gpu-v21-cand-s30000": 77.31959056854248,
+  "ilogs-gpu-v20.2": 10.706898927688599
+ },
+ "files": {
+  "ref/enwik8_8m.txt": {
+   "bytes": 7996899,
+   "sha256": "255e2377156366b41944dc3db5bb744e5a60de6242ec55ddbb547855c0549c1b",
+   "source": "t1_enwik8",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 984209,
+     "zip_s": 4.7744855880737305,
+     "unzip_s": 22.665990352630615,
+     "exact": true,
+     "archive_sha": "aaf898c99436f2f4"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 989360,
+     "zip_s": 4.414492607116699,
+     "unzip_s": 22.11703372001648,
+     "exact": true,
+     "archive_sha": "d933ddb55716c7b6"
+    }
+   }
+  },
+  "ref/pairlogs.txt": {
+   "bytes": 5961042,
+   "sha256": "d2166c143651903b0481b16997519e565d87682190dcc03a2a18e36a18d0f31d",
+   "source": "t1_pairlogs",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 424828,
+     "zip_s": 3.1893723011016846,
+     "unzip_s": 18.75239086151123,
+     "exact": true,
+     "archive_sha": "3bec841f499f476a"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 430156,
+     "zip_s": 2.7414257526397705,
+     "unzip_s": 17.485442399978638,
+     "exact": true,
+     "archive_sha": "2e3fe43ebfbb421e"
+    }
+   }
+  }
+ },
+ "jit_warmup_s": {
+  "ilogs-gpu-v21-cand-s30000": 38.68411159515381,
+  "ilogs-gpu-v20.2": 31.74710750579834
+ },
+ "end": "2026-12-13 09:34:06 UTC"
+}

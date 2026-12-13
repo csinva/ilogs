@@ -1,0 +1,145 @@
+{
+ "type": "minified",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2682566",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 09:51:06 UTC",
+ "arms": [
+  "ilogs-gpu-v21-cand-s30000",
+  "ilogs-gpu-v20.2"
+ ],
+ "load_s": {
+  "ilogs-gpu-v21-cand-s30000": 2.037456512451172,
+  "ilogs-gpu-v20.2": 2.153808355331421
+ },
+ "files": {
+  "minified/bundle_misc.min.js": {
+   "bytes": 2985958,
+   "sha256": "152eaf377f6ee6fc7a59434a8fb285716b2733ebfe4bfbfd4034d4a9a4bd7bdc",
+   "source": "cdnjs_min",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 339770,
+     "zip_s": 2.814412832260132,
+     "unzip_s": 12.965254306793213,
+     "exact": true,
+     "archive_sha": "8414453a9e8c7433"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 346128,
+     "zip_s": 2.7468104362487793,
+     "unzip_s": 13.150049924850464,
+     "exact": true,
+     "archive_sha": "2c9d61c2caeeb372"
+    }
+   }
+  },
+  "minified/echarts.min.js": {
+   "bytes": 1030855,
+   "sha256": "e84270bd0cd5bdf60fefc26d00c2a391cb2e81f4d26a7a9ee16185a54773a3cf",
+   "source": "cdnjs_min",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 150632,
+     "zip_s": 1.082486867904663,
+     "unzip_s": 4.103395938873291,
+     "exact": true,
+     "archive_sha": "4c81095e76350780"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 152781,
+     "zip_s": 1.1027123928070068,
+     "unzip_s": 4.054892063140869,
+     "exact": true,
+     "archive_sha": "5242fae34cfc9c24"
+    }
+   }
+  },
+  "minified/one_line.json": {
+   "bytes": 7283983,
+   "sha256": "8f9660e66ecb7057dd5df7c02fad500a3f01e08dafaf80875a9d2f53b11dc3e6",
+   "source": "gharchive",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 501058,
+     "zip_s": 3.219996690750122,
+     "unzip_s": 18.445329189300537,
+     "exact": true,
+     "archive_sha": "173c7d12ad05f6c8"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 504916,
+     "zip_s": 3.2254459857940674,
+     "unzip_s": 18.33645796775818,
+     "exact": true,
+     "archive_sha": "a695c1c21d5b222c"
+    }
+   }
+  },
+  "minified/plotly.min.js": {
+   "bytes": 4558696,
+   "sha256": "6d21266ce1bd7d9e5ab4e115989c70c20de0382fd973a8f26ab58619eba4d603",
+   "source": "cdnjs_min",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 538970,
+     "zip_s": 3.448124885559082,
+     "unzip_s": 19.899190425872803,
+     "exact": true,
+     "archive_sha": "9793ac6d72a555bb"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 548398,
+     "zip_s": 2.982410430908203,
+     "unzip_s": 18.81694793701172,
+     "exact": true,
+     "archive_sha": "1b40a3c0a76f86b8"
+    }
+   }
+  },
+  "minified/tex-mml-chtml.min.js": {
+   "bytes": 1140869,
+   "sha256": "11d5c53772a9eb9b95a26d6df0cd8bc4b93d6e305dea4407e611f7e2a7c68657",
+   "source": "cdnjs_min",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 106685,
+     "zip_s": 1.0399229526519775,
+     "unzip_s": 9.782259702682495,
+     "exact": true,
+     "archive_sha": "44e39f066e7e8366"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 108180,
+     "zip_s": 1.0425937175750732,
+     "unzip_s": 9.718231201171875,
+     "exact": true,
+     "archive_sha": "3d949f5b3fa5acf4"
+    }
+   }
+  },
+  "minified/tf.min.js": {
+   "bytes": 1469843,
+   "sha256": "300dfae273d20b4046f46a06d735688f03675a807561e9bcb5f664eb2f3d2831",
+   "source": "cdnjs_min",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 156673,
+     "zip_s": 1.415701150894165,
+     "unzip_s": 10.398384809494019,
+     "exact": true,
+     "archive_sha": "adbc94555f9d28c5"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 159023,
+     "zip_s": 1.4311985969543457,
+     "unzip_s": 10.357956409454346,
+     "exact": true,
+     "archive_sha": "f8dd76b76d0b9fb0"
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 09:54:06 UTC"
+}
