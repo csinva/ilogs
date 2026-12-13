@@ -1,0 +1,618 @@
+{
+ "base": {
+  "v19": "kvw16_B",
+  "v20": "prn13_lr4",
+  "P12_lr4": "prn12_lr4"
+ },
+ "flag_pct": 0.3,
+ "rows": {
+  "v6_12l_step7500": {
+   "layers": 12,
+   "bpb": {
+    "agent": 0.488083,
+    "ra_blind": 0.493007,
+    "syslog": 0.481481,
+    "loghub": 0.27025958399869027,
+    "enwik8": 1.02489,
+    "multiling": 1.000914,
+    "fineweb_val": 0.975415,
+    "code_py": 0.562031,
+    "code_other": 0.5428,
+    "json": 0.921998
+   },
+   "vs": {
+    "v20": {
+     "per_domain": {
+      "agent": 2.208,
+      "ra_blind": 1.491,
+      "syslog": 1.174,
+      "loghub": 2.307,
+      "enwik8": 3.421,
+      "multiling": 3.973,
+      "fineweb_val": 2.554,
+      "code_py": 2.581,
+      "code_other": 3.358,
+      "json": 0.974
+     },
+     "macro": 2.404,
+     "worst": 3.973,
+     "worst_domain": "multiling",
+     "per_source": {
+      "agent": {
+       "betterwright": 2.333,
+       "distdebug": 2.086,
+       "harvey_glm": 2.036,
+       "openhands_feedback": 3.881,
+       "ranga_codex": 1.976,
+       "researcharena": 2.774,
+       "swarmworld": 4.061,
+       "swe_smith": 3.481,
+       "tales_cc": 1.789,
+       "tau2_results": 1.855,
+       "toucan": 2.664,
+       "yasha_cc": -0.08
+      },
+      "ra_blind": {
+       "claudecode": 1.961,
+       "codex": 3.898,
+       "opencode": 0.69
+      },
+      "syslog": {
+       "attackmate_robotdog": 1.618,
+       "clp_hive": 0.763,
+       "clp_postgresql": -0.05,
+       "cowrie_honeypot": 0.49,
+       "elastic_examples_logs": 2.982,
+       "logdx_ci": 4.215,
+       "nezha_rca": -0.123,
+       "otrf_security": 1.664
+      },
+      "loghub": {
+       "Apache": 7.277,
+       "BGL": 1.711,
+       "Hadoop": 8.189,
+       "HDFS": 1.197,
+       "HealthApp": 2.375,
+       "HPC": 2.581,
+       "Linux": 3.964,
+       "Mac": 2.246,
+       "OpenSSH": -10.049,
+       "OpenStack": -0.096,
+       "Proxifier": 1.754,
+       "Spark": 2.007,
+       "Thunderbird": 1.666,
+       "Zookeeper": 0.504,
+       "clp_hadoop_part1": -1.095
+      },
+      "enwik8": {
+       "enwik8": 3.421
+      },
+      "multiling": {
+       "fw2b_val": 3.973
+      },
+      "fineweb_val": {
+       "fineweb_val": 2.554
+      },
+      "code_py": {
+       "code_networkx": 3.139,
+       "code_numpy": 2.503,
+       "code_pandas": 3.054,
+       "code_sympy": 1.51
+      },
+      "code_other": {
+       "code2_c": 3.086,
+       "code2_cpp": 3.716,
+       "code2_go": 3.24,
+       "code2_java": 3.486,
+       "code2_javascript": 3.264,
+       "code2_typescript": 3.376
+      },
+      "json": {
+       "sample_airbnb.listingsAndReviews": 1.503,
+       "sample_analytics.accounts": 2.629,
+       "sample_analytics.customers": 0.106,
+       "sample_analytics.transactions": 0.125,
+       "sample_geospatial.shipwrecks": -1.935,
+       "sample_mflix.comments": 2.172,
+       "sample_mflix.embedded_movies": 0.475,
+       "sample_mflix.movies": 1.794,
+       "sample_mflix.theaters": 1.822,
+       "sample_restaurants.neighborhoods": 1.124,
+       "sample_restaurants.restaurants": 1.933,
+       "sample_supplies.sales": 1.672,
+       "sample_training.companies": 2.163,
+       "sample_training.grades": -0.034,
+       "sample_training.inspections": 1.686,
+       "sample_training.posts": 5.33,
+       "sample_training.routes": 1.589,
+       "sample_training.trips": 1.676,
+       "sample_training.zips": 0.876,
+       "sample_weatherdata.data": 1.509
+      }
+     }
+    },
+    "v19": {
+     "per_domain": {
+      "agent": 0.568,
+      "ra_blind": -0.405,
+      "syslog": -0.071,
+      "loghub": 1.228,
+      "enwik8": 4.46,
+      "multiling": 4.483,
+      "fineweb_val": 3.395,
+      "code_py": -0.141,
+      "code_other": 3.652,
+      "json": 0.958
+     },
+     "macro": 1.813,
+     "worst": 4.483,
+     "worst_domain": "multiling",
+     "per_source": {
+      "agent": {
+       "betterwright": 1.648,
+       "distdebug": -3.868,
+       "harvey_glm": 2.952,
+       "openhands_feedback": 0.008,
+       "ranga_codex": 1.356,
+       "researcharena": 2.346,
+       "swarmworld": 2.177,
+       "swe_smith": -9.691,
+       "tales_cc": 1.834,
+       "tau2_results": 2.604,
+       "toucan": 2.228,
+       "yasha_cc": -1.414
+      },
+      "ra_blind": {
+       "claudecode": 0.699,
+       "codex": 1.901,
+       "opencode": -1.456
+      },
+      "syslog": {
+       "attackmate_robotdog": -0.684,
+       "clp_hive": -1.484,
+       "clp_postgresql": 0.889,
+       "cowrie_honeypot": -0.215,
+       "elastic_examples_logs": 2.058,
+       "logdx_ci": 1.728,
+       "nezha_rca": -1.688,
+       "otrf_security": 0.755
+      },
+      "loghub": {
+       "Apache": 5.028,
+       "BGL": 1.012,
+       "Hadoop": 4.462,
+       "HDFS": 1.45,
+       "HealthApp": 2.538,
+       "HPC": 1.679,
+       "Linux": 1.359,
+       "Mac": 2.021,
+       "OpenSSH": -11.516,
+       "OpenStack": -0.388,
+       "Proxifier": 1.438,
+       "Spark": 0.753,
+       "Thunderbird": 1.183,
+       "Zookeeper": -0.357,
+       "clp_hadoop_part1": -5.268
+      },
+      "enwik8": {
+       "enwik8": 4.46
+      },
+      "multiling": {
+       "fw2b_val": 4.483
+      },
+      "fineweb_val": {
+       "fineweb_val": 3.395
+      },
+      "code_py": {
+       "code_networkx": 3.106,
+       "code_numpy": -0.186,
+       "code_pandas": -4.912,
+       "code_sympy": 1.285
+      },
+      "code_other": {
+       "code2_c": 3.495,
+       "code2_cpp": 4.178,
+       "code2_go": 3.053,
+       "code2_java": 4.277,
+       "code2_javascript": 3.562,
+       "code2_typescript": 3.488
+      },
+      "json": {
+       "sample_airbnb.listingsAndReviews": 2.733,
+       "sample_analytics.accounts": 4.1,
+       "sample_analytics.customers": 0.03,
+       "sample_analytics.transactions": -0.242,
+       "sample_geospatial.shipwrecks": -1.713,
+       "sample_mflix.comments": 2.237,
+       "sample_mflix.embedded_movies": 0.176,
+       "sample_mflix.movies": 2.163,
+       "sample_mflix.theaters": 2.423,
+       "sample_restaurants.neighborhoods": 0.806,
+       "sample_restaurants.restaurants": 1.404,
+       "sample_supplies.sales": 2.067,
+       "sample_training.companies": 2.782,
+       "sample_training.grades": 0.028,
+       "sample_training.inspections": 1.748,
+       "sample_training.posts": 7.983,
+       "sample_training.routes": 2.838,
+       "sample_training.trips": 0.73,
+       "sample_training.zips": 0.798,
+       "sample_weatherdata.data": 0.484
+      }
+     }
+    },
+    "P12_lr4": {
+     "per_domain": {
+      "agent": 0.929,
+      "ra_blind": 0.984,
+      "syslog": 0.774,
+      "loghub": 1.727,
+      "enwik8": 2.068,
+      "multiling": 2.779,
+      "fineweb_val": 1.394,
+      "code_py": 1.051,
+      "code_other": 1.731,
+      "json": 0.596
+     },
+     "macro": 1.403,
+     "worst": 2.779,
+     "worst_domain": "multiling",
+     "per_source": {
+      "agent": {
+       "betterwright": 1.185,
+       "distdebug": 1.002,
+       "harvey_glm": 0.427,
+       "openhands_feedback": 2.267,
+       "ranga_codex": 0.651,
+       "researcharena": 1.447,
+       "swarmworld": 3.232,
+       "swe_smith": 2.155,
+       "tales_cc": 0.498,
+       "tau2_results": 1.35,
+       "toucan": 1.427,
+       "yasha_cc": -0.24
+      },
+      "ra_blind": {
+       "claudecode": 1.359,
+       "codex": 2.492,
+       "opencode": 0.442
+      },
+      "syslog": {
+       "attackmate_robotdog": 0.575,
+       "clp_hive": -1.181,
+       "clp_postgresql": -1.287,
+       "cowrie_honeypot": 0.575,
+       "elastic_examples_logs": 2.576,
+       "logdx_ci": 2.92,
+       "nezha_rca": -0.094,
+       "otrf_security": 0.749
+      },
+      "loghub": {
+       "Apache": 6.122,
+       "BGL": 0.838,
+       "Hadoop": 5.385,
+       "HDFS": 0.505,
+       "HealthApp": 0.964,
+       "HPC": 2.072,
+       "Linux": 4.665,
+       "Mac": 1.594,
+       "OpenSSH": -7.17,
+       "OpenStack": 0.448,
+       "Proxifier": 1.814,
+       "Spark": 1.221,
+       "Thunderbird": 0.951,
+       "Zookeeper": -0.094,
+       "clp_hadoop_part1": -0.826
+      },
+      "enwik8": {
+       "enwik8": 2.068
+      },
+      "multiling": {
+       "fw2b_val": 2.779
+      },
+      "fineweb_val": {
+       "fineweb_val": 1.394
+      },
+      "code_py": {
+       "code_networkx": 1.374,
+       "code_numpy": 1.123,
+       "code_pandas": 1.75,
+       "code_sympy": -0.147
+      },
+      "code_other": {
+       "code2_c": 1.515,
+       "code2_cpp": 1.843,
+       "code2_go": 1.676,
+       "code2_java": 1.779,
+       "code2_javascript": 1.809,
+       "code2_typescript": 1.802
+      },
+      "json": {
+       "sample_airbnb.listingsAndReviews": 0.243,
+       "sample_analytics.accounts": 1.017,
+       "sample_analytics.customers": -0.258,
+       "sample_analytics.transactions": -0.088,
+       "sample_geospatial.shipwrecks": -1.925,
+       "sample_mflix.comments": 1.793,
+       "sample_mflix.embedded_movies": 0.454,
+       "sample_mflix.movies": 0.959,
+       "sample_mflix.theaters": 1.774,
+       "sample_restaurants.neighborhoods": 0.939,
+       "sample_restaurants.restaurants": 1.065,
+       "sample_supplies.sales": 0.632,
+       "sample_training.companies": 1.148,
+       "sample_training.grades": -0.143,
+       "sample_training.inspections": 1.322,
+       "sample_training.posts": 1.801,
+       "sample_training.routes": -0.531,
+       "sample_training.trips": 1.42,
+       "sample_training.zips": 0.645,
+       "sample_weatherdata.data": 1.131
+      }
+     }
+    }
+   },
+   "flags": [
+    "agent",
+    "ra_blind",
+    "syslog",
+    "loghub",
+    "enwik8",
+    "multiling",
+    "fineweb_val",
+    "code_py",
+    "code_other",
+    "json"
+   ]
+  },
+  "v6_13l_step7500": {
+   "layers": 13,
+   "bpb": {
+    "agent": 0.481646,
+    "ra_blind": 0.489889,
+    "syslog": 0.480068,
+    "loghub": 0.26901171248876693,
+    "enwik8": 1.012085,
+    "multiling": 0.987504,
+    "fineweb_val": 0.963185,
+    "code_py": 0.553867,
+    "code_other": 0.533845,
+    "json": 0.917136
+   },
+   "vs": {
+    "v20": {
+     "per_domain": {
+      "agent": 0.86,
+      "ra_blind": 0.849,
+      "syslog": 0.877,
+      "loghub": 1.834,
+      "enwik8": 2.129,
+      "multiling": 2.58,
+      "fineweb_val": 1.268,
+      "code_py": 1.091,
+      "code_other": 1.653,
+      "json": 0.441
+     },
+     "macro": 1.358,
+     "worst": 2.58,
+     "worst_domain": "multiling",
+     "per_source": {
+      "agent": {
+       "betterwright": 0.807,
+       "distdebug": 0.876,
+       "harvey_glm": 0.264,
+       "openhands_feedback": 2.646,
+       "ranga_codex": 0.614,
+       "researcharena": 1.387,
+       "swarmworld": 2.489,
+       "swe_smith": 2.12,
+       "tales_cc": 0.874,
+       "tau2_results": 0.421,
+       "toucan": 0.56,
+       "yasha_cc": 0.865
+      },
+      "ra_blind": {
+       "claudecode": 1.419,
+       "codex": 2.258,
+       "opencode": 0.249
+      },
+      "syslog": {
+       "attackmate_robotdog": 1.142,
+       "clp_hive": 2.66,
+       "clp_postgresql": 0.434,
+       "cowrie_honeypot": 0.152,
+       "elastic_examples_logs": 2.706,
+       "logdx_ci": 2.703,
+       "nezha_rca": -0.29,
+       "otrf_security": 1.016
+      },
+      "loghub": {
+       "Apache": 5.806,
+       "BGL": 2.691,
+       "Hadoop": 5.06,
+       "HDFS": 0.902,
+       "HealthApp": 1.781,
+       "HPC": 1.348,
+       "Linux": 3.907,
+       "Mac": 1.104,
+       "OpenSSH": -4.612,
+       "OpenStack": -0.39,
+       "Proxifier": -0.576,
+       "Spark": 1.641,
+       "Thunderbird": 0.809,
+       "Zookeeper": -0.885,
+       "clp_hadoop_part1": 3.641
+      },
+      "enwik8": {
+       "enwik8": 2.129
+      },
+      "multiling": {
+       "fw2b_val": 2.58
+      },
+      "fineweb_val": {
+       "fineweb_val": 1.268
+      },
+      "code_py": {
+       "code_networkx": 1.386,
+       "code_numpy": 1.129,
+       "code_pandas": 1.489,
+       "code_sympy": 0.275
+      },
+      "code_other": {
+       "code2_c": 1.328,
+       "code2_cpp": 1.926,
+       "code2_go": 1.557,
+       "code2_java": 1.815,
+       "code2_javascript": 1.532,
+       "code2_typescript": 1.81
+      },
+      "json": {
+       "sample_airbnb.listingsAndReviews": -0.077,
+       "sample_analytics.accounts": 4.065,
+       "sample_analytics.customers": -0.668,
+       "sample_analytics.transactions": -0.882,
+       "sample_geospatial.shipwrecks": -1.401,
+       "sample_mflix.comments": 1.354,
+       "sample_mflix.embedded_movies": 0.262,
+       "sample_mflix.movies": 1.052,
+       "sample_mflix.theaters": 1.243,
+       "sample_restaurants.neighborhoods": 0.864,
+       "sample_restaurants.restaurants": 1.393,
+       "sample_supplies.sales": 0.517,
+       "sample_training.companies": 1.067,
+       "sample_training.grades": -0.409,
+       "sample_training.inspections": 0.828,
+       "sample_training.posts": 3.256,
+       "sample_training.routes": 0.239,
+       "sample_training.trips": 1.449,
+       "sample_training.zips": 0.225,
+       "sample_weatherdata.data": 1.563
+      }
+     }
+    },
+    "v19": {
+     "per_domain": {
+      "agent": -0.758,
+      "ra_blind": -1.035,
+      "syslog": -0.364,
+      "loghub": 0.76,
+      "enwik8": 3.155,
+      "multiling": 3.083,
+      "fineweb_val": 2.099,
+      "code_py": -1.591,
+      "code_other": 1.942,
+      "json": 0.425
+     },
+     "macro": 0.772,
+     "worst": 3.155,
+     "worst_domain": "enwik8",
+     "per_source": {
+      "agent": {
+       "betterwright": 0.132,
+       "distdebug": -5.007,
+       "harvey_glm": 1.164,
+       "openhands_feedback": -1.181,
+       "ranga_codex": 0.003,
+       "researcharena": 0.965,
+       "swarmworld": 0.634,
+       "swe_smith": -10.879,
+       "tales_cc": 0.919,
+       "tau2_results": 1.159,
+       "toucan": 0.133,
+       "yasha_cc": -0.481
+      },
+      "ra_blind": {
+       "claudecode": 0.163,
+       "codex": 0.292,
+       "opencode": -1.888
+      },
+      "syslog": {
+       "attackmate_robotdog": -1.148,
+       "clp_hive": 0.37,
+       "clp_postgresql": 1.378,
+       "cowrie_honeypot": -0.552,
+       "elastic_examples_logs": 1.785,
+       "logdx_ci": 0.251,
+       "nezha_rca": -1.852,
+       "otrf_security": 0.113
+      },
+      "loghub": {
+       "Apache": 3.588,
+       "BGL": 1.985,
+       "Hadoop": 1.441,
+       "HDFS": 1.154,
+       "HealthApp": 1.943,
+       "HPC": 0.456,
+       "Linux": 1.304,
+       "Mac": 0.881,
+       "OpenSSH": -6.167,
+       "OpenStack": -0.681,
+       "Proxifier": -0.885,
+       "Spark": 0.392,
+       "Thunderbird": 0.331,
+       "Zookeeper": -1.734,
+       "clp_hadoop_part1": -0.733
+      },
+      "enwik8": {
+       "enwik8": 3.155
+      },
+      "multiling": {
+       "fw2b_val": 3.083
+      },
+      "fineweb_val": {
+       "fineweb_val": 2.099
+      },
+      "code_py": {
+       "code_networkx": 1.353,
+       "code_numpy": -1.525,
+       "code_pandas": -6.357,
+       "code_sympy": 0.052
+      },
+      "code_other": {
+       "code2_c": 1.731,
+       "code2_cpp": 2.381,
+       "code2_go": 1.373,
+       "code2_java": 2.593,
+       "code2_javascript": 1.825,
+       "code2_typescript": 1.92
+      },
+      "json": {
+       "sample_airbnb.listingsAndReviews": 1.134,
+       "sample_analytics.accounts": 5.558,
+       "sample_analytics.customers": -0.743,
+       "sample_analytics.transactions": -1.245,
+       "sample_geospatial.shipwrecks": -1.178,
+       "sample_mflix.comments": 1.418,
+       "sample_mflix.embedded_movies": -0.036,
+       "sample_mflix.movies": 1.418,
+       "sample_mflix.theaters": 1.84,
+       "sample_restaurants.neighborhoods": 0.546,
+       "sample_restaurants.restaurants": 0.868,
+       "sample_supplies.sales": 0.907,
+       "sample_training.companies": 1.679,
+       "sample_training.grades": -0.347,
+       "sample_training.inspections": 0.889,
+       "sample_training.posts": 5.857,
+       "sample_training.routes": 1.472,
+       "sample_training.trips": 0.506,
+       "sample_training.zips": 0.147,
+       "sample_weatherdata.data": 0.537
+      }
+     }
+    }
+   },
+   "flags": [
+    "agent",
+    "ra_blind",
+    "syslog",
+    "loghub",
+    "enwik8",
+    "multiling",
+    "fineweb_val",
+    "code_py",
+    "code_other",
+    "json"
+   ]
+  }
+ }
+}

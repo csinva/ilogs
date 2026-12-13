@@ -258,7 +258,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--part", choices=["enwik8", "pairlogs"], required=True)
     ap.add_argument("--ctx", type=int, default=512, help="chunk length in tokens (paper: 512)")
-    ap.add_argument("--mem", choices=["none", "heldout", "online"], default="none")
+    ap.add_argument("--mem", choices=["none", "heldout", "online", "shared"], default="none")
     ap.add_argument("--batch-tokens", type=int, default=524288, help="most chunks per batch = this / ctx")
     ap.add_argument("--files", type=int, default=0)
     ap.add_argument("--max-bytes", type=int, default=0)
@@ -309,16 +309,31 @@ def main():
                             "LoRA as a local module with PEFT's init and math; fp16 A/B merged into bf16 weights on both sides; bf16 autocast instead of fp16",
                             {"none": "no memorization (the paper's w/o-memorization ablation)",
                              "heldout": "memorization on held-out text of the same dataset (one adapter per dataset, not charged, training time not in zip)",
-                             "online": "the paper's online memorization on each input: adapter trained on the input, stored in the archive (charged) and its training time in zip"}[a.mem]])
+                             "online": "the paper's online memorization on each input: adapter trained on the input, stored in the archive (charged) and its training time in zip",
+                             "shared": "the paper's online memorization on the data being compressed, one adapter for the whole archive (as the paper's one adapter for its 10 MB): trained once on all of this part's inputs, charged once per GB (adapter bytes x input bytes / 1e9 per input) and its training time added once to zip per GB"}[a.mem]])
     if a.mem == "heldout":
         meta = json.loads((ADAPTERS / f"{a.part}.json").read_text())
         res["heldout_adapter"] = {k: meta[k] for k in ("data", "tokens_seen", "train_s", "final_loss", "slurm_job")}
         W.merge(adapter_from_bytes((ADAPTERS / f"{a.part}.bin").read_bytes(), model, torch))
-    if out.exists():
+    files = inputs(a.part, "1m")
+    shared_raw = b""
+    if a.mem == "shared":  # audit tweak finezip_shared (data/benchmarks/results/baseline_audit.md)
+        torch.cuda.synchronize(); t = time.perf_counter()
+        sids = [np.asarray(tok(files[f].decode("utf-8"), add_special_tokens=False)["input_ids"], np.int64) for f in sorted(files)]
+        blocks = np.concatenate([x[:len(x) // LORA["block"] * LORA["block"]].reshape(-1, LORA["block"]) for x in sids])
+        ad, train_s, loss = finetune(model, blocks, torch)
+        shared_raw = adapter_bytes(ad)
+        W.merge(adapter_from_bytes(shared_raw, model, torch))  # zip and unzip both use the adapter as stored
+        torch.cuda.synchronize()
+        res["shared_adapter"] = dict(data=f"all {len(files)} inputs of {a.part}", blocks=int(len(blocks)), train_s=time.perf_counter() - t,
+                                     final_loss=loss, adapter_bytes=len(shared_raw), slurm_job=job)
+        res["tweak"] = "finezip_shared"
+        res["note"] = ("one LoRA adapter (paper recipe) trained on all inputs of the part, shared by every input of a GB archive: "
+                       "adapter charged once per GB, training once per GB in zip; the per-input 'online' run charged one adapter per 1 MB input")
+    if out.exists() and a.mem != "shared":  # resume (shared: the adapter is retrained, so the run restarts)
         old = json.loads(out.read_text())
         res["files"] = old["files"]; res["load_s_all"] = old.get("load_s_all", [])
     res.setdefault("load_s_all", []).append(load_s)
-    files = inputs(a.part, "1m")
     # warm-up (CUDA / cuBLAS init) on a short text, untimed
     w = np.asarray(tok("warm up " * 64, add_special_tokens=False)["input_ids"])
     encode(model, w, 64, 8, eos, torch); decode(model, encode(model, w, 64, 8, eos, torch), 64, 8, eos, torch)
@@ -361,7 +376,9 @@ def main():
         ok = back == raw
         bad = np.flatnonzero(dec != ids)
         rk = ranks.astype(np.int64)
-        rec = dict(bytes=len(raw), tokens=int(len(ids)), size=len(blob), ratio=len(raw) / len(blob), adapter_bytes=len(ad_raw),
+        charge = len(shared_raw) * len(raw) / 1e9
+        rec = dict(bytes=len(raw), tokens=int(len(ids)), size=len(blob) + charge, ratio=len(raw) / (len(blob) + charge), adapter_bytes=len(ad_raw),
+                   adapter_charge=charge,
                    ratio_noadapter=len(raw) / (len(blob) - len(ad_raw)), zip_s=zip_s, unzip_s=unzip_s, tokenize_s=tok_s,
                    finetune_s=ft_s, finetune_loss=loss, code_s_zip=code_s_zip, code_s_unzip=t5 - t4, batch_rows=int(per),
                    chunks=int(-(-len(ids) // a.ctx)), rank0=float((rk == 0).mean()), rank_lt16=float((rk < 16).mean()),
@@ -379,6 +396,8 @@ def main():
     res["ratio_gm"] = float(np.exp(np.mean([np.log(f["ratio"]) for f in fs])))
     res["ratio_noadapter_gm"] = float(np.exp(np.mean([np.log(f["ratio_noadapter"]) for f in fs])))
     ft = float(np.median([f["finetune_s"] for f in fs]))  # online: one finetune per archive, whatever its size
+    if a.mem == "shared":
+        ft = res["shared_adapter"]["train_s"]
     res["zip_s_per_MB"] = sum(f["zip_s"] for f in fs) / nb * 1e6
     res["unzip_s_per_MB"] = sum(f["unzip_s"] for f in fs) / nb * 1e6
     res["zip_s_per_GB"] = res["load_s"] + ft + sum(f["zip_s"] - f["finetune_s"] for f in fs) / nb * 1e9

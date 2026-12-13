@@ -10,3 +10,10 @@
 - **Command** (one job per file, resumable per file):
   `sbatch -J il01-llmb-llmzip -p P4 --qos=p4_qos --gres=gpu:1 ... --export=ALL,METHOD=llmzip,ARGS="--part enwik8 --mode exact --names enwik8_2.xml" reports/slurm_scripts/il01_llmbase.sh`
 - Smoke test (20 KB of enwik8_0, job 2679526): exact round trip at ratio 12.7, 25 ms/token zip and 25 ms/token unzip. Batched zip-only (their paper mode) ran at 20 ms/token.
+
+## Configuration choices (best recommended setting, checked 2026-12-13)
+- **Coder**: arithmetic coding, the paper's best variant (LLaMA+AC beats LLaMA+zlib on ranks, "RankZip", and the token-by-token bound in their tables). RankZip is their weaker variant, so it gets no extra row.
+- **Window**: win_len 511, the largest their code allows (it asserts win_len <= max_seq_len = 512 and sizes the KV cache to 512) and the paper's main setting; longer windows did better in their sweep, and 511 is the longest. A longer window under Llama-2's 4K context is not an author-implied tweak: it is a code change, and since each token re-runs the full window, a 2K window would cost about 4x the ~23 GPU-h.
+- **Precision / batch**: fp16 as in their loader, batch 1 on both sides (the only decodable setting; batched_encode is zip-only).
+- **Model**: the paper's only model is LLaMA-7B; Llama-2-7B is the official equivalent (see above). No larger model was reported.
+- **Not used**: with_context_start (their "paper reproduction" flag) leaves the first 511 tokens uncoded and stores them as a side .npy. That raises the reported ratio without being a complete archive.

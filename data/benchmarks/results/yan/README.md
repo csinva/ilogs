@@ -8,3 +8,9 @@
 - **Archive** = their file: JSON header with first tokens and per-stream bit lengths, AC payloads, raw tail bytes.
 - **Hardware**: one NVIDIA H100 80GB HBM3 (Xeon Platinum 8468V host).
 - **Command**: `sbatch -J il01-llmb-yan -p P4 --qos=p4_qos --gres=gpu:1 ... --export=ALL,METHOD=yan,ARGS="--part enwik8;--part pairlogs;--part t1_loghub" reports/slurm_scripts/il01_llmbase.sh`
+
+## Configuration choices (best recommended setting, checked 2026-12-13)
+- **Faithful row** (`<set>.json`): MSMC + AC n=1 with Qwen2.5-0.5B-Instruct, FP16, B 256, context 1024 cut to 512. This is the paper's main configuration for 1 MB files (Table 1) and its best ratio among the 0.5B rows.
+- **Extra row, best model that fits one H100** (`<set>_7b.json`, `--model Qwen2.5-7B`): the paper's Table 4 runs the same AC pipeline with the Qwen2.5-7B target of its SDMC section and gets the best bpb in the paper (Wiki 0.65 vs 0.88 for 0.5B; one file per dataset). Run here with the same n=1 AC pipeline, FP16, B 256, batch-invariant kernels.
+- **Extra row, author-implied speed tweak** (`<set>_b1024.json`, `--batch-size 1024`): the paper's Fig. 7 shows n=1 decode throughput still rising up to B=1024 (55.8 KB/s vs 43.2 at B=256), at some ratio cost from shorter streams.
+- **Not run**: n>1 (heads not released; ratio cost), Rank-Tier coding (lower ratio), SDMC (about as slow as AC 7B to decode in their Table 4, and lower in ratio); see status.json.

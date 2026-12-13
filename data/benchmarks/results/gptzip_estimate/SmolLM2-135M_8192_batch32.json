@@ -1,0 +1,56 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "chunk_tokens": 8192,
+ "batch": 32,
+ "device": "NVIDIA H100 80GB HBM3",
+ "load_s": 6.689605474472046,
+ "parts": {
+  "enwik8": {
+   "rows": [
+    {
+     "file": "enwik8_0.xml",
+     "batch_index": 0,
+     "rows": 32,
+     "bytes": 924953,
+     "tokens": 261888,
+     "size": 95319,
+     "zip_s": 291.75744128227234,
+     "unzip_s": 303.5609247684479,
+     "roundtrip": true,
+     "peak_gpu_gb": 12.827454976
+    }
+   ],
+   "bytes": 924953,
+   "ratio": 9.703763153201356,
+   "zip_s_per_GB": 315436.1668678568,
+   "unzip_s_per_GB": 328197.3379610643,
+   "tok_per_s": 897.6223497471176,
+   "roundtrip": true
+  },
+  "pairlogs": {
+   "rows": [
+    {
+     "file": "entire-5e823f0d2fde4dff.jsonl",
+     "batch_index": 0,
+     "rows": 32,
+     "bytes": 721460,
+     "tokens": 261888,
+     "size": 83354,
+     "zip_s": 289.66821694374084,
+     "unzip_s": 302.4161412715912,
+     "roundtrip": true,
+     "peak_gpu_gb": 12.827454976
+    }
+   ],
+   "bytes": 721460,
+   "ratio": 8.65537346738009,
+   "zip_s_per_GB": 401509.4991080676,
+   "unzip_s_per_GB": 419179.1194998431,
+   "tok_per_s": 904.0964271577772,
+   "roundtrip": true
+  }
+ },
+ "tweak": "gptzip_batch",
+ "note": "gptzip's own encode_batch / decode_batch with 32 chunks per batch (gptzip_estimate.py: singleton loop); same model, chunks, fp32 and coder",
+ "slurm_job": "2680164"
+}

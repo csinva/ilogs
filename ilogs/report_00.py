@@ -23,7 +23,8 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
                '3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
 _LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
-MORE_LOGHUB = (("cmix", "loghub"), ("nncp", "loghub"), ("trace", "loghub"), ("ts_zip", "loghub_cpu100k"))  # Fig. 2 Loghub view
+MORE_LOGHUB = (("cmix", "loghub"), ("nncp", "loghub"), ("trace", "loghub"), ("ts_zip", "loghub_cpu100k"), ("statesmix", "t1_loghub"),
+               ("lstmcompress", "t1_loghub"))  # Fig. 2 Loghub view
 LOGTOOL_COLOR = "#a08a5c"  # the log compressors (Fig. 2's Loghub view)
 LOG_TOOLS = (("logreducer", "LogReducer"), ("logshrink", "LogShrink"), ("denum", "Denum"), ("loglite", "LogLite"))
 LOGO = (f'<svg class="leafmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 -0.5 17 39" aria-hidden="true">{_LEAF}</svg>'
@@ -158,7 +159,8 @@ def benchmark_charts(overview, ablations):
     # The shared plots supply ratio values in their tooltip text at higher precision.
     overview = [dict(p, tip=re.sub(r"(ratio )([0-9]+[.][0-9]+)",
                                    lambda m: f"{m[1]}{float(m[2]):.1f}", p["tip"])) for p in overview]
-    overview = [dict(p, lpos="above") if p["src"][0] == "ts_zip" else p for p in overview]  # its label by its own square, not FineZip's line end
+    LPOS = {"ts_zip": "above", "statesmix": "above", "lstmcompress": "below"}  # labels by their own squares (ts_zip: not FineZip's line end;
+    overview = [dict(p, lpos=LPOS[p["src"][0]]) if p["src"][0] in LPOS else p for p in overview]  # StateSMix and lstm-compress nearly coincide)
     total = [dict(p, x=p["zip"] + p["unzip"],
                   tip=f'{p["tip"]} · zip + unzip {duration(p["zip"] + p["unzip"])} per GB') for p in overview]
     unzip = [dict(p, x=p["unzip"]) for p in overview]
@@ -190,7 +192,7 @@ def benchmark_charts(overview, ablations):
         return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0],
                      tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
                          f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
-    def loghub():  # Loghub (never fine-tuned on): ilogs-v1 and the classical compressors, the only ones run there
+    def loghub():  # Loghub (13 of 14 systems unseen; OpenSSH shares 1.9% of 32-token windows with webserver_logs_id): ilogs-v1 and the classical compressors, the only ones run there
         P, C = bench.loghub_points(), bench.loghub_classical()
         out = []
         for p in overview:
@@ -212,7 +214,8 @@ def benchmark_charts(overview, ablations):
             if not f.exists() or tmpl is None:
                 continue
             r = json.loads(f.read_text())
-            y, z, u = r["ratio_pooled"], r["zip_s_per_GB"], r["unzip_s_per_GB"]
+            y = r["ratio_pooled"]  # per GB over the job's parallel inputs where the file has it (8 workers, as cmix)
+            z, u = r.get("zip_s_per_GB_workers", r["zip_s_per_GB"]), r.get("unzip_s_per_GB_workers", r["unzip_s_per_GB"])
             name = tmpl.get("label") or tmpl["src"][1]
             out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None if kind != "cmix" else tmpl.get("note"),  # own labels (the
                             **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
@@ -239,7 +242,7 @@ def benchmark_charts(overview, ablations):
              ("mb10", "10 MB", ten_mb(overview), "Zip + unzip time per 10 MB archive"),
              ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time per GB, Wikipedia only"),
              ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"),
-             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (never trained on)"))
+             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (13 of 14 systems unseen in training)"))
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
@@ -509,7 +512,7 @@ def values(series=None, segment_k=8):
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
-                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith")}  # baselines named in the text
+                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress")}  # baselines named in the text
     ablate, factors = ablation_chart(overview)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
     nums.update({f'{k}_{m}': v for k, f in factors.items() for m, v in zip(('ratio', 'zip', 'unzip'), f)})

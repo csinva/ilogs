@@ -1,0 +1,252 @@
+diff --git a/LogReducer.py b/LogReducer.py
+index 2cc2b26..98bf2c3 100644
+--- a/LogReducer.py
++++ b/LogReducer.py
+@@ -175,7 +175,7 @@ if __name__ == "__main__":
+             call("rm -rf "+seg_path,shell=True)
+         os.mkdir(seg_path)
+         
+-        f = open(input_path, encoding = "ISO-8859-1")
++        f = open(input_path, encoding = "ISO-8859-1", newline = "")  # bench patch: no newline translation
+         cou = 0
+         count = 0
+         buffer = []
+diff --git a/main.cpp b/main.cpp
+index 421b150..57e24c3 100644
+--- a/main.cpp
++++ b/main.cpp
+@@ -17,6 +17,7 @@
+ #include "LengthSearch.h"
+ #include "elastic.h"
+ #include "util.h"
++#include <vector>
+ using namespace std;
+ 
+ //Log head
+@@ -65,6 +66,38 @@ int corre_t = 600;
+ 
+ char *delim = (char *)" \t:=,";
+ 
++
++// bench patch (lossless): header delimiters of head.format, and checks that send a line the decoder would not restore
++// byte for byte to the raw failed-line path (as the code already does for lines without a template)
++string HeadDelim[MAXHEAD];
++string g_template_path;
++map<int, vector<int> > g_numcols;
++static bool canonInt(const string &t){ // restored by str(int(...)): no sign other than '-', no leading zero, <= 8 digits
++	size_t i = (t.size() && t[0] == '-') ? 1 : 0;
++	size_t n = t.size() - i;
++	if (n == 0 || n > 8) return false;
++	for (size_t k = i; k < t.size(); k++) if (!isdigit((unsigned char)t[k])) return false;
++	if (t[i] == '0' && (n > 1 || i == 1)) return false;
++	return true;
++}
++static bool numColsOK(templateNode *temp){ // number columns of the template (E<eid>basic.rule) must be canonical integers
++	map<int, vector<int> >::iterator it = g_numcols.find(temp->Eid);
++	if (it == g_numcols.end()){
++		vector<int> cols;
++		FILE *b = fopen((g_template_path + "E" + to_string(temp->Eid) + "basic.rule").c_str(), "r");
++		int tot = 0, nt = 0, st = 0;
++		if (b && fscanf(b, "%d%d%d", &tot, &nt, &st) == 3 && tot != 0)
++			for (int i = 0; i < nt; i++){ int c; if (fscanf(b, "%d", &c) == 1) cols.push_back(c); }
++		if (b) fclose(b);
++		it = g_numcols.insert(make_pair(temp->Eid, cols)).first;
++	}
++	for (size_t i = 0; i < it->second.size(); i++){
++		int c = it->second[i];
++		if (c >= temp->paraLength || !canonInt(linebuf[temp->stringIndex[c]])) return false;
++	}
++	return true;
++}
++
+ void preprocess(){
+     for (int i = 0; i < 128; i ++){
+         DELIM[i] = (char*)malloc(sizeof(char) * 2);
+@@ -230,7 +263,7 @@ int loadData(string input, string output_path, bool is_template, LengthSearch *t
+         }
+ 		//strcpy(line, line2);		//a backup, because strtok will change the char*
+ 		int return_value = 0;
+-        Mystrtok(line2, head_delim, buf); //For head
++        int head_rv = Mystrtok(line2, head_delim, buf); //For head (bench patch: keep its delimiter)
+ 		if (strlen(line)==0 || (is_multi && regex_match(buf, headBound_r)) || (is_multi == 0)) { //this is a new line,need to process the last line and reset
+ 			if (!success){
+ 				lf_num++;
+@@ -245,6 +278,7 @@ int loadData(string input, string output_path, bool is_template, LengthSearch *t
+ 				if (!start){
+ 					//match
+                     temp = templateSearch->SearchTemplate(linebuf, length, length);
++                    if (temp != NULL && !numColsOK(temp)) temp = NULL; // bench patch
+ 					if (temp == NULL) { //no match
+ 						failProcess(mf, totalBuf.c_str());
+ 						mf_num++;
+@@ -370,7 +404,7 @@ int loadData(string input, string output_path, bool is_template, LengthSearch *t
+ 					if (isdigit(buf[buf_pointer]) && HeadFormat[head][format_pointer] == '%'){ //Start a number
+ 						int readLength = 0;
+ 						int target = Myatoi(buf + buf_pointer, tot_length - buf_pointer, readLength);
+-						if (readLength == -1 || (HeadNumLen[now_num] != -1 && HeadNumLen[now_num] != readLength)){ //Wrong format
++						if (readLength == -1 || readLength > 10 || (readLength == 10 && strncmp(buf + buf_pointer, "2147483647", 10) > 0) || (HeadNumLen[now_num] == -1 && readLength > 1 && buf[buf_pointer] == '0') || (HeadNumLen[now_num] != -1 && HeadNumLen[now_num] != readLength)){ // bench patch: leading zero / int overflow //Wrong format
+ 						//	cout << "Number not equal." << " now buffer_pointer " << buf_pointer  << " now strat: " << *(buf + buf_pointer) << " now number: " << now_num << " Should be: " << HeadNumLen[now_num] << " read length: " << readLength << endl;
+ 							success = false;
+ 							break;
+@@ -397,13 +431,17 @@ int loadData(string input, string output_path, bool is_template, LengthSearch *t
+ 					break;
+ 				}			
+ 			}
++			string drun; if (head_rv) drun += (char)head_rv; // bench patch
+ 			head++;
+ 		    char* now_delim = (head == head_length) ? delim : head_delim;
+             
+ 			return_value = Mystrtok(NULL, now_delim, buf);
+             while(buf == NULL and return_value != 0){
++                drun += (char)return_value; // bench patch
+                 return_value = Mystrtok(NULL, now_delim, buf);
+             }
++			head_rv = return_value; // bench patch: the delimiter run must be head.format's (else the decoder writes that one)
++			if (success && drun != HeadDelim[head - 1]) { wrong_format++; success = false; }
+ 			if (buf == NULL and return_value == 0){ // Error occur within head or No content
+ 			//	cout << totalBuf << endl;
+                 no_content++;
+@@ -429,17 +467,16 @@ int loadData(string input, string output_path, bool is_template, LengthSearch *t
+ 	}
+ 	
+ 	// process the last line
+-	if (success){
++	if (start){ // bench patch: nothing pending (input ended with an empty line, or empty input); was an extra empty line
++	}
++	else if (success){
+ 		temp = templateSearch->SearchTemplate(linebuf, length, length);
++		if (temp != NULL && !numColsOK(temp)) temp = NULL; // bench patch
+ 		// temp = tree->treeSearch(linebuf, length);
+ 		if (temp == NULL){ //no match
+ 			int now_id = 0;
+ 			LINEID[line_id] = now_id;
+-			for (int i = 0; i < length; i++)
+-			{
+-				fprintf(mf, "%s", linebuf[i].c_str());
+-			}
+-			fprintf(mf, "\n");
++			failProcess(mf, totalBuf.c_str()); // bench patch: whole line (was the content tokens only, without the head)
+ 			mf_num++;
+ 			template_counter[now_id]++;
+ 		}
+@@ -910,7 +947,16 @@ int main(int argc, char *argv[])
+ 		for(int t = 0; t < HeadStrSize[i]; t++){fscanf(hf,"%d",&HeadStrLen[now_str++]);}
+ 		for(int t = 0; t < HeadNumSize[i]; t++){fscanf(hf,"%d",&HeadNumLen[now_num++]);}
+ 	}
++	{ // bench patch: delimiter lines (one per head token; may be spaces)
++		char dbuf[BUFSIZE]; if (!fgets(dbuf, BUFSIZE, hf)) dbuf[0] = 0; // rest of the last format line
++		for (int i = 0; i < head_length; i++){
++			if (!fgets(dbuf, BUFSIZE, hf)) dbuf[0] = 0;
++			size_t n = strlen(dbuf); if (n && dbuf[n - 1] == '\n') dbuf[--n] = 0;
++			HeadDelim[i] = dbuf;
++		}
++	}
+ 	fclose(hf);
++	g_template_path = template_path; // bench patch
+ 
+     preprocess();
+ 
+diff --git a/restore.py b/restore.py
+index c7f3460..830a3cf 100644
+--- a/restore.py
++++ b/restore.py
+@@ -13,7 +13,7 @@ _DiffLevel = 1
+ _EncoderLevel = 2
+ 
+ def load_tempaltes(template_path):
+-    Template_file = open(template_path,encoding="ISO-8859-1")
++    Template_file = open(template_path)  # bench patch: parser.py writes template.col in the default encoding (UTF-8)
+     Template_lines = Template_file.readlines()
+     Templates = {}
+     Index = {}
+@@ -84,7 +84,7 @@ def get_info(head_path):
+     
+ def restore_heads(path, tempalte_path, level_msg):
+     def restore_diff(array,is_diff):
+-        if not is_diff:
++        if not is_diff or not array:  # bench patch: a block whose lines all went to the failed logs has empty head columns
+             return array
+         new_array = []
+         new_array.append(array[0])
+@@ -134,7 +134,7 @@ def restore_heads(path, tempalte_path, level_msg):
+     print(headType)
+     HeadDict = build_dict(util.load_array(os.path.join(path,"Header_dictionary.headDict"), False))
+     HeadValue = getValue()
+-    totLength = len(HeadValue[0])
++    totLength = len(HeadValue[0]) if HeadValue else 0  # bench patch
+     for key in HeadValue.keys():
+         assert(len(HeadValue[key]) == totLength)
+     now_num = 0
+@@ -217,29 +217,30 @@ def load_log(path, head_msg):
+     #print(len(lines))
+     for line in lines:
+         lined = line.decode()
++        lined = lined[:-1] if lined.endswith("\n") else lined  # bench patch: keep the stored line verbatim (was .strip())
+         if (head_msg[0] != 1 or headregex.search(lined)):
+             if (start):
+                 start = False
+-                now_line = lined.strip()
++                now_line = lined
+                 continue
+             
+             Logs.append(now_line)
+-            now_line = lined.strip()
++            now_line = lined
+         else:
+             #print("read failed at: " + lined + " Now line is" + now_line)
+             #print(line)
+             if (start):
+-                Logs.append(lined.strip())
++                Logs.append(lined)
+                 continue
+-            if (lined == "\n"):
++            if (lined == ""):
+                 Logs.append(now_line)
+-                Logs.append(lined.strip())
++                Logs.append(lined)
+                 #print("append now line at: " + now_line + " lined at: ")
+                 #Logs.append(now_line)
+                 start = True
+                 continue
+             
+-            now_line += '\n' + lined.strip()
++            now_line += '\n' + lined
+         
+     Logs.append(now_line)
+     return Logs
+diff --git a/util.py b/util.py
+index fc4b205..e2b01bc 100644
+--- a/util.py
++++ b/util.py
+@@ -27,11 +27,12 @@ class timeCount:
+ def list_write(file_path, li, append=False):
+     print("Outputing " + file_path)
+     if (append):
+-        fw = open(file_path, 'a')
++        fw = open(file_path, 'a', encoding="ISO-8859-1", newline="")  # bench patch: byte-transparent
+     else:
+-        fw = open(file_path, "w")
++        fw = open(file_path, "w", encoding="ISO-8859-1", newline="")
+     for i in li:
+-        fw.write(str(i).strip() + "\n")
++        i = str(i)
++        fw.write(i if i.endswith("\n") else i + "\n")  # bench patch: was str(i).strip() + "\n" (lost leading/trailing whitespace)
+     fw.close()
+     
+ def make_up(num, length):
+@@ -45,13 +46,13 @@ def path_pro(path):
+     return path
+ 
+ def load_array(path, is_int=True):
+-    fo = open(path, "r")
++    fo = open(path, "r", newline="")  # bench patch: no newline translation
+     array = []
+     for line in fo.readlines():
+         if (is_int):
+             array.append(int(line.strip()))
+         else:
+-            array.append(line.strip())
++            array.append(line[:-1] if line.endswith("\n") else line)  # bench patch: was line.strip() (a variable can be whitespace)
+     return array
+ def load_log(path):
+     fo = open(path, "rb")

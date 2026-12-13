@@ -29,3 +29,29 @@ from a line through two sizes of each input, `fit_doc`: the main inputs and `<se
 Loghub system's rate text, or the first half of each enwik8 / PairLogs input), `roundtrip`, `cpu_s`. Inputs run one at a time
 in the same job as their rate inputs; times are wall clock of the tool's own commands (process start included).
 Status of each set: `status.json`.
+
+## Audit and lossless fix (2026-12-13): `<set>_fix.json`
+
+The round-trip failures were bugs in LogReducer's own code, not in our harness (header lengths, file naming, line endings and
+the trailing newline were checked; the Loghub t1 files have no CR and end with a newline). Root causes, found by diffing
+decoded and input lines on single files (e.g. Zookeeper 2399/2998: every failing line had trailing whitespace):
+1. `util.list_write` (the segmenter in LogReducer.py) writes every line as `str(line).strip() + "\n"`, and re-encodes
+   (reads ISO-8859-1, writes UTF-8); `restore.py load_log` also `strip()`s the raw failed lines: leading / trailing
+   whitespace lost (Zookeeper, Linux, Mac, Proxifier, Hadoop, HealthApp).
+2. THULR skips extra delimiters after each header field, while head.format keeps one delimiter per field: `Dec  9`,
+   `Task:  Using`, `30002312| get...` came back with single delimiters (Linux, Mac, Hadoop, HealthApp).
+3. Number columns (header numbers of variable length, template number columns via `atoi`) lose leading zeros and overflow:
+   `00:00` -> `00:0`, `0040` -> `40` (HPC, Linux, Mac, Proxifier, Thunderbird).
+4. The last line of a block without a template is written without its header; an input ending with an empty line gets an
+   extra one; string variables are `strip()`ed on restore (a variable can be a whitespace token) (enwik8, PairLogs).
+`data/benchmarks/logcomp/logreducer_lossless.patch` (tree `/data20/chandan.singh/tools/logreducer/fix`, built by setup.sh)
+fixes these without changing the algorithm or settings: lines the decoder would not restore byte for byte go to the code's
+own raw failed-line logs (as lines without a template already do), the segmenter / restore keep bytes verbatim. Result: exact
+on all 28 inputs; Loghub ratio (pooled) 21.95 -> 20.64 (the old, higher ratio counted bytes the decoder did not give back),
+PairLogs 2.99 -> 2.99, enwik8 2.70 -> 2.71. Other settings checked against the paper / README: the README commands are used
+with their defaults (-TL 0 -P L -D D -E Z -TN 4 -B 100000); every input here is one 100,000-line block, so -TN does not act.
+Timing: per-GB zip of the fix runs is higher (LogReducer Loghub 89 -> 137 s/GB, LogShrink 129 -> 372 s/GB), but a
+same-node rerun of old and fixed code (job il01-logcomp-samejob, 2026-12-13, not kept) and local repeats show per-input
+differences of +-1.5 s on 3 to 6 s runs in both directions: the two-size fit (start-up ~3 s, ~1 s per extra 4 MiB) is
+noise-dominated for these tools, so treat per-GB as +-2x. Ratios also move by ~0.3 between runs (training.py samples at
+random).

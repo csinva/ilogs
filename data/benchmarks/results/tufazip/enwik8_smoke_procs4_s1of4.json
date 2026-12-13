@@ -1,0 +1,41 @@
+{
+ "method": "tufazip v2 (official nn.py, one GPU)",
+ "code": "github.com/Tufalabs/tufazip@51e3f68",
+ "commit": "06ab392",
+ "model": "12-layer 163M Transformer, Cycle2 prior weights.bin, online Adam while coding",
+ "vocab": "enwik9.voc (4,097 words)",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "dtype": "bf16 autocast",
+ "batch": 64,
+ "ctx_len": 192,
+ "slurm_job": [
+  "2680180"
+ ],
+ "files": {
+  "enwik8_1.xml": {
+   "bytes": 150000,
+   "tokens": 49533,
+   "size": 27781,
+   "ratio": 5.399373672653972,
+   "zip_s": 274.5272652063868,
+   "unzip_s": 236.4909268299525,
+   "tokenize_s": 0.050050869991537184,
+   "load_s_zip": 12.583292059600353,
+   "load_s_unzip": 4.8060566760541406,
+   "roundtrip": true,
+   "slurm_job": "2680180",
+   "t0": 1797137920.9789877,
+   "t1": 1797138449.3966417,
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "shard": "1/4",
+ "load_s": 8.694674367827247,
+ "ratio_gm": 5.399373672653972,
+ "zip_s_per_GB": 1830190.4627169464,
+ "unzip_s_per_GB": 1576614.8735407179,
+ "roundtrip": true,
+ "tok_per_s_zip": 180.43016588083373,
+ "peak_gpu_gb": 17.87152896,
+ "done": true
+}

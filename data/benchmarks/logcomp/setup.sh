@@ -37,3 +37,8 @@ sed -i 's/STREAM_ENCODER_COUNT = 13;/STREAM_ENCODER_COUNT = 13 + 8;/; s/ORIGINAL
 sed -i 's/HEAD_BIT_LEN = 8;/HEAD_BIT_LEN = 8 + 8;/; s/ORIGINAL_LENGTH_COUNT = 15;/ORIGINAL_LENGTH_COUNT = 15 + 8;/' large-B/src/common/constants.h
 for v in b B; do g++ -Ofast -march=native -g large-$v/src/compress/*.cc large-$v/src/common/*.cc large-$v/src/tools/*.cc \
   -I shim -I large-$v/src -I $T/boost/boost_1_86_0 -o build/xorc-cli-$v-large -mavx512f; done
+# Lossless-fix trees for the "fix" tweak (logcomp_bench.py --tweak fix): a clean copy of each clone with the bench patch
+# (logshrink_lossless.patch already includes logshrink_restore_empty.patch), built with the shipped makefiles
+B=/data/chandan.singh/misc/ilogs/data/benchmarks/logcomp
+for t in logreducer logshrink; do rm -rf $T/$t/fix && cp -r $T/$t/src $T/$t/fix && git -C $T/$t/fix checkout -q -- . && git -C $T/$t/fix apply $B/${t}_lossless.patch; done
+(cd $T/logreducer/fix && make) && (cd $T/logshrink/fix/python_compression/parser && make)

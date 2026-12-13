@@ -1213,6 +1213,14 @@ for _n, _d in (("p12lr4", "prn12_lr4"), ("p13lr4", "prn13_lr4")):
 # the 12-layer model stays as ilogs-gpu-v20-12-layer (16K 12.45, J 21.08). Both were first defined the other way round (commit adcc490).
 VERSIONS["ilogs-gpu-v20"] = dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p13lr4-cand"]["coder"], segment=16384), bench_segment=16384)
 VERSIONS["ilogs-gpu-v20-12-layer"] = dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"], coder=dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"]["coder"], segment=16384), bench_segment=16384)
+# v20.1 (2026-12-13, small-input agent) = v20 + a middle size tier: inputs of (1, 4] MiB are coded at segment 8K with the full
+# vocabulary (archive version 6), so a 2-4 MB input has 2x the 16K segments to decode in parallel. Ratio-neutral (2 MB +1.1%,
+# 4 MB -0.3%); warm fresh-process J (Fig. 2a weights, n=2) 2 MB 34.5 -> 27.0 s, 4 MB 32.7 -> 27.8 s (cold: 109.5 -> 90.9, 104.0
+# -> 104.0); above 4 MiB the archive bytes are exactly v20's (16K). Shorter segments win more J (4K: 10 MB 41.5 -> 30.2 s, 32 MB
+# 75.1 -> 61.3 s) but lose about 4% ratio, so they are not in this version.
+VERSIONS["ilogs-gpu-v20.1"] = dict(VERSIONS["ilogs-gpu-v20"], archive=dict(VERSIONS["ilogs-gpu-v20"]["archive"],
+                                   size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40)),
+                                               (4 << 20, dict(segment=8192, vfull_max_tokens=1 << 40))]))
 
 
 def build(name, model_path=None):

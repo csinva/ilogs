@@ -1,0 +1,46 @@
+{
+ "method": "TRACE (official code, one GPU)",
+ "paper": "arXiv 2203.16114",
+ "code": "github.com/mynotwo/A-Fast-Transformer-based-General-Purpose-LosslessCompressor@328cd7e",
+ "licence": "none stated (run unmodified from its clone; not redistributed)",
+ "commit": "06ab392",
+ "set": "enwik8",
+ "config": "README example: batch_size 256, hidden_dim 256, ffn_dim 4096, seq_len 8, learning_rate 0.001, vocab_dim 64; 1 layer, 8 heads, sqr features; torch 2.5.1+cu124",
+ "adjustments": [
+  "decoder output written as chr(byte) instead of chr(max(32, byte)) (lossless newlines)"
+ ],
+ "hardware": "NVIDIA H100 80GB HBM3 (host CPU Intel(R) Xeon(R) Platinum 8468V)",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2680157"
+ ],
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "size": 310738,
+   "ratio": 3.217186182571813,
+   "zip_s": 39.15474234899739,
+   "unzip_s": 57.99842756197904,
+   "roundtrip": true,
+   "sha": "1302fe9dd5878f2c",
+   "slurm_job": "2680157",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "load_s_jobs": {
+  "2680157": 7.385996523022186
+ },
+ "load_s": 7.385996523022186,
+ "n_files": 1,
+ "bytes": 999702,
+ "size": 310738,
+ "ratio_gm": 3.217186182571813,
+ "ratio_pooled": 3.217186182571813,
+ "zip_s_per_MB": 39.16641394035161,
+ "unzip_s_per_MB": 58.01571624542018,
+ "zip_s_per_GB": 39173.79993687463,
+ "unzip_s_per_GB": 58023.1022419432,
+ "roundtrip": true,
+ "gpu_s": 97.15316991097643,
+ "done": false
+}

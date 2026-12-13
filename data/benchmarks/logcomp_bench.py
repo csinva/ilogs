@@ -19,8 +19,11 @@ Per input: zip and unzip each timed by wall clock over the tool's commands (proc
 round trip checked byte for byte (roundtrip) and also with all whitespace removed (roundtrip_nows, the check Denum's
 lossy_check.py makes). Per GB: --rate runs the tool on inputs of another size (RATE_DOC; <set>_rate.json) and fit() draws a
 line through both sizes: per byte = slope, start-up = intercept, per GB = start-up + per byte x 1e9 (one stream).
-Run: .venv/bin/python data/benchmarks/logcomp_bench.py --tool logreducer --set loghub [--rate] [--files N] [--max-bytes N] [--tag smoke]
-Writes data/benchmarks/results/<tool>/<set>[_<tag>].json, saved after each input; status in results/<tool>/status.json.
+Tweaks (--tweak, TWEAKS below; written to <set>_<tweak>[_rate].json with "tweak" and "note"): fixes for bugs that stop the
+official decoders from restoring Loghub byte for byte (patches in data/benchmarks/logcomp/*.patch, trees built by setup.sh
+under /data20/chandan.singh/tools/<tool>/fix) and settings the authors' paper / README imply.
+Run: .venv/bin/python data/benchmarks/logcomp_bench.py --tool logreducer --set loghub [--tweak fix] [--rate] [--files N] [--max-bytes N] [--tag smoke]
+Writes data/benchmarks/results/<tool>/<set>[_<tweak>][_<tag>].json, saved after each input; status in results/<tool>/status.json.
 """
 import argparse, hashlib, json, math, os, platform, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -41,6 +44,31 @@ META = {
     "logzip": dict(method="Logzip (ASE '19), level 3, bz2", code="github.com/logpai/logzip", licence="MIT"),
     "loglite": dict(method="LogLite-BL (VLDB '25): LogLite-B + LZMA 6", code="github.com/benzhaotang/LogLite", licence="none stated in the repository"),
     "loglite_b": dict(method="LogLite-b (VLDB '25)", code="github.com/benzhaotang/LogLite", licence="none stated in the repository"),
+}
+
+
+TWEAKS = {
+    ("logreducer", "fix"): "lossless fixes (data/benchmarks/logcomp/logreducer_lossless.patch): the segmenter wrote every line "
+    "with str.strip() and re-encoded it (ISO-8859-1 in, UTF-8 out) and the decoder strip()ed the raw failed lines (lost "
+    "leading / trailing whitespace); THULR dropped extra delimiters after header fields (head.format keeps one delimiter per "
+    "field), parsed header numbers with leading zeros or over int range, and atoi()ed template number columns with leading "
+    "zeros / non-digits / over 8 digits; the last line of a block without a template lost its header; an input ending with an "
+    "empty line got an extra one; the decoder strip()ed string variables (a variable can be whitespace). Lines the decoder "
+    "cannot restore now go to the code's own raw failed-line logs; the restore reads template.col as written (UTF-8). "
+    "Algorithm and settings unchanged",
+    ("logshrink", "fix"): "lossless fixes (data/benchmarks/logcomp/logshrink_lossless.patch, includes "
+    "logshrink_restore_empty.patch): the same segmenter / failed-line / THULR header fixes as LogReducer's (LogShrink "
+    "reuses that code), plus: header columns sorted as strings on both sides (Head10 before Head2: scrambled headers with "
+    ">= 10 header columns), number columns chosen with numpy astype(int) (lost leading zeros; values over int32 broke the "
+    "Elastic coder), sub-variable patterns (v_pat / h_pat) kept only the delimiter grouping of the last value (now a split is "
+    "kept only if the decoder rebuilds every value), variables holding '|' broke var.var's '||' separator (now raw), and "
+    "the decoder strip()ed dictionary / string values. "
+    "Inputs under 1,000 lines (PairLogs): the input is pre-written as its own training sample (input.log.sample), as "
+    "LogReducer's training.py -m Sam does, since run.py's sampler needs >= 1,000 lines and then reads that file. "
+    "Algorithm and settings unchanged",
+    ("logzip", "lzma"): "kernel lzma, the paper's best (Table II: logzip (lzma) beats logzip (bzip2) on all five datasets): "
+    "the code's lzma branch writes the streams but never packs them (files_to_tar is dead code), so the same files the "
+    "bz2 kernel would tar are packed into a tar.xz with Python's tarfile (xz preset 6), as the code does for gz / bz2",
 }
 
 
@@ -155,6 +183,8 @@ def do_logshrink(data, name, sysname, w):
     L = HEADER[sysname] if sysname else 5  # run.py default -L 5
     env = dict(ENV, PYTHONPATH=str(tool))
     pc = tool / "python_compression"
+    if TWEAK == "fix" and data.count(b"\n") < 1000:  # run.py's sampler needs >= 1,000 lines, then training reads <input>.sample
+        (w / "in" / ds / f"{ds}.log.sample").write_bytes(data)
     z1, _ = run(["python3", "run.py", "-I", str(w / "in") + "/", "-ds", ds, "-E", "E", "-C", "-K", "lzma", "-V", "-P", "-wh", "50",
                  "-th", "10", "-NC", "16", "-S", "-outdir", str(w / "out"), "-TN", "8", "-L", str(L)], pc, env)
     tpl = pc / "template" / ds
@@ -170,7 +200,8 @@ def do_logshrink(data, name, sysname, w):
     cols = sorted((w / "restore" / ds).glob("*.col"), key=lambda p: int(p.stem))
     back = b"".join(p.read_bytes() for p in cols) if cols and not (m and int(m.group(1))) else None
     return dict(zip_s=z1 + z2, unzip_s=u1 + u2, size=arch + (w / "tpl.7z").stat().st_size, size_archive=arch, back=back,
-                header_length=L, **({"unzip_error": log[-600:]} if back is None else {}))
+                header_length=L, **({"unzip_error": log[-600:]} if back is None else {}),
+                **({"train_mode": "whole input as sample"} if TWEAK == "fix" and data.count(b"\n") < 1000 else {}))
 
 
 DENUM_NAMES = set(HEADER)  # names in Denum_python_package's settings (and denum_compress's regex_map)
@@ -213,7 +244,7 @@ def do_logzip(data, name, sysname, w):
     inp = w / "input.log"; inp.write_bytes(data)
     z, _ = run([str(VENV / "python"), "-I", str(ROOT / "data/benchmarks/logcomp/logzip_run.py"), "--logzip", str(SRC["logzip"]),
                 "--logparser", str(SRC["logparser"]), "--system", sysname or "generic", "--input", str(inp), "--work", str(w),
-                "--out", str(w / "archive.bin")], w)
+                "--out", str(w / "archive.bin")] + (["--kernel", "lzma"] if TWEAK == "lzma" else []), w)
     a = (w / "archive.bin").stat().st_size
     return dict(zip_s=z, size=a, size_archive=a, unzip_s=None, back=None, unzip_note="the official code has no decompressor")
 
@@ -253,6 +284,9 @@ DO = dict(logreducer=do_logreducer, logshrink=do_logshrink, denum=do_denum, logz
           loglite_b=lambda *a: do_loglite(*a, variant="b"))
 
 
+TWEAK = ""
+
+
 def one(tool, name, data, set_id, scratch):
     with tempfile.TemporaryDirectory(dir=scratch) as d:
         try:
@@ -278,9 +312,16 @@ def main():
     ap.add_argument("--max-bytes", type=int, default=0)
     ap.add_argument("--tag", default="")
     ap.add_argument("--rate", action="store_true", help="the timing inputs (RATE_DOC): writes <set>[_<tag>]_rate.json")
+    ap.add_argument("--tweak", default="", help="a TWEAKS id for this tool (e.g. fix): writes <set>_<tweak>[_rate].json")
     a = ap.parse_args()
+    global TWEAK
+    TWEAK = a.tweak
+    if a.tweak:
+        assert (a.tool, a.tweak) in TWEAKS, f"unknown tweak {a.tweak} for {a.tool}: {[k for k in TWEAKS if k[0] == a.tool]}"
+        if a.tweak == "fix":
+            SRC[a.tool] = T / a.tool / "fix"
     rdir = "loglite" if a.tool.startswith("loglite") else a.tool
-    tag = "_".join(x for x in (a.tag, "b" if a.tool == "loglite_b" else "", "rate" if a.rate else "") if x)
+    tag = "_".join(x for x in (a.tweak, a.tag, "b" if a.tool == "loglite_b" else "", "rate" if a.rate else "") if x)
     out = ROOT / "data/benchmarks/results" / rdir / (f"{a.set}_{tag}.json" if tag else f"{a.set}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     scratch = Path(os.environ["CLAUDE_JOB_DIR"]) / "tmp" if os.environ.get("CLAUDE_JOB_DIR") else Path(f"/scratch/{os.environ['USER']}")
@@ -297,6 +338,12 @@ def main():
                hardware=f"{cpu}, {len(os.sched_getaffinity(0))} cores allotted, one input at a time", host=platform.node(), slurm_job=[job],
                timing="wall clock of the tool's zip / unzip commands per input (process start included)",
                files={})
+    if a.tweak:
+        res.update(tweak=a.tweak, note=TWEAKS[(a.tool, a.tweak)])
+        if a.tweak == "fix":
+            res["code"] += f" + data/benchmarks/logcomp/{a.tool}_lossless.patch (tree {SRC[a.tool]})"
+        if a.tool == "logzip" and a.tweak == "lzma":
+            res["method"] = "Logzip (ASE '19), level 3, lzma"
     if a.tool == "logzip":
         res["timing"] += "; zip includes Drain template extraction"
     if out.exists():

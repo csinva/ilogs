@@ -1,0 +1,647 @@
+{
+ "rule": "32-token window hashes sampled 1/16 (eval_overlap.fingerprints); rare = in <= 20 scanned docs of a source",
+ "panel_sample": "manifest.json loghub items (texts the panel scores)",
+ "sources": {
+  "clp_elasticsearch": {
+   "new_in_v6": false,
+   "train_docs": 126,
+   "train_tokens": 2817645440,
+   "scanned_docs": 45,
+   "scanned_tokens": 1011974861
+  },
+  "clp_cockroachdb": {
+   "new_in_v6": false,
+   "train_docs": 129,
+   "train_tokens": 3912233632,
+   "scanned_docs": 33,
+   "scanned_tokens": 1000285101
+  },
+  "clp_spark_events": {
+   "new_in_v6": false,
+   "train_docs": 6465,
+   "train_tokens": 661609251,
+   "scanned_docs": 6465,
+   "scanned_tokens": 661609251
+  },
+  "anomod": {
+   "new_in_v6": false,
+   "train_docs": 24253,
+   "train_tokens": 1177620688,
+   "scanned_docs": 21282,
+   "scanned_tokens": 1004015663
+  },
+  "rcaeval": {
+   "new_in_v6": false,
+   "train_docs": 160367220,
+   "train_tokens": 24606141819,
+   "scanned_docs": 6517376,
+   "scanned_tokens": 1000000132
+  },
+  "trainticket_anomalies": {
+   "new_in_v6": false,
+   "train_docs": 526,
+   "train_tokens": 418824061,
+   "scanned_docs": 526,
+   "scanned_tokens": 418824061
+  },
+  "lo2v2_logs": {
+   "new_in_v6": false,
+   "train_docs": 24301,
+   "train_tokens": 3703653436,
+   "scanned_docs": 6519,
+   "scanned_tokens": 1000030383
+  },
+  "otel_demo": {
+   "new_in_v6": false,
+   "train_docs": 872501,
+   "train_tokens": 505898157,
+   "scanned_docs": 872501,
+   "scanned_tokens": 505898157
+  },
+  "logchunks": {
+   "new_in_v6": false,
+   "train_docs": 851,
+   "train_tokens": 68892333,
+   "scanned_docs": 851,
+   "scanned_tokens": 68892333
+  },
+  "edr_telemetry": {
+   "new_in_v6": false,
+   "train_docs": 11,
+   "train_tokens": 28535047,
+   "scanned_docs": 11,
+   "scanned_tokens": 28535047
+  },
+  "webserver_logs_id": {
+   "new_in_v6": false,
+   "train_docs": 17,
+   "train_tokens": 61189873,
+   "scanned_docs": 17,
+   "scanned_tokens": 61189873
+  },
+  "azure_sentinel_samples": {
+   "new_in_v6": false,
+   "train_docs": 1983,
+   "train_tokens": 197628011,
+   "scanned_docs": 1983,
+   "scanned_tokens": 197628011
+  },
+  "freellms_honeypot": {
+   "new_in_v6": false,
+   "train_docs": 837,
+   "train_tokens": 22864470859,
+   "scanned_docs": 40,
+   "scanned_tokens": 1027476236
+  },
+  "clp_openstack": {
+   "new_in_v6": false,
+   "train_docs": 700,
+   "train_tokens": 983336650,
+   "scanned_docs": 700,
+   "scanned_tokens": 983336650
+  },
+  "pkgforge_logs": {
+   "new_in_v6": false,
+   "train_docs": 2855,
+   "train_tokens": 1007371812,
+   "scanned_docs": 2838,
+   "scanned_tokens": 1000509502
+  },
+  "witfoo_syslog": {
+   "new_in_v6": false,
+   "train_docs": 151470,
+   "train_tokens": 127242778,
+   "scanned_docs": 151470,
+   "scanned_tokens": 127242778
+  },
+  "beats_fixtures": {
+   "new_in_v6": false,
+   "train_docs": 147,
+   "train_tokens": 1441922,
+   "scanned_docs": 147,
+   "scanned_tokens": 1441922
+  },
+  "clp_mongodb": {
+   "new_in_v6": true,
+   "train_docs": 260,
+   "train_tokens": 398069551,
+   "scanned_docs": 260,
+   "scanned_tokens": 398069551
+  },
+  "secrepo_logs": {
+   "new_in_v6": true,
+   "train_docs": 45,
+   "train_tokens": 1876006325,
+   "scanned_docs": 45,
+   "scanned_tokens": 1876006325
+  },
+  "splunk_attack_data": {
+   "new_in_v6": true,
+   "train_docs": 633,
+   "train_tokens": 124805612,
+   "scanned_docs": 633,
+   "scanned_tokens": 124805612
+  }
+ },
+ "by_system": {
+  "Apache": {
+   "fingerprints": 7768,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "BGL": {
+   "fingerprints": 6727,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "Hadoop": {
+   "fingerprints": 6485,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "HDFS": {
+   "fingerprints": 11287,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "HealthApp": {
+   "fingerprints": 10808,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "HPC": {
+   "fingerprints": 12505,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "Linux": {
+   "fingerprints": 8769,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "Mac": {
+   "fingerprints": 6072,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "OpenSSH": {
+   "fingerprints": 9784,
+   "by_source": {
+    "webserver_logs_id": {
+     "hashes": 187,
+     "rare": 187,
+     "share": 0.01911
+    }
+   },
+   "any_share": 0.01911,
+   "rare_share": 0.01911
+  },
+  "OpenStack": {
+   "fingerprints": 7122,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "Proxifier": {
+   "fingerprints": 4834,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "Spark": {
+   "fingerprints": 7449,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "Thunderbird": {
+   "fingerprints": 8900,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "Zookeeper": {
+   "fingerprints": 5784,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  },
+  "clp_hadoop_part1": {
+   "fingerprints": 18193,
+   "by_source": {},
+   "any_share": 0.0,
+   "rare_share": 0.0
+  }
+ },
+ "ssh_patterns": {
+  "clp_elasticsearch": {
+   "parquet_rows": 128,
+   "rows_scanned": 45,
+   "text_bytes_scanned": 3019873027,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 2863148399
+  },
+  "clp_cockroachdb": {
+   "parquet_rows": 129,
+   "rows_scanned": 48,
+   "text_bytes_scanned": 3249803426,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 3912233632
+  },
+  "clp_spark_events": {
+   "parquet_rows": 6505,
+   "rows_scanned": 6505,
+   "text_bytes_scanned": 2125803709,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 665589770
+  },
+  "anomod": {
+   "parquet_rows": 24396,
+   "rows_scanned": 24396,
+   "text_bytes_scanned": 2989075603,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 1358646744
+  },
+  "rcaeval": {
+   "parquet_rows": 161363465,
+   "rows_scanned": 6562915,
+   "text_bytes_scanned": 3511493746,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 24775426286
+  },
+  "trainticket_anomalies": {
+   "parquet_rows": 551,
+   "rows_scanned": 551,
+   "text_bytes_scanned": 1466685947,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 700879116
+  },
+  "lo2v2_logs": {
+   "parquet_rows": 24407,
+   "rows_scanned": 8898,
+   "text_bytes_scanned": 3221809002,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 3717790715
+  },
+  "otel_demo": {
+   "parquet_rows": 876891,
+   "rows_scanned": 876891,
+   "text_bytes_scanned": 1491198280,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 508437134
+  },
+  "logchunks": {
+   "parquet_rows": 882,
+   "rows_scanned": 882,
+   "text_bytes_scanned": 186165572,
+   "docs_with_match": 10,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 142,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 3371561,
+   "matched_tokens_est": 1347916,
+   "source_tokens": 74426326
+  },
+  "edr_telemetry": {
+   "parquet_rows": 11,
+   "rows_scanned": 11,
+   "text_bytes_scanned": 268878210,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 28535047
+  },
+  "webserver_logs_id": {
+   "parquet_rows": 20,
+   "rows_scanned": 20,
+   "text_bytes_scanned": 162092721,
+   "docs_with_match": 5,
+   "pattern_counts": {
+    "sshd[": 727680,
+    "sshd:": 249708,
+    "Failed password": 219354,
+    "Accepted publickey": 5,
+    "Accepted password": 31,
+    "Invalid user": 31426,
+    "pam_unix(sshd": 249707,
+    "Received disconnect from": 5718,
+    "authentication failure": 218177
+   },
+   "matched_line_bytes": 89476239,
+   "matched_tokens_est": 44473810,
+   "source_tokens": 80567545
+  },
+  "azure_sentinel_samples": {
+   "parquet_rows": 1999,
+   "rows_scanned": 1999,
+   "text_bytes_scanned": 518524995,
+   "docs_with_match": 17,
+   "pattern_counts": {
+    "sshd[": 5,
+    "sshd:": 5,
+    "Failed password": 31,
+    "Accepted publickey": 7,
+    "Accepted password": 12,
+    "Invalid user": 62,
+    "pam_unix(sshd": 3,
+    "Received disconnect from": 0,
+    "authentication failure": 22
+   },
+   "matched_line_bytes": 36346,
+   "matched_tokens_est": 16017,
+   "source_tokens": 222824214
+  },
+  "freellms_honeypot": {
+   "parquet_rows": 852,
+   "rows_scanned": 50,
+   "text_bytes_scanned": 3273052967,
+   "docs_with_match": 12,
+   "pattern_counts": {
+    "sshd[": 322,
+    "sshd:": 208,
+    "Failed password": 1,
+    "Accepted publickey": 105,
+    "Accepted password": 0,
+    "Invalid user": 274,
+    "pam_unix(sshd": 208,
+    "Received disconnect from": 101,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 153103,
+   "matched_tokens_est": 70713,
+   "source_tokens": 23223084471
+  },
+  "clp_openstack": {
+   "parquet_rows": 711,
+   "rows_scanned": 711,
+   "text_bytes_scanned": 2202043940,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 992576441
+  },
+  "pkgforge_logs": {
+   "parquet_rows": 2866,
+   "rows_scanned": 2866,
+   "text_bytes_scanned": 1805416475,
+   "docs_with_match": 1,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 1,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 95,
+   "matched_tokens_est": 53,
+   "source_tokens": 1011023371
+  },
+  "witfoo_syslog": {
+   "parquet_rows": 155190,
+   "rows_scanned": 155190,
+   "text_bytes_scanned": 336655736,
+   "docs_with_match": 6000,
+   "pattern_counts": {
+    "sshd[": 8000,
+    "sshd:": 4000,
+    "Failed password": 472,
+    "Accepted publickey": 740,
+    "Accepted password": 756,
+    "Invalid user": 0,
+    "pam_unix(sshd": 4000,
+    "Received disconnect from": 1384,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 4241081,
+   "matched_tokens_est": 1652195,
+   "source_tokens": 130848535
+  },
+  "beats_fixtures": {
+   "parquet_rows": 147,
+   "rows_scanned": 147,
+   "text_bytes_scanned": 3529994,
+   "docs_with_match": 2,
+   "pattern_counts": {
+    "sshd[": 212,
+    "sshd:": 24,
+    "Failed password": 1,
+    "Accepted publickey": 14,
+    "Accepted password": 1,
+    "Invalid user": 1,
+    "pam_unix(sshd": 24,
+    "Received disconnect from": 8,
+    "authentication failure": 1
+   },
+   "matched_line_bytes": 18128,
+   "matched_tokens_est": 7412,
+   "source_tokens": 1441922
+  },
+  "clp_mongodb": {
+   "parquet_rows": 260,
+   "rows_scanned": 260,
+   "text_bytes_scanned": 1090439252,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 398069551
+  },
+  "secrepo_logs": {
+   "parquet_rows": 45,
+   "rows_scanned": 45,
+   "text_bytes_scanned": 2531204567,
+   "docs_with_match": 0,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 0,
+    "Accepted publickey": 0,
+    "Accepted password": 0,
+    "Invalid user": 0,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 0,
+   "matched_tokens_est": 0,
+   "source_tokens": 1876006325
+  },
+  "splunk_attack_data": {
+   "parquet_rows": 694,
+   "rows_scanned": 694,
+   "text_bytes_scanned": 297973277,
+   "docs_with_match": 3,
+   "pattern_counts": {
+    "sshd[": 0,
+    "sshd:": 0,
+    "Failed password": 1,
+    "Accepted publickey": 0,
+    "Accepted password": 1,
+    "Invalid user": 183,
+    "pam_unix(sshd": 0,
+    "Received disconnect from": 0,
+    "authentication failure": 0
+   },
+   "matched_line_bytes": 218890,
+   "matched_tokens_est": 109377,
+   "source_tokens": 147031471
+  }
+ },
+ "seconds": 603
+}
