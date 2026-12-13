@@ -531,6 +531,12 @@ kernel void attn(device const long* Q [[buffer(0)]], device const char* Kc [[buf
     O[b * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -r : r;
 }
 
+// HTHR weight of a column with t = a[j] hm[j]: tab[17407] at or below the row's threshold, else the int-v3 logit's weight
+inline long wthr_v3(long t, long Tthr, long T17, device const long* tab, long M, long hr, long hs) {
+    if (t <= Tthr) return T17;
+    return tab[lmin(M - lclamp(requant(t * hr, hs), -(1L << 30), 1L << 30), 17407L)];
+}
+
 // v20 n-gram mixture CDF value of the first jq columns (main ngram_mix._qm): A = ((P_{jq-1} >> k) Bq) // Cs,
 // Q' = A - ((A Lm) >> 16) + 2 jq + [jq > dd] Rm, Q'(0) = 0; Lm = 0 is the plain int-v2 cdf
 inline long qmix_v20(long Pm1, long jq, long k, long Bq, long Cs, long Lm, long dd, long Rm) {
@@ -566,11 +572,34 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
     const bool vmk = prm[7] != 0;
 #define LOGIT(j) (v3 ? ((vmk && vm[j] == 0) ? -(1L << 30) : lclamp(requant((long)a[j] * hm[j] * hr, hs_), -(1L << 30), 1L << 30)) : fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]))
     const long per = (V + 1023) / 1024, j0 = tid * per, j1 = lmin(V, j0 + per);
-    long mx = -(1L << 62);
-    for (long j = j0; j < j1; j++) mx = lmax(mx, LOGIT(j));
-    const long M = tg_max<1024>(mx, red, sg, ln);
+#if defined(HTHR)
+    // HTHR (same integers): the int-v3 logit is lclamp(requant(t hr, hs_)) with t = a[j] hm[j], monotone in t for hr > 0
+    // (requant = floor division, lclamp monotone): M from the row max of t; columns with t <= Tthr (the largest t whose logit
+    // is <= M - 17407) have weight tab[17407] without requant / clamp / table load.
+    const bool thr = v3 && !vmk && hr > 0 && hs_ <= 30 && hs_ >= -30;
+#else
+    const bool thr = false;
+#endif
+    long M, Tthr = -(1L << 62);
+    if (thr) {
+        long tm = -(1L << 62);
+        for (long j = j0; j < j1; j++) tm = lmax(tm, (long)a[j] * hm[j]);
+        const long TM = tg_max<1024>(tm, red, sg, ln);
+        M = lclamp(requant(TM * hr, hs_), -(1L << 30), 1L << 30);
+        const long Y = M - 17407;
+        if (Y >= -(1L << 30)) {                             // largest p = t hr with requant(p, hs_) <= Y (then lclamp <= Y too)
+            const long Pt = hs_ > 0 ? ((Y + 1) << hs_) - (1L << (hs_ - 1)) - 1 : (hs_ == 0 ? Y : fshr(Y, -hs_));
+            Tthr = Pt >= 0 ? Pt / hr : -((-Pt + hr - 1) / hr);   // floor(Pt / hr)
+        }
+    } else {
+        long mx = -(1L << 62);
+        for (long j = j0; j < j1; j++) mx = lmax(mx, LOGIT(j));
+        M = tg_max<1024>(mx, red, sg, ln);
+    }
+    const long T17 = tab[17407];
+#define WJ(j) (thr ? wthr_v3((long)a[j] * hm[j], Tthr, T17, tab, M, hr, hs_) : tab[lmin(M - LOGIT(j), 17407L)])
     long loc = 0;
-    for (long j = j0; j < j1; j++) loc += tab[lmin(M - LOGIT(j), 17407L)];
+    for (long j = j0; j < j1; j++) loc += WJ(j);
     scan[tid] = loc;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     for (uint o = 1; o < 1024; o <<= 1) {                 // inclusive scan (Hillis-Steele)
@@ -606,7 +635,7 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
         if (run)
 #endif
         for (long j = j0; j < j1; j++) {                    // index j holds w_j; cdf(j + 1) uses P_j
-            P += tab[lmin(M - LOGIT(j), 17407L)];
+            P += WJ(j);
             const long jj = j + 1;
             cnt += QLE(P, jj, b) ? 1 : 0;
         }
@@ -620,7 +649,7 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
     if (j0 <= s && s - 1 < j1)                              // only the threads whose range holds s - 1 or s
 #endif
     for (long j = j0; j < j1; j++) {
-        P += tab[lmin(M - LOGIT(j), 17407L)];
+        P += WJ(j);
         if (j == s - 1) found[0] = P;
         if (j == s) found[1] = P;
     }
@@ -631,6 +660,7 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
         out[row * 3] = s; out[row * 3 + 1] = lo; out[row * 3 + 2] = hi;
     }
 }
+#undef WJ
 #undef QLE
 #undef QMIX
 #undef LOGIT
@@ -2835,6 +2865,8 @@ def lib(hk=8, shape=SHAPE0, dblk=0, mpp8=False):
             pre += f"#define DBLK {dblk}\n"
         if HSKIP:
             pre += "#define HSKIP 1\n"
+        if HTHR:
+            pre += "#define HTHR 1\n"
         if QKVI:
             pre += "#define QKVI 1\n"
         if ATTI:
@@ -2903,6 +2935,7 @@ MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as in
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
 QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
 NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
+HTHR = int(os.environ.get("IV_HTHR", "0"))            # head_cdf: logit max / far-below-max weights from t = a hm with one threshold per row (same integers; experiment)
 HSKIP = int(os.environ.get("IV_HSKIP", "1"))          # head_cdf: count / found loops only where the monotone test can change (same integers)
 REGN = int(os.environ.get("IV_REGN", "0"))            # register-resident res_norm8 / res_norm8b norms (same arithmetic), 0 = the device-memory loops
 PROF = int(os.environ.get("IV_PROF", "0"))            # profile every PROF-th step: sync + wall time per phase (self.prof), 0 = off

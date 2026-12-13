@@ -394,8 +394,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
 
             def _run():
                 x_ = e.step_rows(tt, tsl, tp, c)
-                e.head_cdf(x_, key, 1, rows=rsel).cpu()
-                e.head_cdf(None, bs, 0, rows=rsel2).cpu()
+                e.head_cdf(x_, key, 1, rows=rsel, dl=dl1).cpu()
+                e.head_cdf(None, bs, 0, rows=rsel2, dl=dl2).cpu()
             step_replay.replay(e, _run, len(rt), int(sum(cnt)) + len(ids), steps)
         if WATCH is not None and WATCH in act and len(act[WATCH]["toks"]) <= 40:
             k = ids.index(WATCH); b0 = base[k]; nr = nrow[k]
