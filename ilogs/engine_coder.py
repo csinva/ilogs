@@ -931,6 +931,8 @@ class EngineCoder(vc.VllmCoder):
             D = ad.pick(R) if ad else self.spec
             fresh = (("gate", R, self._small) if self.gate_k and FRESH_KEY else ("spec", R, D)) not in self._graphs
             if fresh:
+                if cfut is not None:  # ILOGS_CPU_THREAD: the helper's CUDA calls (event wait, pinned alloc) must not run during the capture
+                    cfut.result()
                 torch.cuda.synchronize(); tc = time.time()
             gr = self._graph_gate(R, g, st, dr) if self.gate_k else self._graph_spec(R, g, st, dr, D)
             if fresh:

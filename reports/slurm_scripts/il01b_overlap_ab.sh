@@ -27,8 +27,10 @@ TAGS=(); for a in "${AR[@]}"; do TAGS+=("${a%%=*}"); done
 REV=(); for ((i=${#TAGS[@]}-1; i>=0; i--)); do REV+=("${TAGS[$i]}"); done
 envof() { for a in "${AR[@]}"; do [ "${a%%=*}" = "$1" ] && echo "${a#*=}" | tr ',' ' '; done; }
 # run TAG SET MB [TAGPREFIX]
+mkdir -p runlogs; echo "full run logs: $PWD/runlogs"
 run() { ( export GB_TAG=${4:-}ov-$1; for kv in $(envof $1); do export "$kv"; done
-          $PY $B $2 $3 48/128/mk --no-base 2>&1 | grep -E '^\{|Error|error|Traceback' | cut -c1-400 ) || echo "FAILED $1 $2"; }
+          lg=runlogs/${4:-}$1_$2_$3_s${GB_SEGMENT}_$(date +%s).log
+          $PY $B $2 $3 48/128/mk --no-base > $lg 2>&1; grep -E '^\{|Error|error|Traceback' $lg | cut -c1-400 ) || echo "FAILED $1 $2"; }
 echo "start $(TZ=America/New_York date) on $(hostname) ARMS=$ARMS SEGS=$SEGS"; nvidia-smi --query-gpu=name --format=csv,noheader | head -1
 for SEG in $SEGS; do
   export GB_SEGMENT=$SEG
