@@ -24,3 +24,15 @@ Threadgroup notes: norm/gu/req8 already coalesced; Hillis-Steele scan -> simd pr
 
 Queue picked (exactness first, then): E0 v20 baseline profile; E1 HTHR (item 1); E2 head-call plumbing (item 2);
 E3 IV_GRING=1 (item 4); E4 FUSEDOWN on v20 (item 6); E5 X16 drop (item 7); E6 head2 scan reuse (item 3).
+
+## Round 2 (after the measured v20 profile, 2026-12-13)
+Measured: 528 rows/step (1.4 per slot), 22.6 ms/step; de-biased shares (Fable, equal per-mark sync overhead assumed):
+layer GEMMs 25%, attention 23%, head 17%, res_norm 13%, qkv_post 11%, gu_silu 8%. What paid so far: structure (FUSEDOWN
+-4.3%, MPPTN 64 -6%) over arithmetic narrowing (HTHR -0.9%). Re-ranked:
+1. MPP GEMM tile order, M fastest (IV_MFAST): consecutive threadgroups reuse one W slice from cache (9 row bands at 530 rows
+   re-read W 9x today). 0 to -8%; exact (tile permutation).
+2. Host encode 2.72 ms/step (~122 dispatches): cached per-layer call plan, R out of prm, merge embed8+norm8. -3 to -6%.
+3. Attention: bandwidth floor check, then fewer barriers (18 -> ~10), uint32 final divide, put_o shortcut. -1 to -3%.
+4. int32 MPP outputs + one K run for o + narrow gemm_out under static norms. -1 to -3%.
+5. gate/up SiLU fused into the gu GEMM epilogue (W rows permuted); -2% to +2%, may lose.
+Not worth it: res_norm in the o epilogue (row max spans 16 tiles), grouped ring attention, head scan reuse.

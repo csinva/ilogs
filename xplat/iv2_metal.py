@@ -2833,7 +2833,7 @@ def mpp_lib():
     """The neural-accelerator GEMM library (Metal 4 MetalPerformancePrimitives), or None where it does not compile."""
     if not _MPP:
         try:
-            _MPP.append(torch.mps.compile_shader(MPP_SRC.replace("MPPTN", str(MPPTN))))
+            _MPP.append(torch.mps.compile_shader((MPP_SRC.replace("m0 = tg.y * 64, n0 = tg.x * MPPTN", "m0 = tg.x * 64, n0 = tg.y * MPPTN") if MFAST else MPP_SRC).replace("MPPTN", str(MPPTN))))
         except Exception as ex:                         # older macOS / Metal: the fp16 tile GEMMs
             print("IV_MPP8: MetalPerformancePrimitives unavailable, fp16 tiles:", str(ex).splitlines()[0][:200], flush=True)
             _MPP.append(None)
@@ -2930,6 +2930,15 @@ WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per k
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
 FUSEDOWN = int(os.environ.get("IV_FUSEDOWN", "1"))     # MPP8 + block-scaled D8: down GEMM and block sum fused (mpp_i8b -> int64 P)
+MFAST = int(os.environ.get("IV_MFAST", "0"))          # MPP GEMMs: row tiles fastest in the grid, so consecutive threadgroups share one weight slice in cache (same integers; experiment)
+
+
+def _mgrid(N, M, z):
+    """MPP GEMM grid (threads; 128 per threadgroup): x = N tiles, y = M tiles; IV_MFAST swaps them (the kernels swap too)."""
+    nt, mt = -(-N // MPPTN), -(-M // 64)
+    return [mt * 128, nt, z] if MFAST else [nt * 128, mt, z]
+
+
 MPPTN = int(os.environ.get("IV_MPPTN", "64"))         # MPP tile width (64 x MPPTN; t167 sweep: 64 x 64 about 9% faster than 64 x 32 at M = 490)
 MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as int8 x int8 -> int32 on the neural accelerators (exact)
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
@@ -3094,7 +3103,7 @@ class IV2Metal:
             ks = -(-K // KC)
             C = self._buf(key + ".C", (ks, B, N), torch.float32)
             self._mppk.mpp_i8(X.view(-1).view(torch.int8)[:B * K], self._w8(lin), C, prm((B, N, K, KC), self.dev),
-                              threads=[-(-N // MPPTN) * 128, -(-B // 64), ks], group_size=[128, 1, 1])
+                              threads=_mgrid(N, B, ks), group_size=[128, 1, 1])
             return C, ks
         if A is None or not X.is_contiguous():
             A = self._buf(key + ".A", (B, K), torch.float16)
@@ -3286,7 +3295,7 @@ class IV2Metal:
             C = self._buf("hacc16p", (1, B, Np), torch.float32)
             if self._mpp8 and tw and B > GEMV_MAX and Xh.is_contiguous():
                 self._mppk.mpp_i8(Xh.view(-1).view(torch.int8)[:B * self.dm], pk["w8"], C, prm((B, Np, self.dm, 1024), self.dev),
-                                  threads=[-(-Np // MPPTN) * 128, -(-B // 64), 1], group_size=[128, 1, 1])
+                                  threads=_mgrid(Np, B, 1), group_size=[128, 1, 1])
             elif B <= GEMV_MAX:
                 self.lib0.gemv8(A, pk["w8"], C, prm((B, Np, self.dm), self.dev), threads=Np // 16 * 128, group_size=128)
             else:
@@ -3525,7 +3534,7 @@ class IV2Metal:
                 lin = p["down"]
                 acc = self._buf("Pdown", (R, lin.N), torch.int64)
                 self._mppk.mpp_i8b(D.view(-1).view(torch.int8)[:R * lin.K], self._w8(lin), acc, Eb, prm((R, lin.N, lin.K, self.dblk), dev),
-                                   threads=[-(-lin.N // MPPTN) * 128, -(-R // 64), 1], group_size=[128, 1, 1])
+                                   threads=_mgrid(lin.N, R, 1), group_size=[128, 1, 1])
                 kc = lin.K // self.dblk
             else:
                 acc, kc = self._gemm(p["down"], D, R, "adown", self.dblk)
