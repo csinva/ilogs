@@ -1234,6 +1234,10 @@ for _n, _m, _i in (("s22500", "merged_step22500", "v6_13l_step22500"), ("s30000"
     VERSIONS[f"ilogs-gpu-v21-cand-{_n}"] = dict(
         VERSIONS["ilogs-gpu-v20.2"], model=f"/data20/chandan.singh/runs/lp03_ft/v6_13l/{_m}",
         coder=dict(VERSIONS["ilogs-gpu-v20.2"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_i}/model.safetensors"))
+# v20.2-nomix (2026-12-13, type panel agent; research arm, not a release): ilogs-gpu-v20.2 with the n-gram draft mixture off
+# (archive nmix None: no version-7 wrapper), everything else equal, for the mixture on / off check of
+# data/benchmarks/results/fable_overfit_critique.md Sec. 2 (data/benchmarks/type_panel/bench.py).
+VERSIONS["ilogs-gpu-v20.2-nomix"] = dict(VERSIONS["ilogs-gpu-v20.2"], archive=dict(VERSIONS["ilogs-gpu-v20.2"]["archive"], nmix=None))
 
 
 def build(name, model_path=None):
