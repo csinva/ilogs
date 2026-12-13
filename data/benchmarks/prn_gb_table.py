@@ -14,8 +14,9 @@ NMIX, R128, R2, R3 = "--nmix" in sys.argv, "--r128" in sys.argv, "--r2" in sys.a
 # --r3: ilogs-gpu-v20 (= ilogs-gpu-v20-p13lr4-cand with a 16K default; the bench sets the segment) at 512 / 1K / 32K against
 # v19.11; 32K takes its steady rate from 4K (gb_points), i.e. from the round-2 4K job 2679809 (its p13lr4 rows count as v20;
 # its v19.11 rows give the control's 32K steady rate)
-R2 = R2 or R3
-VERS = {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20": "P13lr4"} if R3 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p12lr4-cand": "P12lr4", "ilogs-gpu-v20-p13lr4-cand": "P13lr4"} if R2 else ({"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p13-nmix-cand": "P13+nmix", "ilogs-gpu-v20-p12-nmix-cand": "P12+nmix"} if NMIX else
+V21 = "--v21" in sys.argv  # v21 candidates (v6-13L heal at 22.5K / 30K steps) against a same-job ilogs-gpu-v20.2
+R2 = R2 or R3 or V21
+VERS = {"ilogs-gpu-v20.2": "v20.2", "ilogs-gpu-v21-cand-s22500": "v21s22500", "ilogs-gpu-v21-cand-s30000": "v21s30000"} if V21 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20": "P13lr4"} if R3 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p12lr4-cand": "P12lr4", "ilogs-gpu-v20-p13lr4-cand": "P13lr4"} if R2 else ({"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p13-nmix-cand": "P13+nmix", "ilogs-gpu-v20-p12-nmix-cand": "P12+nmix"} if NMIX else
         {"ilogs-gpu-v19.10": "v19.10", "ilogs-gpu-v20-p13-cand": "P13", "ilogs-gpu-v20-p12-cand": "P12"})
 jobs = {a for a in sys.argv[1:] if not a.startswith("--")}
 def _rows(f):  # skip a line another running job is still writing
@@ -89,10 +90,30 @@ for seg in sorted({s for _, s in res if not (R3 and s in (2048, 4096, 8192, 1638
             line += f" ({100 * (r / r0 - 1):+5.2f}%) {z:6.2f} ({100 * (z / z0 - 1):+5.1f}%) {u:6.2f} ({100 * (u / u0 - 1):+5.1f}%) {J:6.2f} ({J - J0:+5.2f})"
         else:
             line += f" {'':9} {z:6.2f} {'':9} {u:6.2f} {'':9} {J:6.2f} {'':8}"
-        v10 = next((o for o in V10 if o["segment"] == seg and o["model"] == "v19.10"), None) if R2 else None
+        v10 = next((o for o in V10 if o["segment"] == seg and o["model"] == "v19.10"), None) if R2 and not V21 else None
         if v10:  # round 2: also against v19.10 (prn_gb_table_r128.json, jobs 2679290-93 + 2679317)
             line += f" | v19.10: {100 * (r / v10['ratio'] - 1):+5.2f}% J {J - v10['J']:+5.2f}"
         print(line + f" {ok}  ({'/'.join(f'{a[1]:.2f}' for a in x)}; {'/'.join(f'{a[2]:.2f}' for a in x)})")
         out.append(dict(model=name, segment=seg, ratio=r, zip_min=z, unzip_min=u, J=J, exact=ok, reps=[a[:4] for a in x],
                         parts=x[-1][4]))  # parts: {part: [ratio, zip s/GB, unzip s/GB, exact]} as gb_points returns (Fig. 2a)
-Path(f"data/benchmarks/results/v15_gb/prn_gb_table{'_r3_v20' if R3 else '_r2' if R2 else ''}{'_nmix' if NMIX else ''}{'_r128' if R128 and not R3 else ''}.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out), indent=1))
+if V21:  # one candidate per call (each with its own same-job v20.2 control): merge into the file, keyed by candidate
+    HELD = ("xcode", "xmultiling", "t1_loghub", "rate_loghub")
+    cand = next(n for v, n in VERS.items() if n != "v20.2" and any(r["version"] == v for r in mine))
+    held = [dict(model=VERS[r["version"]], set=r["set"], segment=r["segment"], ratio=r["ratio"], zip_s=r["zip_s"], unzip_s=r["unzip_s"],
+                 roundtrip=r["roundtrip"], sha=r["sha"], job=r["job"], **({"control_for": cand} if VERS[r["version"]] == "v20.2" else {}))
+            for r in mine if r["set"] in HELD and " [" not in r["arm"]]
+    for o in out:
+        if o["model"] == "v20.2":
+            o["control_for"] = cand
+    f = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21.json")
+    old = json.loads(f.read_text()) if f.exists() else dict(jobs={}, rows=[], heldout=[])
+    mine_ = lambda o: o["model"] == cand or o.get("control_for") == cand  # noqa: E731
+    old["jobs"][cand] = sorted(jobs)
+    old["rows"] = [o for o in old["rows"] if not mine_(o)] + out
+    old["heldout"] = [o for o in old["heldout"] if not mine_(o)] + held
+    f.write_text(json.dumps(old, indent=1))
+    print(f"{'model':10} {'set':12} {'seg':>6} {'ratio':>8} {'zip s':>7} {'unzip s':>8} rt  sha")
+    for h in sorted(held, key=lambda h: (h["segment"], h["set"], h["model"] != "v20.2")):
+        print(f"{h['model']:10} {h['set']:12} {h['segment']:>6} {h['ratio']:8.3f} {h['zip_s']:7.1f} {h['unzip_s']:8.1f} {h['roundtrip']} {h['sha']}")
+else:
+    Path(f"data/benchmarks/results/v15_gb/prn_gb_table{'_v21' if V21 else '_r3_v20' if R3 else '_r2' if R2 else ''}{'_nmix' if NMIX else ''}{'_r128' if R128 and not (R3 or V21) else ''}.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out), indent=1))
