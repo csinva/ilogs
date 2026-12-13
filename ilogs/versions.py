@@ -1234,6 +1234,11 @@ for _n, _m, _i in (("s22500", "merged_step22500", "v6_13l_step22500"), ("s30000"
     VERSIONS[f"ilogs-gpu-v21-cand-{_n}"] = dict(
         VERSIONS["ilogs-gpu-v20.2"], model=f"/data20/chandan.singh/runs/lp03_ft/v6_13l/{_m}",
         coder=dict(VERSIONS["ilogs-gpu-v20.2"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_i}/model.safetensors"))
+# w53: v6-13L 30K with its stored layer 5 (orig. 11) cut from window 117 to 53 (P13_lr4's window set
+# [53,117,53,512,53,53,53,53,53,1024,53,117,53], from the merged config / int meta) and healed 3K steps.
+VERSIONS["ilogs-gpu-v21-cand-w53"] = dict(
+    VERSIONS["ilogs-gpu-v20.2"], model="/data20/chandan.singh/runs/lp03_ft/v6_13l_w53/merged",
+    coder=dict(VERSIONS["ilogs-gpu-v20.2"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v6_13l_w53/model.safetensors"))
 # v20.2-nomix (2026-12-13, type panel agent; research arm, not a release): ilogs-gpu-v20.2 with the n-gram draft mixture off
 # (archive nmix None: no version-7 wrapper), everything else equal, for the mixture on / off check of
 # data/benchmarks/results/fable_overfit_critique.md Sec. 2 (data/benchmarks/type_panel/bench.py).

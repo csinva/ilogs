@@ -16,7 +16,7 @@ NMIX, R128, R2, R3 = "--nmix" in sys.argv, "--r128" in sys.argv, "--r2" in sys.a
 # its v19.11 rows give the control's 32K steady rate)
 V21 = "--v21" in sys.argv  # v21 candidates (v6-13L heal at 22.5K / 30K steps) against a same-job ilogs-gpu-v20.2
 R2 = R2 or R3 or V21
-VERS = {"ilogs-gpu-v20.2": "v20.2", "ilogs-gpu-v21-cand-s22500": "v21s22500", "ilogs-gpu-v21-cand-s30000": "v21s30000"} if V21 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20": "P13lr4"} if R3 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p12lr4-cand": "P12lr4", "ilogs-gpu-v20-p13lr4-cand": "P13lr4"} if R2 else ({"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p13-nmix-cand": "P13+nmix", "ilogs-gpu-v20-p12-nmix-cand": "P12+nmix"} if NMIX else
+VERS = {"ilogs-gpu-v20.2": "v20.2", "ilogs-gpu-v21-cand-s22500": "v21s22500", "ilogs-gpu-v21-cand-s30000": "v21s30000", "ilogs-gpu-v21-cand-w53": "v21w53"} if V21 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20": "P13lr4"} if R3 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p12lr4-cand": "P12lr4", "ilogs-gpu-v20-p13lr4-cand": "P13lr4"} if R2 else ({"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p13-nmix-cand": "P13+nmix", "ilogs-gpu-v20-p12-nmix-cand": "P12+nmix"} if NMIX else
         {"ilogs-gpu-v19.10": "v19.10", "ilogs-gpu-v20-p13-cand": "P13", "ilogs-gpu-v20-p12-cand": "P12"})
 jobs = {a for a in sys.argv[1:] if not a.startswith("--")}
 def _rows(f):  # skip a line another running job is still writing
