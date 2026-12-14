@@ -133,6 +133,33 @@ inline long tgi_sum(int v, threadgroup long* red, uint sg, uint ln) {
     for (uint i = 0; i < 8; i++) r += red[i];
     return r;
 }
+#if defined(ATTP)
+// IV_ATTP: two 256-thread reductions sharing one barrier pair (red [16]); the same values as two tgi_max / tgi_sum calls
+inline void tgi_max2(int a, int b, threadgroup long* red, uint sg, uint ln, thread long& ra, thread long& rb) {
+    a = simd_max(a); b = simd_max(b);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) { red[sg] = a; red[8 + sg] = b; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    ra = red[0]; rb = red[8];
+    for (uint i = 1; i < 8; i++) { ra = lmax(ra, red[i]); rb = lmax(rb, red[8 + i]); }
+}
+inline void tgi_sum2(int a, int b, threadgroup long* red, uint sg, uint ln, thread long& ra, thread long& rb) {
+    a = simd_sum(a); b = simd_sum(b);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) { red[sg] = a; red[8 + sg] = b; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    ra = 0; rb = 0;
+    for (uint i = 0; i < 8; i++) { ra += red[i]; rb += red[8 + i]; }
+}
+// |Q| maxima of both q heads in one reduction: head = tid >> 7 = sg >> 2 (simdgroups 0-3: head 0, 4-7: head 1)
+inline void tgi_maxh(int v, threadgroup long* red, uint sg, uint ln, thread long& r0, thread long& r1) {
+    v = simd_max(v);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) red[sg] = v;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    r0 = lmax(lmax(red[0], red[1]), lmax(red[2], red[3])); r1 = lmax(lmax(red[4], red[5]), lmax(red[6], red[7]));
+}
+#endif
 
 // GEMM output element: the kc fp32 chunk partials (integers < 2^24) summed exactly, requant(p rs m, sh - rs0)
 inline long gemm_out(device const float* acc, long kc, long RN, long idx, long rs, long rs0, long m, long sh) {
@@ -1073,7 +1100,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup int q[2][128];
     threadgroup ushort P[2][1024];
     threadgroup long part[8][256];
-    threadgroup long red[8];
+    threadgroup long red[16];
     const long r = gid / NJ, j = gid % NJ, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long b = rslot[r], p = rpos[r];
@@ -1083,7 +1110,11 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     long sh0 = SH, sh1 = SH;
     if (prm[6]) {
         const long aq = qv < 0 ? -qv : qv;
-#if defined(ATTI)
+#if defined(ATTP) && defined(ATTI)
+        long qm0, qm1;
+        tgi_maxh((int)aq, red, sg, ln, qm0, qm1);
+        const long e0 = lmax(bitlen(qm0) - 7, 0L), e1 = lmax(bitlen(qm1) - 7, 0L);
+#elif defined(ATTI)
         const long e0 = lmax(bitlen(tgi_max((tid >> 7) ? 0 : (int)aq, red, sg, ln)) - 7, 0L);     // |Q| <= 16383
         const long e1 = lmax(bitlen(tgi_max((tid >> 7) ? (int)aq : 0, red, sg, ln)) - 7, 0L);
 #else
@@ -1144,7 +1175,12 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
         }
         if (TGS) { St[k] = s0; St[n + k] = s1; } else { Sr[k] = s0; Sr[nslot + k] = s1; }
     }
-#if defined(ATTI)
+#if defined(ATTP) && defined(ATTI)
+    long M0, M1;
+    tgi_max2(m0, m1, red, sg, ln, M0, M1);
+    const int M0i = (int)M0, M1i = (int)M1, sh0i = (int)sh0, sh1i = (int)sh1;
+    int lsum0 = 0, lsum1 = 0;
+#elif defined(ATTI)
     const long M0 = tgi_max(m0, red, sg, ln);
     const long M1 = tgi_max(m1, red, sg, ln);
     const int M0i = (int)M0, M1i = (int)M1, sh0i = (int)sh0, sh1i = (int)sh1;
@@ -1243,7 +1279,11 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup_barrier(mem_flags::mem_threadgroup);
     long acc = 0;                                            // thread: head g, column dcol: the 8 simdgroups summed
     for (int q = 0; q < 8; q++) acc += part[q][tid];
-#if defined(ATTI)
+#if defined(ATTP) && defined(ATTI)
+    long l0, l1;
+    tgi_sum2(lsum0, lsum1, red, sg, ln, l0, l1);
+    l0 = lmax(l0, 1L); l1 = lmax(l1, 1L);
+#elif defined(ATTI)
     const long l0 = lmax(tgi_sum(lsum0, red, sg, ln), 1L);         // sum over the row's keys < 2^31 (callers: n < 2^19)
     const long l1 = lmax(tgi_sum(lsum1, red, sg, ln), 1L);
 #else
@@ -2841,8 +2881,9 @@ kernel void mpp_i8b(device const int8_t* A [[buffer(0)]], device const int8_t* W
 // (exact: K 127^2 < 2^31) with the same descriptor (element i is the same (m, n) in both); then per element the integers of
 // gu_silub: g, u = gemm_out (requant(p rs m, sh - rs0)), v = clamp(silu_mul(g, u), +-(127 << ecap)) (|v| < 2^31: kept in the
 // gate tensor as int), the block's max |v| per row by threadgroup atomic max, e = max(bitlen - 7, 0), D8 = clamp(requant(v, e),
-// +-127) -> int8 X (the first M F bytes) + fp16 X16, e -> E [M, F / DB]. No fp32 [R, 2F] partials, no gu_silub pass.
-// prm {M, F, K, DB, ecap}; grid (F / DB * 128, ceil(M / 64), 1), 128 threads
+// +-127) -> int8 X (the first M F bytes) + fp16 X16 (only when p[5]: FUSEDOWN reads the int8 X alone), e -> E [M, F / DB].
+// No fp32 [R, 2F] partials, no gu_silub pass. Static norms (rs = 1, rs0 = 0) and |m| < 2^31: p m as one 32 x 32 -> 64 multiply
+// (mul + mulhi, the GO32 argument: |p| < K 127^2 < 2^31). prm {M, F, K, DB, ecap, write16}; grid (F / DB * 128, ceil(M / 64), 1), 128 threads
 inline long g_fshr(long x, long k) { return x >= 0 ? (x >> k) : -((-x + ((1L << k) - 1)) >> k); }
 inline long g_requant(long p, long s) { return s >= 0 ? g_fshr(p + (s > 0 ? (1L << (s - 1)) : 0L), s) : p * (1L << (-s)); }
 inline long g_lclamp(long v, long lo, long hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -2863,6 +2904,7 @@ kernel void mpp_i8gu(device const int8_t* A [[buffer(0)]], device const int8_t* 
                      uint3 tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]]) {
     const int M = (int)p[0], F = (int)p[1], K = (int)p[2], DB = (int)p[3];
     const long cap = 127L << p[4];
+    const bool w16 = p[5] != 0;
     const int blk = tg.x, n0 = blk * 128, m0 = tg.y * 64, mr = min(64, M - m0), NB = F / DB;
     threadgroup atomic_uint mx[64];
     if (tid < 64) atomic_store_explicit(&mx[tid], 0u, memory_order_relaxed);
@@ -2885,9 +2927,15 @@ kernel void mpp_i8gu(device const int8_t* A [[buffer(0)]], device const int8_t* 
             auto ix = cG.get_multidimensional_index(i);
             const int n = n0 + ix[0], m = m0 + ix[1];
             if (m < M) {
-                const long a = rs_i[m], a0 = rs0_i[m];
-                const long g = g_requant((long)cG[i] * a * mq[n], shq[n] - a0);
-                const long u = g_requant((long)cU[i] * a * mq[F + n], shq[F + n] - a0);
+                const long a = rs_i[m], a0 = rs0_i[m], mg = mq[n], mu = mq[F + n];
+                long pg, pu;
+                if (a == 1 && mg == (long)(int)mg && mu == (long)(int)mu) {
+                    const int gi = cG[i], ui = cU[i], mgi = (int)mg, mui = (int)mu;
+                    pg = (long)(((ulong)(uint)mulhi(gi, mgi) << 32) | (ulong)((uint)gi * (uint)mgi));
+                    pu = (long)(((ulong)(uint)mulhi(ui, mui) << 32) | (ulong)((uint)ui * (uint)mui));
+                } else { pg = (long)cG[i] * a * mg; pu = (long)cU[i] * a * mu; }
+                const long g = g_requant(pg, shq[n] - a0);
+                const long u = g_requant(pu, shq[F + n] - a0);
                 const long v = g_lclamp(g_silu_mul1(g, u, sig), -cap, cap);
                 cG[i] = (int)v;
                 atomic_fetch_max_explicit(&mx[ix[1]], (uint)(v < 0 ? -v : v), memory_order_relaxed);
@@ -2903,11 +2951,11 @@ kernel void mpp_i8gu(device const int8_t* A [[buffer(0)]], device const int8_t* 
             if (m < M) {
                 const long e = max(g_bitlen((long)atomic_load_explicit(&mx[ix[1]], memory_order_relaxed)) - 7, 0L);
                 const int q = (int)g_lclamp(g_requant((long)cG[i], e), -127L, 127L);
-                X[(long)m * F + n] = (char)q; X16[(long)m * F + n] = (half)q;
-                if (ix[0] == 0) E[(long)m * NB + blk] = e;
+                X[(long)m * F + n] = (char)q; if (w16) X16[(long)m * F + n] = (half)q;
             }
         }
     }
+    if ((int)tid < mr) E[(long)(m0 + tid) * NB + blk] = max(g_bitlen((long)atomic_load_explicit(&mx[tid], memory_order_relaxed)) - 7, 0L);
 }
 """
 _MPP = []
@@ -2957,6 +3005,8 @@ def lib(hk=8, shape=SHAPE0, dblk=0, mpp8=False):
             pre += "#define QKVI 1\n"
         if ATTI:
             pre += "#define ATTI 1\n"
+        if ATTP:
+            pre += "#define ATTP 1\n"
         if mpp8:                                                             # the engine's choice (IV2Metal._mpp8)
             assert mpp_lib() is not None
             pre += "#define MPP8 1\n"
@@ -3032,6 +3082,7 @@ def _mgrid(N, M, z):
 
 MPPTN = int(os.environ.get("IV_MPPTN", "64"))         # MPP tile width (64 x MPPTN; t167 sweep: 64 x 64 about 9% faster than 64 x 32 at M = 490)
 MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as int8 x int8 -> int32 on the neural accelerators (exact)
+ATTP = int(os.environ.get("IV_ATTP", "0"))            # attn_rv: paired head reductions (one barrier pair for two maxima / sums; same integers)
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
 QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
 NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
@@ -3609,6 +3660,7 @@ class IV2Metal:
                         threads=R * 256, group_size=256)
             self._pm("res_norm")
             fg = bool(FUSEGU and self._mpp8 and self.dblk == 128 and R > GEMV_MAX and ABL != "gemm" and self.ffs[l] % 128 == 0
+                      and self.decap <= 24 and p["gu"].K <= 131072      # int v (127 << ecap < 2^31); one int32 run (K 127^2 < 2^31)
                       and (Xn.data_ptr(), tuple(Xn.shape)) in getattr(self, "_twin", {}) and Xn.is_contiguous())
             if not fg:
                 acc, kc = self._gemm(p["gu"], Xn, R, "agu")
@@ -3618,7 +3670,7 @@ class IV2Metal:
                 lin, F = p["gu"], self.ffs[l]
                 Eb = self._buf("Eb", (R, F // self.dblk), torch.int64)
                 self._mppk.mpp_i8gu(Xn.view(-1).view(torch.int8)[:R * lin.K], self._w8(lin), D.view(-1).view(torch.int8), D16, Eb, rs, rs0,
-                                    lin.m, lin.sh, m.sig, prm((R, F, lin.K, self.dblk, self.decap), dev),
+                                    lin.m, lin.sh, m.sig, prm((R, F, lin.K, self.dblk, self.decap, int(not FUSEDOWN)), dev),
                                     threads=[F // 128 * 128, -(-R // 64), 1], group_size=[128, 1, 1])
             elif self.dblk:      # block-scaled D8: an exponent per row and 128 channels (rs = 1, rs0 = 0 for the down GEMM)
                 Eb = self._buf("Eb", (R, self.ffs[l] // self.dblk), torch.int64)
