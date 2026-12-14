@@ -66,7 +66,7 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     # H100 archives (byte-identical to the Mac's own zips), spec 3, 1024 slots (results/iv3/h100eval/<arc>_b1024_v21.json, from the Mac's t21 chain)
     ("ilogs-gpu-v21 @4K (v7s_lr12)", "ilogs-gpu-v21", 4096, "v21_s4k", 1024, "_v21"),
     ("ilogs-gpu-v21 @8K (v7s_lr12)", "ilogs-gpu-v21", 8192, "v21_s8k", 1024, "_v21"),
-    ("ilogs-gpu-v21 @16K (v7s_lr12)", "ilogs-gpu-v21", 16384, "v21_s16k", 1024, "_v21"),
+    ("ilogs-gpu-v21 @16K (v7s_lr12)", "ilogs-gpu-v21", 16384, "v21_s16k", 384, "_v21"),   # 384: at 1024 the 64 MB sets have fewer segments than slots (all drain, nothing to extrapolate), as v19.7 16K
     ("ilogs-gpu-v21-long-window @8K (v7l_lr6)", "ilogs-gpu-v21-long-window", 8192, "v21l_s8k", 192, "_v21"),   # 20 layers: 192 slots (as v19.7-long at 8K)
 ]
 
