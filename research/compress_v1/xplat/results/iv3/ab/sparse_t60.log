@@ -1,0 +1,19 @@
+== SPARSE v3 final rows, forced split
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.8 s)
+== SPARSE v2 rows, forced split
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 7.4 s)
+== SPARSE k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 60.5 s)
+== at64 4 files SPARSE=0 Wed Dec  9 04:04:03 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 777.98, 'tokens_per_s': 1084.3, 'path': 'metal', 'selfcheck_s': 0.4309697151184082, 'load_s': 1.06, 'selfcheck_pct': 0.06, 'batches': [{'slots': 96, 'spec': 3
+IV2_UNZIP_ALL_OK
+== at64 4 files SPARSE=1 Wed Dec  9 04:17:04 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 652.27, 'tokens_per_s': 1293.3, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.6, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 25383
+IV2_UNZIP_ALL_OK
+== at64 4 files SPARSE=0 Wed Dec  9 04:27:58 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 797.52, 'tokens_per_s': 1057.8, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.57, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 2538
+IV2_UNZIP_ALL_OK
+== at64 4 files SPARSE=1 Wed Dec  9 04:41:18 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 652.56, 'tokens_per_s': 1292.7, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.58, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 2538
+IV2_UNZIP_ALL_OK
+T60_DONE Wed Dec 9 04:52:13 EST 2026

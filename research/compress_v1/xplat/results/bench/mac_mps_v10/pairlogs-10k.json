@@ -1,0 +1,142 @@
+{
+ "set": "pairlogs-10k",
+ "machine": "mac",
+ "device": "mps",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "unzip_batch": 512,
+   "attn": "fused",
+   "bytes": 20000,
+   "compressed": 2452,
+   "ratio": 8.156606851549755,
+   "tokens": 6236,
+   "zip_s": 0.42855095863342285,
+   "unzip_s": 1.8757708072662354,
+   "roundtrip": true,
+   "sha256": "f6ba29cb887a3a62e2ee3f4534462b9954c1d0e5161f58e7a15c1312c1590945",
+   "files": [
+    {
+     "file": "pairlogs_cursor.jsonl",
+     "bytes": 10000,
+     "compressed": 885,
+     "tokens": 2979,
+     "sha256": "6a5bd96c84ed41f87b13ec5c02c3f6302dc358d17d753a4a539adf8a91ac60a0",
+     "roundtrip": true
+    },
+    {
+     "file": "pairlogs_opencode.jsonl",
+     "bytes": 10000,
+     "compressed": 1567,
+     "tokens": 3257,
+     "sha256": "b68a311ad45c9eed119ba56761f8414ac40c1649983e6b95c30f8219f334b35f",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "mps",
+    "date": "2026-12-07 23:50 ET",
+    "commit": "09769a4",
+    "gpu": "Apple M5 Max GPU (MPS)"
+   }
+  },
+  "512": {
+   "S": 512,
+   "batch": 64,
+   "unzip_batch": 512,
+   "attn": "fused",
+   "bytes": 20000,
+   "compressed": 2134,
+   "ratio": 9.372071227741332,
+   "tokens": 6236,
+   "zip_s": 0.4501156806945801,
+   "unzip_s": 3.5506131649017334,
+   "roundtrip": true,
+   "sha256": "837ba894d2cf594d1e598080a96bb5ec7ed243d6db2d98a05743ed67218d7195",
+   "files": [
+    {
+     "file": "pairlogs_cursor.jsonl",
+     "bytes": 10000,
+     "compressed": 687,
+     "tokens": 2979,
+     "sha256": "f490b60b1bbdde658ff1259b05e08d60549942e7cbd2310d1812be8a91866daf",
+     "roundtrip": true
+    },
+    {
+     "file": "pairlogs_opencode.jsonl",
+     "bytes": 10000,
+     "compressed": 1447,
+     "tokens": 3257,
+     "sha256": "9695653d96fe477b5573b1f166373723c395cf07d8f392ec8a4abba8b3b3307e",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "mps",
+    "date": "2026-12-07 23:50 ET",
+    "commit": "09769a4",
+    "gpu": "Apple M5 Max GPU (MPS)"
+   }
+  },
+  "1024": {
+   "S": 1024,
+   "batch": 64,
+   "unzip_batch": 512,
+   "attn": "fused",
+   "bytes": 20000,
+   "compressed": 1822,
+   "ratio": 10.97694840834248,
+   "tokens": 6236,
+   "zip_s": 0.5265991687774658,
+   "unzip_s": 6.619630813598633,
+   "roundtrip": true,
+   "sha256": "ba86ac4d929efd008fc4adb8210a534261329cf51f4ce2506cab9e85b2e9ef9b",
+   "files": [
+    {
+     "file": "pairlogs_cursor.jsonl",
+     "bytes": 10000,
+     "compressed": 590,
+     "tokens": 2979,
+     "sha256": "cb0b6282994c37b6b2e17bc36ed76deeb1f118c7050edb33e1991e2fbca07856",
+     "roundtrip": true
+    },
+    {
+     "file": "pairlogs_opencode.jsonl",
+     "bytes": 10000,
+     "compressed": 1232,
+     "tokens": 3257,
+     "sha256": "55171c9a7872313e0745e2731b5e92d9066ac0d9d36379f711dd03974af05bf1",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "mps",
+    "date": "2026-12-07 23:50 ET",
+    "commit": "09769a4",
+    "gpu": "Apple M5 Max GPU (MPS)"
+   }
+  }
+ }
+}

@@ -1,0 +1,190 @@
+{
+ "set": "loghub-10k",
+ "machine": "mac",
+ "device": "mps",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "unzip_batch": 128,
+   "attn": "fused",
+   "bytes": 40000,
+   "compressed": 5482,
+   "ratio": 7.296607077708865,
+   "tokens": 19900,
+   "zip_s": 1.2021570205688477,
+   "unzip_s": 2.8250489234924316,
+   "roundtrip": true,
+   "sha256": "7f03d2b9aface7d61c03fb10798d9d803cddda29def677a5040c0df510a3cf65",
+   "files": [
+    {
+     "file": "Apache_2k.log",
+     "bytes": 10000,
+     "compressed": 991,
+     "tokens": 4627,
+     "sha256": "4068676de43d21811a4a3acde1247f440724924399560a86c34f94177a6643ad",
+     "roundtrip": true
+    },
+    {
+     "file": "HDFS_2k.log",
+     "bytes": 10000,
+     "compressed": 2313,
+     "tokens": 5603,
+     "sha256": "3d059ce1f0e4286a666f2d6f1e15bb293b996770695db1344aad79e5aafc0421",
+     "roundtrip": true
+    },
+    {
+     "file": "Linux_2k.log",
+     "bytes": 10000,
+     "compressed": 1119,
+     "tokens": 4726,
+     "sha256": "792959674b492354c4dc77bee45a7131782595d1d217e37e3ed7f0cbd07bee03",
+     "roundtrip": true
+    },
+    {
+     "file": "OpenSSH_2k.log",
+     "bytes": 10000,
+     "compressed": 1059,
+     "tokens": 4944,
+     "sha256": "0dd8bbac3c19d565e17f08b8f5fb75df9693a68e97366d0bd635feb8dd55eeea",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "mps",
+    "date": "2026-12-07 21:13 ET",
+    "commit": "77b556b",
+    "gpu": "Apple M5 Max GPU (MPS)"
+   }
+  },
+  "512": {
+   "S": 512,
+   "batch": 64,
+   "unzip_batch": 128,
+   "attn": "fused",
+   "bytes": 40000,
+   "compressed": 3823,
+   "ratio": 10.4629871828407,
+   "tokens": 19900,
+   "zip_s": 1.2634730339050293,
+   "unzip_s": 4.88671612739563,
+   "roundtrip": true,
+   "sha256": "fada23a59f22e7cd92210ad2414b9ff01d428676c19e548468a62a8ac15c2d0d",
+   "files": [
+    {
+     "file": "Apache_2k.log",
+     "bytes": 10000,
+     "compressed": 603,
+     "tokens": 4627,
+     "sha256": "70ffbad5aa86774dbfc3a5f9adffefe236af9072a151ea89718a21ff0f128f1a",
+     "roundtrip": true
+    },
+    {
+     "file": "HDFS_2k.log",
+     "bytes": 10000,
+     "compressed": 1801,
+     "tokens": 5603,
+     "sha256": "b0ac174fd13b7c7bb04bb7eeaefa49c3b30e570fd8635b8ad0761b94c84c620f",
+     "roundtrip": true
+    },
+    {
+     "file": "Linux_2k.log",
+     "bytes": 10000,
+     "compressed": 698,
+     "tokens": 4726,
+     "sha256": "84c793c6b096455cca5827dd24f66b110325473d515559e67a3eb429598957c7",
+     "roundtrip": true
+    },
+    {
+     "file": "OpenSSH_2k.log",
+     "bytes": 10000,
+     "compressed": 721,
+     "tokens": 4944,
+     "sha256": "cebda8086ca5d6c151e30f0e1914d30ad90f8acb4dbd8b302990ff15d6dbaaef",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "mps",
+    "date": "2026-12-07 21:13 ET",
+    "commit": "77b556b",
+    "gpu": "Apple M5 Max GPU (MPS)"
+   }
+  },
+  "1024": {
+   "S": 1024,
+   "batch": 64,
+   "unzip_batch": 128,
+   "attn": "fused",
+   "bytes": 40000,
+   "compressed": 2793,
+   "ratio": 14.321518080916578,
+   "tokens": 19900,
+   "zip_s": 1.4237163066864014,
+   "unzip_s": 9.027398824691772,
+   "roundtrip": true,
+   "sha256": "b7796d5ea7bc0af29a6615f9918d84dde8a84e945e60c8c383b846c074ee914a",
+   "files": [
+    {
+     "file": "Apache_2k.log",
+     "bytes": 10000,
+     "compressed": 391,
+     "tokens": 4627,
+     "sha256": "7b86e48f50d1e2dc089991da6d32fd10651d8992e5fcad8ace360ba15882c062",
+     "roundtrip": true
+    },
+    {
+     "file": "HDFS_2k.log",
+     "bytes": 10000,
+     "compressed": 1463,
+     "tokens": 5603,
+     "sha256": "8eadc88055f411d51b123009f5f5067bb15853b353b3151e966df183bbb473ce",
+     "roundtrip": true
+    },
+    {
+     "file": "Linux_2k.log",
+     "bytes": 10000,
+     "compressed": 473,
+     "tokens": 4726,
+     "sha256": "2e3ce659b888c41c93f989e0d21e18b70c1d97580c591def0c35805ac096a5da",
+     "roundtrip": true
+    },
+    {
+     "file": "OpenSSH_2k.log",
+     "bytes": 10000,
+     "compressed": 466,
+     "tokens": 4944,
+     "sha256": "4079bf7d179565c3ab807f2e7d735004ad0d4565dba318d78ae003ad349234a7",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "mps",
+    "date": "2026-12-07 21:13 ET",
+    "commit": "77b556b",
+    "gpu": "Apple M5 Max GPU (MPS)"
+   }
+  }
+ }
+}

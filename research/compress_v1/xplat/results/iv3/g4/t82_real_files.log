@@ -1,0 +1,31 @@
+== v15g4 iv3 mps
+IV3_VECTOR_OK
+-- v15g4 rows 
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- v15g4 rows IV_GROUP=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.6 s)
+-- v15g4 rows IV_SPARSE=0 IV_RSPARSE=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.5 s)
+-- v15g4 rows IV_TGS=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+== v15w512 iv3 mps
+IV3_VECTOR_OK
+-- v15w512 rows 
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.3 s)
+-- v15w512 rows IV_GROUP=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.5 s)
+-- v15w512 rows IV_SPARSE=0 IV_RSPARSE=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- v15w512 rows IV_TGS=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.3 s)
+== v15c iv3 mps
+IV3_VECTOR_OK
+-- v15c rows 
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.3 s)
+-- v15c rows IV_GROUP=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.6 s)
+-- v15c rows IV_SPARSE=0 IV_RSPARSE=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- v15c rows IV_TGS=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.3 s)
+T82_DONE Wed Dec 9 17:36:55 EST 2026

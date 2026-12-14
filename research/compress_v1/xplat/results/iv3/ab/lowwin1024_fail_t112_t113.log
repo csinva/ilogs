@@ -1,0 +1,29 @@
+model load + self-check 0.5 s; path metal on mps (self-check 0.0 s)
+Traceback (most recent call last):
+  File "/Users/home/ilogs-xplat/ilogs/xplat/iv2_unzip.py", line 410, in <module>
+    main()
+  File "/Users/home/ilogs-xplat/ilogs/xplat/iv2_unzip.py", line 371, in main
+    parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None, a.spec_drain)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/home/ilogs-xplat/ilogs/xplat/iv2_unzip.py", line 253, in decode_spec
+    N.decoders_accept(ld, one, np.ascontiguousarray(r2[:, 1]), np.ascontiguousarray(r2[:, 2]))
+StopIteration
+
+== v19l14_8k iv3 mps
+IV3_VECTOR_OK
+-- v19l14_8k rows 
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.0 s)
+-- v19l14_8k rows IV_GROUP=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 3.4 s)
+-- v19l14_8k rows IV_TGS=0
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.0 s)
+== set64 v19l14_8k_s4k_at64gb B=512 Thu Dec 10 12:18:35 EST 2026
+exit 1
+DECODE_DONE B=512 Thu Dec 10 12:24:27 EST 2026
+== set64 v19l14_8k_s4k_at64gb B=768 Thu Dec 10 12:25:27 EST 2026
+exit 1
+DECODE_DONE B=768 Thu Dec 10 12:30:29 EST 2026
+T113_DONE Thu Dec 10 12:30:29 EST 2026
+  File "/Users/home/ilogs-xplat/ilogs/xplat/iv2_unzip.py", line 253, in decode_spec
+    N.decoders_accept(ld, one, np.ascontiguousarray(r2[:, 1]), np.ascontiguousarray(r2[:, 2]))
+StopIteration

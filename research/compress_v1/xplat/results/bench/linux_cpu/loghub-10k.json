@@ -1,0 +1,121 @@
+{
+ "set": "loghub-10k",
+ "machine": "linux",
+ "device": "cpu",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "bytes": 40000,
+   "compressed": 5482,
+   "ratio": 7.296607077708865,
+   "tokens": 19900,
+   "zip_s": 335.53981375694275,
+   "unzip_s": 1511.1229605674744,
+   "roundtrip": true,
+   "sha256": "7f03d2b9aface7d61c03fb10798d9d803cddda29def677a5040c0df510a3cf65",
+   "files": [
+    {
+     "file": "Apache_2k.log",
+     "bytes": 10000,
+     "compressed": 991,
+     "tokens": 4627,
+     "sha256": "4068676de43d21811a4a3acde1247f440724924399560a86c34f94177a6643ad",
+     "roundtrip": true
+    },
+    {
+     "file": "HDFS_2k.log",
+     "bytes": 10000,
+     "compressed": 2313,
+     "tokens": 5603,
+     "sha256": "3d059ce1f0e4286a666f2d6f1e15bb293b996770695db1344aad79e5aafc0421",
+     "roundtrip": true
+    },
+    {
+     "file": "Linux_2k.log",
+     "bytes": 10000,
+     "compressed": 1119,
+     "tokens": 4726,
+     "sha256": "792959674b492354c4dc77bee45a7131782595d1d217e37e3ed7f0cbd07bee03",
+     "roundtrip": true
+    },
+    {
+     "file": "OpenSSH_2k.log",
+     "bytes": 10000,
+     "compressed": 1059,
+     "tokens": 4944,
+     "sha256": "0dd8bbac3c19d565e17f08b8f5fb75df9693a68e97366d0bd635feb8dd55eeea",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-24.eu-iceland1-a.compute.internal",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 16,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cpu",
+    "date": "2026-12-07 13:04 ET"
+   }
+  },
+  "512": {
+   "S": 512,
+   "batch": 64,
+   "bytes": 40000,
+   "compressed": 3823,
+   "ratio": 10.4629871828407,
+   "tokens": 19900,
+   "zip_s": 341.23864912986755,
+   "unzip_s": 3044.8475489616394,
+   "roundtrip": true,
+   "sha256": "fada23a59f22e7cd92210ad2414b9ff01d428676c19e548468a62a8ac15c2d0d",
+   "files": [
+    {
+     "file": "Apache_2k.log",
+     "bytes": 10000,
+     "compressed": 603,
+     "tokens": 4627,
+     "sha256": "70ffbad5aa86774dbfc3a5f9adffefe236af9072a151ea89718a21ff0f128f1a",
+     "roundtrip": true
+    },
+    {
+     "file": "HDFS_2k.log",
+     "bytes": 10000,
+     "compressed": 1801,
+     "tokens": 5603,
+     "sha256": "b0ac174fd13b7c7bb04bb7eeaefa49c3b30e570fd8635b8ad0761b94c84c620f",
+     "roundtrip": true
+    },
+    {
+     "file": "Linux_2k.log",
+     "bytes": 10000,
+     "compressed": 698,
+     "tokens": 4726,
+     "sha256": "84c793c6b096455cca5827dd24f66b110325473d515559e67a3eb429598957c7",
+     "roundtrip": true
+    },
+    {
+     "file": "OpenSSH_2k.log",
+     "bytes": 10000,
+     "compressed": 721,
+     "tokens": 4944,
+     "sha256": "cebda8086ca5d6c151e30f0e1914d30ad90f8acb4dbd8b302990ff15d6dbaaef",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-24.eu-iceland1-a.compute.internal",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 16,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cpu",
+    "date": "2026-12-07 14:01 ET"
+   }
+  }
+ }
+}

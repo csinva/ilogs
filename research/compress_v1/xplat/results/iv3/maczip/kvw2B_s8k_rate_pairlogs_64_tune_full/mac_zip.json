@@ -1,0 +1,110 @@
+{
+ "version": "ilogs-gpu-v18.11-short-window-model",
+ "segment": 8192,
+ "files_dir": "/Users/home/ilogs-xplat/macinputs/rate_pairlogs_64",
+ "inputs": 266,
+ "bytes": 67403803,
+ "archive_bytes": 4594859,
+ "ratio": 14.6694,
+ "flags": 207,
+ "archive_sha256": "6474e396755c1284cbe62678e4f8f89852ef37b572782b102950822041a221fd",
+ "gains_from": null,
+ "gains_blob_sha256": null,
+ "model_load_s": 0.91,
+ "zip_s_mac": 1462.19,
+ "zip_gpu_s": 477.55,
+ "tokens": 17102339,
+ "residual": 12226002,
+ "events": 10450963,
+ "coded_tokens": 10477738,
+ "gpu_log": [
+  {
+   "segments": 1431,
+   "tokens": 10477738,
+   "steps": 8192,
+   "rows": 10477738,
+   "s": 477.52
+  }
+ ],
+ "tokens_per_s": 21940.5,
+ "stages": {
+  "gains_s": 984.069,
+  "prep_overlap_s": 984.07,
+  "prep_wait_s": 0.0,
+  "hoist_s": 0.204,
+  "fields_s": 1.252,
+  "tokenize_s": 1.194,
+  "parse_s": 0.206,
+  "prep_s": 2.86,
+  "pair_s": 0.2,
+  "copies_s": 0.212,
+  "zip_gpu_s": 477.553
+ },
+ "gains_tuned_on_mac": true,
+ "gains_info": {
+  "sample_bytes": 16000000,
+  "sample_tokens": 4256714,
+  "segments": 409,
+  "train_segments": 368,
+  "heldout_mode": "spread",
+  "epochs": 1,
+  "lr": 0.012,
+  "seed": 0,
+  "S": 8192,
+  "tune_seconds": 927.41,
+  "train_bits_per_token": [
+   2.7883
+  ],
+  "saturated": 11,
+  "header_bytes": 41338,
+  "heldout_gain_pct": -1.4929,
+  "heldout_bits_base": 943720.6471597794,
+  "heldout_bits_tuned": 929631.4967108287,
+  "heldout_segments": 41,
+  "heldout_tokens": 427375,
+  "guard_seconds": 51.73,
+  "residual_tokens": 4254326,
+  "holes": 2388,
+  "tokens": 4869783,
+  "pair_events": 3345334,
+  "pair_n": 4096,
+  "pair_opt": {
+   "dict": "model",
+   "n": 4096,
+   "seg": "events",
+   "rule": "file"
+  },
+  "heldout_events": 335872
+ },
+ "gains_log": [
+  {
+   "segments": 41,
+   "tokens": 335872,
+   "steps": 2048,
+   "rows": 335872,
+   "s": 25.81
+  },
+  {
+   "segments": 41,
+   "tokens": 335872,
+   "steps": 2048,
+   "rows": 335872,
+   "s": 25.87
+  },
+  {
+   "stage": "heldout_check",
+   "segments": 41,
+   "s": 51.73
+  }
+ ],
+ "slots": 384,
+ "rows_per_step": 4,
+ "ilogs_path": "/Users/home/ilogs-xplat/snap_f346d70/ilogs",
+ "torch": "2.15.0",
+ "wall_s": 1463.6,
+ "h100_dir": "/Users/home/ilogs-xplat/intv3/h100eval/kvw2B_s8k_rate_pairlogs_64",
+ "h100_archive_sha256": "01b5a27ff7fe7f24d5cb3db57a756a95e9ecfacc81725d134cb2829576bb3c98",
+ "h100_archive_bytes": 4594171,
+ "zip_identical": false,
+ "first_diff_offset": 15184
+}

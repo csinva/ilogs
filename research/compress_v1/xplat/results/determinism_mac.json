@@ -1,0 +1,272 @@
+{
+ "set": "swe_chat-10k",
+ "S": 256,
+ "files": 2,
+ "bytes": 20000,
+ "torch": "2.15.0",
+ "baseline": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 1.92
+ },
+ "rezip_identical": true,
+ "batch_1": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 42.71
+ },
+ "batch_7": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 6.07
+ },
+ "batch_512": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 1.9
+ },
+ "perturb_qkv_mul_l13": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 1.91
+ },
+ "perturb_down_w_l27": {
+  "raised": null,
+  "correct": false,
+  "first_diff": [
+   35,
+   36
+  ],
+  "out_len": [
+   14242,
+   8205
+  ],
+  "s": 1.91
+ },
+ "perturb_exp_att": {
+  "raised": null,
+  "correct": false,
+  "first_diff": [
+   10,
+   10
+  ],
+  "out_len": [
+   13222,
+   9075
+  ],
+  "s": 1.91
+ },
+ "after_restore": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 1.91
+ },
+ "truncate_10": {
+  "raised": null,
+  "correct": false,
+  "first_diff": [
+   9945,
+   null
+  ],
+  "out_len": [
+   10011,
+   10000
+  ],
+  "s": 1.92
+ },
+ "bitflip_mid": {
+  "raised": null,
+  "correct": false,
+  "first_diff": [
+   5271,
+   null
+  ],
+  "out_len": [
+   10136,
+   10000
+  ],
+  "s": 1.92
+ },
+ "counter_keys": [
+  "mps:0"
+ ],
+ "counter_leak": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 1.92
+ },
+ "final": {
+  "raised": null,
+  "correct": true,
+  "first_diff": [
+   null,
+   null
+  ],
+  "out_len": [
+   10000,
+   10000
+  ],
+  "s": 1.94
+ },
+ "counter_leak_before_fix": {
+  "raised": null,
+  "correct": false,
+  "first_diff": [
+   7806,
+   759
+  ],
+  "out_len": [
+   10432,
+   8258
+  ],
+  "commit": "d78a2a0"
+ },
+ "machine": "Mac M5 Max, MPS",
+ "tiers_hash": {
+  "default": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  },
+  "XPLAT_ATTN_NH=0": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  },
+  "XPLAT_WS=0": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  },
+  "XPLAT_LAYER_FUSE=0": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  },
+  "XPLAT_HALF=0": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  },
+  "XPLAT_METAL=0": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  },
+  "XPLAT_KS_WIDE=1 XPLAT_KS_NARROW=1": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  },
+  "XPLAT_PV_TILE=64,64,4 XPLAT_SC_TILE=16,32,1": {
+   "logits": "87f026f5",
+   "bounds": "fd5e02b4"
+  }
+ },
+ "concurrent": {
+  "note": "3 processes decoding at once on one GPU",
+  "runs": [
+   {
+    "set": "swe_chat-10k",
+    "S": 256,
+    "s": 4.02,
+    "sha": "4d7402d0f7c7f7a7"
+   },
+   {
+    "set": "swe_chat-10k",
+    "S": 256,
+    "s": 3.97,
+    "sha": "4d7402d0f7c7f7a7"
+   },
+   {
+    "set": "loghub-10k",
+    "S": 1024,
+    "s": 8.37,
+    "sha": "597a23a87ac12ac1"
+   }
+  ],
+  "solo": {
+   "swe_chat-10k": {
+    "s": 1.9,
+    "sha": "4d7402d0f7c7f7a7"
+   },
+   "loghub-10k": {
+    "s": 8.36,
+    "sha": "597a23a87ac12ac1"
+   }
+  },
+  "half_off": {
+   "set": "swe_chat-10k",
+   "S": 256,
+   "s": 3.69,
+   "sha": "4d7402d0f7c7f7a7"
+  }
+ },
+ "attn_bw": {
+  "B21_S1024": {
+   "spread_us": 178.5,
+   "spread_gbs": 493,
+   "peaked_us": 151.7,
+   "peaked_gbs": 580,
+   "copy_read_gbs": 276,
+   "copy_rw_gbs": 553
+  },
+  "B64_S512": {
+   "spread_us": 251.7,
+   "spread_gbs": 533,
+   "peaked_us": 233.7,
+   "peaked_gbs": 574,
+   "copy_read_gbs": 272,
+   "copy_rw_gbs": 544
+  }
+ }
+}

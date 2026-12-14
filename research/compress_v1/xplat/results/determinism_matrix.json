@@ -1,0 +1,99 @@
+{
+ "note": "format v2 + self-check across machines and library versions (2026-12-08). Containers: 4 bench sets at S = 256; 'identical' = byte-identical to the Mac GPU's v10 containers; 'decodes Mac' = this machine decodes the Mac's containers to the original bytes.",
+ "rows": [
+  {
+   "machine": "Mac M5 Max, macOS 27.2.1",
+   "torch": "2.15.0",
+   "tokenizers": "0.23.3",
+   "requested": "mps",
+   "path": "MPS, Metal kernels + half matmuls",
+   "selfcheck_s": 3.5,
+   "identical": "12/12 (all S)",
+   "decodes_mac": "-",
+   "note": "reference machine"
+  },
+  {
+   "machine": "Mac M5 Max, macOS 27.2.1",
+   "torch": "2.15.0",
+   "tokenizers": "0.23.3",
+   "requested": "cpu",
+   "path": "CPU, C++ kernels",
+   "selfcheck_s": 7.4,
+   "identical": "-",
+   "decodes_mac": "-",
+   "note": ""
+  },
+  {
+   "machine": "Mac M5 Max, macOS 27.2.1",
+   "torch": "2.5.1",
+   "tokenizers": "0.19.1",
+   "requested": "mps",
+   "path": "CPU, torch ops (fallback)",
+   "selfcheck_s": 11.7,
+   "identical": "yes (6 KB test file)",
+   "decodes_mac": "yes",
+   "note": "no torch.mps.compile_shader (zip crashed before the fix); MPS int64 >> on permuted tensors is WRONG (logits c9b82856 vs 87f026f5): self-check rejects MPS"
+  },
+  {
+   "machine": "Linux, NVIDIA H100",
+   "torch": "2.13.0+cu130",
+   "tokenizers": "0.23.2",
+   "requested": "cuda",
+   "path": "CUDA, attention f64",
+   "selfcheck_s": 22.7,
+   "identical": "4/4",
+   "decodes_mac": "4/4",
+   "note": "slurm 2664017 (8.8 min). TF32 on and unpinned: self-check fails (logits 117b83f0); pinned per call: passes with set_float32_matmul_precision('high')"
+  },
+  {
+   "machine": "Linux x86_64 CPU, 64 cores",
+   "torch": "2.13.0+cu130",
+   "tokenizers": "0.23.2",
+   "requested": "cpu",
+   "path": "CPU, C++ kernels",
+   "selfcheck_s": 69.9,
+   "identical": "4/4",
+   "decodes_mac": "4/4",
+   "note": "slurm 2664018 (49 min). self-check also with OMP_NUM_THREADS=1 (82.3 s)"
+  }
+ ],
+ "container_faults_v2": [
+  "truncated (3 bytes cut): CorruptContainer",
+  "trailing byte: CorruptContainer",
+  "bit flips at bytes 40, 207, 413: checksum mismatch",
+  "other model hash: ValueError",
+  "other tokenizer hash: ValueError",
+  "bad magic: CorruptContainer",
+  "v1 container: decodes, warns unverified"
+ ],
+ "selfcheck_faults": [
+  [
+   "one exp-table entry +1",
+   "caught: prefill 3 x 96 logits hash"
+  ],
+  [
+   "half GEMM wrong only above 256 rows (a tile variant)",
+   "caught: decode at 300 rows"
+  ],
+  [
+   "attention row counters leaked mid-run",
+   "caught: decode at 17 rows"
+  ],
+  [
+   "TF32 on, unpinned (H100)",
+   "caught: prefill logits hash"
+  ],
+  [
+   "torch 2.5.1 MPS int64 shift on permuted views (real bug)",
+   "caught: intops.selftest strided-view check"
+  ],
+  [
+   "broken half path (injected)",
+   "load_model fell back to MPS fp32 matmuls"
+  ]
+ ],
+ "other_fixes": [
+  "stale torch cpp_extension build lock hung the CPU-extension build forever: build dir per torch / python / machine, locks older than 10 min removed",
+  "Metal kernels only when the source compiles and on arm64"
+ ]
+}

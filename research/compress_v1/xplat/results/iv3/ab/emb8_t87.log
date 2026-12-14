@@ -1,0 +1,21 @@
+-- emb8 rows v15b
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+-- emb8 rows v17f
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- emb8 rows l14s
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.2 s)
+-- emb8 rows full
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+EMB8=0 ENCODE {'B': 96, 'E': 1, 'P': 8196, 'encode_ms': 24.89, 'step_ms': 26.58}
+EMB8=1 ENCODE {'B': 96, 'E': 1, 'P': 8196, 'encode_ms': 24.76, 'step_ms': 26.48}
+EMB8=0 ENCODE {'B': 96, 'E': 1, 'P': 8196, 'encode_ms': 25.01, 'step_ms': 26.79}
+EMB8=1 ENCODE {'B': 96, 'E': 1, 'P': 8196, 'encode_ms': 24.68, 'step_ms': 26.42}
+-- EMB8=0
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 32.284, "tok_s": 3991.8, "alive": 96, "mean_pos": 7909}
+-- EMB8=1
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 27.723, "tok_s": 4648.6, "alive": 96, "mean_pos": 7909}
+-- EMB8=1
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 24.991, "tok_s": 5156.8, "alive": 96, "mean_pos": 7909}
+-- EMB8=0
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 25.139, "tok_s": 5126.4, "alive": 96, "mean_pos": 7909}
+T87_DONE Wed Dec 9 19:38:09 EST 2026

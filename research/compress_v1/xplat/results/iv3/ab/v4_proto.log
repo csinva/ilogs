@@ -1,0 +1,31 @@
+== v3 final rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.5 s)
+== k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 47.2 s)
+== v2 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.6 s)
+== v2 lockstep
+IV2_METAL_OK
+== v4 runs (smoke: no crash)
+rows mode E=4 slots=2: IV2_ROWS_FAIL (647 steps, 4.4 s)
+== P=32768 k4 V4=0
+1 {'ms': 6.68, 'tok_s': 149.8}
+16 {'ms': 19.34, 'tok_s': 827.3}
+32 {'ms': 31.94, 'tok_s': 1001.9}
+64 {'ms': 56.52, 'tok_s': 1132.3}
+== P=32768 k4 V4=1
+1 {'ms': 6.69, 'tok_s': 149.5}
+16 {'ms': 20.19, 'tok_s': 792.3}
+32 {'ms': 33.37, 'tok_s': 959.0}
+64 {'ms': 59.71, 'tok_s': 1071.9}
+== P=65536 k4 V4=0
+1 {'ms': 7.74, 'tok_s': 129.2}
+16 {'ms': 30.13, 'tok_s': 531.0}
+32 {'ms': 53.12, 'tok_s': 602.4}
+64 {'ms': 99.26, 'tok_s': 644.7}
+== P=65536 k4 V4=1
+1 {'ms': 7.79, 'tok_s': 128.4}
+16 {'ms': 31.86, 'tok_s': 502.3}
+32 {'ms': 56.83, 'tok_s': 563.1}
+64 {'ms': 107.05, 'tok_s': 597.9}
+T33_DONE

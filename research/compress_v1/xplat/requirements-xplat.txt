@@ -1,0 +1,13 @@
+# xplat (format ilogs-int-v1 / container ILX2): dependencies and the versions verified bit-exact (report 03b).
+# Any version that passes `python xplat/selfcheck.py` is fine: every process runs that known-answer check before its
+# first zip / unzip and falls back to a slower exact path (or refuses) when a fast path computes differently.
+#
+# verified (selfcheck + cross-machine byte-identical containers):
+#   Mac M5 Max, macOS 27.2.1, python 3.12.16: torch 2.15.0 + tokenizers 0.23.3 (MPS Metal kernels, MPS fp32, CPU)
+#                                             torch 2.5.1  + tokenizers 0.19.1: MPS torch ops are WRONG (int64 >> on
+#                                               permuted tensors); the self-check rejects MPS and falls back to CPU (exact)
+#   Linux x86_64, python 3.12.3:              torch 2.13.0+cu130 + tokenizers 0.23.2 (H100 CUDA; CPU, 1 and 64 threads)
+torch>=2.5          # Metal kernels need >= 2.6 (torch.mps.compile_shader); half matmuls need macOS with Metal 4
+tokenizers>=0.19    # the container stores a hash of tokenizer.json; the decoded bytes are checksummed
+safetensors>=0.4
+numpy

@@ -67,6 +67,7 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
 - `research/compress_v1/`: the research behind ilogs 1.0; run its scripts from this directory (`.venv` there links to the repo venv)
     - `ilogs_research/`: research package (finetuning `finetune/`, speculation studies `specx/`, the research coder registry `versions.py`, report generators), installed with `uv pip install -e research/compress_v1`
     - `data/`: sample texts and benchmark scripts/results; `reports/`: HTML reports, `theme.css`, `make_index.py`; `slurm_scripts/`: slurm jobs (`slurm_logs` is a symlink into `/data20`); `tests/`: research tests
+    - `xplat/`: cross-platform (Linux/Mac, CPU/CUDA/MPS) exactness research and Mac baselines (merged from the old xplat branch 2026-12-14; report 03); one branch only: everyone works on main
 - `research/<project>/`: other side projects (`hutter_prize/`, `congruent_decoding/`), each with its code, `results/`, `scripts/` (slurm) and its own numbered `reports/` series, listed on the index by `research/compress_v1/reports/make_index.py` (`SERIES`)
 
 # Times

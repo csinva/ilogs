@@ -1,0 +1,34 @@
+== v3 final rows
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.3 s)
+== k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 52.9 s)
+== v2 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 6.4 s)
+== v2 lockstep
+IV2_METAL_OK
+== GEMV_MAX=0 rep 1
+1 {'ms': 6.41, 'tok_s': 156.0}
+2 {'ms': 6.51, 'tok_s': 307.4}
+4 {'ms': 6.92, 'tok_s': 577.7}
+8 {'ms': 7.92, 'tok_s': 1010.0}
+16 {'ms': 9.78, 'tok_s': 1636.5}
+== GEMV_MAX=16 rep 1
+1 {'ms': 5.92, 'tok_s': 168.9}
+2 {'ms': 6.46, 'tok_s': 309.4}
+4 {'ms': 7.97, 'tok_s': 502.0}
+8 {'ms': 11.29, 'tok_s': 708.8}
+16 {'ms': 17.9, 'tok_s': 894.0}
+== GEMV_MAX=0 rep 2
+1 {'ms': 6.42, 'tok_s': 155.7}
+2 {'ms': 6.54, 'tok_s': 305.9}
+4 {'ms': 6.82, 'tok_s': 586.8}
+8 {'ms': 7.87, 'tok_s': 1016.1}
+16 {'ms': 9.75, 'tok_s': 1640.2}
+== GEMV_MAX=16 rep 2
+1 {'ms': 5.92, 'tok_s': 168.9}
+2 {'ms': 6.63, 'tok_s': 301.7}
+4 {'ms': 8.08, 'tok_s': 495.3}
+8 {'ms': 11.3, 'tok_s': 707.7}
+16 {'ms': 17.89, 'tok_s': 894.5}
+T28_DONE

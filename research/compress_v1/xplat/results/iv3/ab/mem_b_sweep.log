@@ -1,0 +1,9 @@
+== B=96 alone P=32772
+96 {'ms': 64.98, 'tok_s': 1477.3}
+== B=112 alone P=32772
+112 {'ms': 164.73, 'tok_s': 679.9}
+== B=128 alone P=32772
+torch.OutOfMemoryError: MPS command buffer execution failed: Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory). This error may have bee
+== B=144 alone P=32772
+torch.OutOfMemoryError: MPS command buffer execution failed: Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory). This error may have bee
+T44_DONE

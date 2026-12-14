@@ -1,0 +1,612 @@
+{
+ "linux_cpu/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cpu/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v2/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu_v3/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v3/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v4/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v5/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v6/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_mps_v7/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ }
+}

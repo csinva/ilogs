@@ -1,0 +1,6 @@
+cpu_kernels: removing a stale build lock (1029 min old): /data20/chandan.singh/worktrees/ilogs-xplat/xplat/build/torch2.15.0_cu132-py3.12.13-x86_64/lock
+load 1.1 s, device cpu, vocab 151669, q8 True, static 20 sites
+short prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (1.9 s)
+long prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (20.4 s)
+long steps (rings): {'logits': True, 'bounds': True} (88.8 s)
+IV3_VECTOR_OK

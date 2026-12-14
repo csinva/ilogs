@@ -1,0 +1,35 @@
+{
+ "what": "IV_FUSEGU (mpp_i8gu: the gate / up MPP GEMM fused with gu_silub, block-scaled D8) on v21.1 8K, Mac M5 Max, chain t22, 2026-12-14 01:15-01:34 ET",
+ "exactness": {
+  "v21_s8k_t1_pairlogs": true,
+  "v21_s8k_t1_enwik8": true,
+  "v21_s8k_rate_pairlogs_64": true
+ },
+ "ab_rate_pairlogs_64_8k_B1024": {
+  "control_FUSEGU0": {
+   "s": 486.33,
+   "steady_s": 360.25,
+   "steady_tokens": 8256584,
+   "tok_s": 21489.3
+  },
+  "FUSEGU1": {
+   "s": 466.67,
+   "steady_s": 344.37,
+   "steady_tokens": 8256584,
+   "tok_s": 22394.7
+  },
+  "total_pct": -4.04,
+  "steady_pct": -4.41
+ },
+ "t1_vs_t21_run": {
+  "t1_pairlogs_s": [
+   70.66,
+   69.33
+  ],
+  "t1_enwik8_s": [
+   103.07,
+   99.11
+  ]
+ },
+ "status": "exact on 3 sets; default stays off until the 10 v21 exactness sets pass (queued after the baselines); long-window model has no d_block (not used)"
+}

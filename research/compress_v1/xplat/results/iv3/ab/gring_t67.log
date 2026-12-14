@@ -1,0 +1,59 @@
+== GRING v3 final rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+== GRING v15b rows split
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+== GRING v2 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 6.0 s)
+== E=4 B=96 P=1028 GRING=0
+96 {'ms': 38.72, 'tok_s': 2479.5, 'rows_s': 9917.9}
+== E=4 B=96 P=1028 GRING=2
+96 {'ms': 43.0, 'tok_s': 2232.7, 'rows_s': 8930.9}
+== E=4 B=96 P=1028 GRING=4
+96 {'ms': 50.22, 'tok_s': 1911.5, 'rows_s': 7645.9}
+== E=4 B=96 P=1028 GRING=0
+96 {'ms': 38.61, 'tok_s': 2486.5, 'rows_s': 9946.0}
+== E=4 B=96 P=1028 GRING=2
+96 {'ms': 43.0, 'tok_s': 2232.6, 'rows_s': 8930.2}
+== E=2 B=96 P=1028 GRING=0
+96 {'ms': 22.52, 'tok_s': 4262.3, 'rows_s': 8524.6}
+== E=2 B=96 P=1028 GRING=2
+96 {'ms': 25.39, 'tok_s': 3781.5, 'rows_s': 7562.9}
+== E=2 B=96 P=1028 GRING=4
+96 {'ms': 28.14, 'tok_s': 3411.2, 'rows_s': 6822.5}
+== E=2 B=96 P=1028 GRING=0
+96 {'ms': 22.66, 'tok_s': 4236.5, 'rows_s': 8473.0}
+== E=2 B=96 P=1028 GRING=2
+96 {'ms': 25.33, 'tok_s': 3790.3, 'rows_s': 7580.6}
+== E=4 B=64 P=16388 GRING=0
+64 {'ms': 57.65, 'tok_s': 1110.2, 'rows_s': 4440.8}
+== E=4 B=64 P=16388 GRING=2
+64 {'ms': 60.69, 'tok_s': 1054.6, 'rows_s': 4218.2}
+== E=4 B=64 P=16388 GRING=4
+64 {'ms': 65.8, 'tok_s': 972.7, 'rows_s': 3890.9}
+== E=4 B=64 P=16388 GRING=0
+64 {'ms': 57.83, 'tok_s': 1106.6, 'rows_s': 4426.5}
+== E=4 B=64 P=16388 GRING=2
+64 {'ms': 61.07, 'tok_s': 1047.9, 'rows_s': 4191.6}
+== E=2 B=96 P=16388 GRING=0
+96 {'ms': 49.34, 'tok_s': 1945.7, 'rows_s': 3891.4}
+== E=2 B=96 P=16388 GRING=2
+96 {'ms': 52.38, 'tok_s': 1832.8, 'rows_s': 3665.5}
+== E=2 B=96 P=16388 GRING=4
+96 {'ms': 55.52, 'tok_s': 1729.1, 'rows_s': 3458.3}
+== E=2 B=96 P=16388 GRING=0
+96 {'ms': 49.57, 'tok_s': 1936.8, 'rows_s': 3873.5}
+== E=2 B=96 P=16388 GRING=2
+96 {'ms': 52.32, 'tok_s': 1834.9, 'rows_s': 3669.9}
+== at64 4 files GRING=0 Wed Dec  9 06:41:45 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 551.36, 'tokens_per_s': 1530.0, 'path': 'metal', 'selfcheck_s': 0.3834381103515625, 'load_s': 0.86, 'selfcheck_pct': 0.07, 'batches': [{'slots': 96, 'spec': 3
+IV2_UNZIP_ALL_OK
+== at64 4 files GRING=2 Wed Dec  9 06:50:58 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 514.03, 'tokens_per_s': 1641.2, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.48, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 2538
+IV2_UNZIP_ALL_OK
+== at64 4 files GRING=0 Wed Dec  9 06:59:34 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 537.56, 'tokens_per_s': 1569.3, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.48, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 2538
+IV2_UNZIP_ALL_OK
+== at64 4 files GRING=2 Wed Dec  9 07:08:33 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 548.49, 'tokens_per_s': 1538.0, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.5, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 25383
+IV2_UNZIP_ALL_OK
+T67_DONE Wed Dec 9 07:17:43 EST 2026

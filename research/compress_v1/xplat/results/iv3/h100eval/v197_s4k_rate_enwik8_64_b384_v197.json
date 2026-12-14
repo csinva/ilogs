@@ -1,0 +1,1270 @@
+{
+ "device": "mps",
+ "metal": true,
+ "batch": 384,
+ "torch": "2.15.0",
+ "summary": {
+  "files": 65,
+  "coded_tokens": 16023282,
+  "s": 888.21,
+  "tokens_per_s": 18040.0,
+  "path": "metal",
+  "selfcheck_s": 0.0,
+  "load_s": 0.51,
+  "phases": {
+   "parse_s": 0.007,
+   "engine_init_s": 0.029,
+   "stream_fork_s": 0.025,
+   "stream": {
+    "fork_s": 0.025,
+    "sent": 65,
+    "finish_wait_s": 0.037
+   },
+   "expand_detok_check_s": 0.077
+  },
+  "selfcheck_pct": null,
+  "batches": [
+   {
+    "slots": 384,
+    "spec": 3,
+    "steps": 40709,
+    "rows": 18617343,
+    "tokens": 16023282,
+    "tokens_per_step": 393.61,
+    "s": 887.92,
+    "kv_mb_per_slot": 5.1,
+    "adapt": true,
+    "gpu_calls_s": 856.18,
+    "host_s": 31.74,
+    "trace": [
+     [
+      512,
+      11.63,
+      384,
+      207918,
+      3561,
+      541
+     ],
+     [
+      1024,
+      22.86,
+      384,
+      417622,
+      3561,
+      1088
+     ],
+     [
+      1536,
+      34.27,
+      384,
+      628150,
+      3561,
+      1636
+     ],
+     [
+      2048,
+      45.7,
+      384,
+      839510,
+      3561,
+      2186
+     ],
+     [
+      2560,
+      57.23,
+      384,
+      1052289,
+      3561,
+      2740
+     ],
+     [
+      3072,
+      68.72,
+      384,
+      1264105,
+      3559,
+      3271
+     ],
+     [
+      3584,
+      79.93,
+      384,
+      1476264,
+      3522,
+      3428
+     ],
+     [
+      4096,
+      91.36,
+      384,
+      1685633,
+      3177,
+      294
+     ],
+     [
+      4608,
+      102.27,
+      384,
+      1895572,
+      3177,
+      840
+     ],
+     [
+      5120,
+      113.62,
+      384,
+      2105224,
+      3177,
+      1386
+     ],
+     [
+      5632,
+      125.17,
+      384,
+      2316086,
+      3177,
+      1935
+     ],
+     [
+      6144,
+      136.64,
+      384,
+      2526300,
+      3177,
+      2483
+     ],
+     [
+      6656,
+      148.18,
+      384,
+      2736622,
+      3176,
+      3020
+     ],
+     [
+      7168,
+      159.7,
+      384,
+      2947138,
+      3160,
+      3398
+     ],
+     [
+      7680,
+      171.3,
+      384,
+      3158478,
+      2990,
+      2135
+     ],
+     [
+      8192,
+      182.57,
+      384,
+      3367950,
+      2793,
+      579
+     ],
+     [
+      8704,
+      193.98,
+      384,
+      3578422,
+      2793,
+      1127
+     ],
+     [
+      9216,
+      205.44,
+      384,
+      3788566,
+      2793,
+      1674
+     ],
+     [
+      9728,
+      217.05,
+      384,
+      4000769,
+      2793,
+      2227
+     ],
+     [
+      10240,
+      228.64,
+      384,
+      4213350,
+      2792,
+      2770
+     ],
+     [
+      10752,
+      240.29,
+      384,
+      4423902,
+      2788,
+      3275
+     ],
+     [
+      11264,
+      251.88,
+      384,
+      4634387,
+      2718,
+      3077
+     ],
+     [
+      11776,
+      263.36,
+      384,
+      4844187,
+      2462,
+      892
+     ],
+     [
+      12288,
+      274.69,
+      384,
+      5053943,
+      2409,
+      873
+     ],
+     [
+      12800,
+      286.16,
+      384,
+      5264060,
+      2409,
+      1420
+     ],
+     [
+      13312,
+      297.7,
+      384,
+      5473971,
+      2409,
+      1967
+     ],
+     [
+      13824,
+      309.21,
+      384,
+      5683520,
+      2408,
+      2502
+     ],
+     [
+      14336,
+      320.84,
+      384,
+      5895227,
+      2405,
+      3021
+     ],
+     [
+      14848,
+      332.41,
+      384,
+      6106529,
+      2371,
+      3209
+     ],
+     [
+      15360,
+      343.95,
+      384,
+      6317288,
+      2201,
+      1945
+     ],
+     [
+      15872,
+      355.43,
+      384,
+      6529285,
+      2031,
+      683
+     ],
+     [
+      16384,
+      366.97,
+      384,
+      6742424,
+      2025,
+      1174
+     ],
+     [
+      16896,
+      378.69,
+      384,
+      6957080,
+      2025,
+      1733
+     ],
+     [
+      17408,
+      390.38,
+      384,
+      7170550,
+      2023,
+      2268
+     ],
+     [
+      17920,
+      402.09,
+      384,
+      7383673,
+      2020,
+      2791
+     ],
+     [
+      18432,
+      413.8,
+      384,
+      7596291,
+      2003,
+      3163
+     ],
+     [
+      18944,
+      425.47,
+      384,
+      7809062,
+      1892,
+      2533
+     ],
+     [
+      19456,
+      437.04,
+      384,
+      8020409,
+      1704,
+      1078
+     ],
+     [
+      19968,
+      448.6,
+      384,
+      8233548,
+      1641,
+      962
+     ],
+     [
+      20480,
+      460.38,
+      384,
+      8448624,
+      1641,
+      1522
+     ],
+     [
+      20992,
+      472.22,
+      384,
+      8661843,
+      1639,
+      2056
+     ],
+     [
+      21504,
+      484.03,
+      384,
+      8877104,
+      1636,
+      2584
+     ],
+     [
+      22016,
+      495.91,
+      384,
+      9091521,
+      1626,
+      3036
+     ],
+     [
+      22528,
+      507.69,
+      384,
+      9305625,
+      1571,
+      3007
+     ],
+     [
+      23040,
+      519.5,
+      384,
+      9521419,
+      1388,
+      1617
+     ],
+     [
+      23552,
+      531.24,
+      384,
+      9738149,
+      1265,
+      870
+     ],
+     [
+      24064,
+      543.03,
+      384,
+      9955333,
+      1257,
+      1350
+     ],
+     [
+      24576,
+      554.82,
+      384,
+      10171229,
+      1256,
+      1902
+     ],
+     [
+      25088,
+      566.6,
+      384,
+      10386163,
+      1253,
+      2430
+     ],
+     [
+      25600,
+      578.43,
+      384,
+      10601772,
+      1242,
+      2874
+     ],
+     [
+      26112,
+      590.4,
+      384,
+      10818959,
+      1198,
+      2970
+     ],
+     [
+      26624,
+      602.15,
+      384,
+      11033508,
+      1067,
+      2132
+     ],
+     [
+      27136,
+      613.93,
+      384,
+      11249451,
+      905,
+      966
+     ],
+     [
+      27648,
+      625.62,
+      384,
+      11465195,
+      873,
+      1187
+     ],
+     [
+      28160,
+      637.33,
+      384,
+      11679767,
+      873,
+      1746
+     ],
+     [
+      28672,
+      649.16,
+      384,
+      11895912,
+      867,
+      2245
+     ],
+     [
+      29184,
+      660.98,
+      384,
+      12111545,
+      863,
+      2764
+     ],
+     [
+      29696,
+      672.85,
+      384,
+      12328214,
+      833,
+      3008
+     ],
+     [
+      30208,
+      684.76,
+      384,
+      12546039,
+      726,
+      2434
+     ],
+     [
+      30720,
+      696.61,
+      384,
+      12763800,
+      560,
+      1231
+     ],
+     [
+      31232,
+      708.56,
+      384,
+      12984470,
+      492,
+      1081
+     ],
+     [
+      31744,
+      720.45,
+      384,
+      13202739,
+      489,
+      1617
+     ],
+     [
+      32256,
+      732.55,
+      384,
+      13423488,
+      485,
+      2150
+     ],
+     [
+      32768,
+      744.56,
+      384,
+      13643467,
+      479,
+      2659
+     ],
+     [
+      33280,
+      756.57,
+      384,
+      13863236,
+      449,
+      2911
+     ],
+     [
+      33792,
+      768.52,
+      384,
+      14081905,
+      363,
+      2564
+     ],
+     [
+      34304,
+      780.53,
+      384,
+      14303303,
+      214,
+      1551
+     ],
+     [
+      34816,
+      792.7,
+      384,
+      14527356,
+      118,
+      1111
+     ],
+     [
+      35328,
+      804.91,
+      384,
+      14752369,
+      105,
+      1559
+     ],
+     [
+      35840,
+      817.35,
+      384,
+      14980108,
+      102,
+      2121
+     ],
+     [
+      36352,
+      829.68,
+      384,
+      15205845,
+      95,
+      2635
+     ],
+     [
+      36864,
+      842.18,
+      384,
+      15433957,
+      60,
+      2856
+     ],
+     [
+      37376,
+      854.69,
+      361,
+      15662366,
+      0,
+      2741
+     ],
+     [
+      37888,
+      864.97,
+      182,
+      15824094,
+      0,
+      2545
+     ],
+     [
+      38400,
+      871.18,
+      92,
+      15902659,
+      0,
+      2150
+     ],
+     [
+      38912,
+      875.45,
+      73,
+      15952516,
+      0,
+      2627
+     ],
+     [
+      39424,
+      879.25,
+      54,
+      15992551,
+      0,
+      3194
+     ],
+     [
+      39936,
+      883.08,
+      27,
+      16016962,
+      0,
+      3569
+     ],
+     [
+      40448,
+      886.52,
+      2,
+      16022927,
+      0,
+      3812
+     ]
+    ],
+    "prof": null,
+    "first_step_s": 0.08,
+    "steady_s": 852.5,
+    "steady_tokens": 15622584,
+    "steady_steps": 37283,
+    "drain_s": 35.42,
+    "drain_tokens": 400698
+   }
+  ]
+ },
+ "files": [
+  {
+   "name": "0000.txt",
+   "ok": true,
+   "bytes": 1047718,
+   "ratio": null,
+   "tokens": 279544,
+   "coded_tokens": 245461,
+   "segments": 60
+  },
+  {
+   "name": "0001.txt",
+   "ok": true,
+   "bytes": 1048296,
+   "ratio": null,
+   "tokens": 284075,
+   "coded_tokens": 252137,
+   "segments": 62
+  },
+  {
+   "name": "0002.txt",
+   "ok": true,
+   "bytes": 1048330,
+   "ratio": null,
+   "tokens": 275471,
+   "coded_tokens": 244815,
+   "segments": 60
+  },
+  {
+   "name": "0003.txt",
+   "ok": true,
+   "bytes": 1048576,
+   "ratio": null,
+   "tokens": 282960,
+   "coded_tokens": 248640,
+   "segments": 61
+  },
+  {
+   "name": "0004.txt",
+   "ok": true,
+   "bytes": 1048447,
+   "ratio": null,
+   "tokens": 293951,
+   "coded_tokens": 257891,
+   "segments": 63
+  },
+  {
+   "name": "0005.txt",
+   "ok": true,
+   "bytes": 1048509,
+   "ratio": null,
+   "tokens": 285061,
+   "coded_tokens": 253261,
+   "segments": 62
+  },
+  {
+   "name": "0006.txt",
+   "ok": true,
+   "bytes": 1047773,
+   "ratio": null,
+   "tokens": 291528,
+   "coded_tokens": 257742,
+   "segments": 63
+  },
+  {
+   "name": "0007.txt",
+   "ok": true,
+   "bytes": 1048356,
+   "ratio": null,
+   "tokens": 298628,
+   "coded_tokens": 262297,
+   "segments": 65
+  },
+  {
+   "name": "0008.txt",
+   "ok": true,
+   "bytes": 1048541,
+   "ratio": null,
+   "tokens": 299958,
+   "coded_tokens": 261147,
+   "segments": 64
+  },
+  {
+   "name": "0009.txt",
+   "ok": true,
+   "bytes": 1048506,
+   "ratio": null,
+   "tokens": 283347,
+   "coded_tokens": 246056,
+   "segments": 61
+  },
+  {
+   "name": "0010.txt",
+   "ok": true,
+   "bytes": 1048521,
+   "ratio": null,
+   "tokens": 278303,
+   "coded_tokens": 244000,
+   "segments": 60
+  },
+  {
+   "name": "0011.txt",
+   "ok": true,
+   "bytes": 1048442,
+   "ratio": null,
+   "tokens": 292301,
+   "coded_tokens": 257574,
+   "segments": 63
+  },
+  {
+   "name": "0012.txt",
+   "ok": true,
+   "bytes": 1048477,
+   "ratio": null,
+   "tokens": 284756,
+   "coded_tokens": 250733,
+   "segments": 62
+  },
+  {
+   "name": "0013.txt",
+   "ok": true,
+   "bytes": 1048253,
+   "ratio": null,
+   "tokens": 282342,
+   "coded_tokens": 244633,
+   "segments": 60
+  },
+  {
+   "name": "0014.txt",
+   "ok": true,
+   "bytes": 1048571,
+   "ratio": null,
+   "tokens": 286941,
+   "coded_tokens": 251476,
+   "segments": 62
+  },
+  {
+   "name": "0015.txt",
+   "ok": true,
+   "bytes": 1048311,
+   "ratio": null,
+   "tokens": 279242,
+   "coded_tokens": 246359,
+   "segments": 61
+  },
+  {
+   "name": "0016.txt",
+   "ok": true,
+   "bytes": 1048431,
+   "ratio": null,
+   "tokens": 279240,
+   "coded_tokens": 242798,
+   "segments": 60
+  },
+  {
+   "name": "0017.txt",
+   "ok": true,
+   "bytes": 1048572,
+   "ratio": null,
+   "tokens": 280915,
+   "coded_tokens": 251051,
+   "segments": 62
+  },
+  {
+   "name": "0018.txt",
+   "ok": true,
+   "bytes": 1047899,
+   "ratio": null,
+   "tokens": 285397,
+   "coded_tokens": 244765,
+   "segments": 60
+  },
+  {
+   "name": "0019.txt",
+   "ok": true,
+   "bytes": 1048491,
+   "ratio": null,
+   "tokens": 285458,
+   "coded_tokens": 251980,
+   "segments": 62
+  },
+  {
+   "name": "0020.txt",
+   "ok": true,
+   "bytes": 1048107,
+   "ratio": null,
+   "tokens": 284284,
+   "coded_tokens": 245947,
+   "segments": 61
+  },
+  {
+   "name": "0021.txt",
+   "ok": true,
+   "bytes": 1047948,
+   "ratio": null,
+   "tokens": 281989,
+   "coded_tokens": 248544,
+   "segments": 61
+  },
+  {
+   "name": "0022.txt",
+   "ok": true,
+   "bytes": 1047503,
+   "ratio": null,
+   "tokens": 277174,
+   "coded_tokens": 244462,
+   "segments": 60
+  },
+  {
+   "name": "0023.txt",
+   "ok": true,
+   "bytes": 1047993,
+   "ratio": null,
+   "tokens": 274214,
+   "coded_tokens": 239389,
+   "segments": 59
+  },
+  {
+   "name": "0024.txt",
+   "ok": true,
+   "bytes": 1048439,
+   "ratio": null,
+   "tokens": 278186,
+   "coded_tokens": 241314,
+   "segments": 59
+  },
+  {
+   "name": "0025.txt",
+   "ok": true,
+   "bytes": 1048483,
+   "ratio": null,
+   "tokens": 281789,
+   "coded_tokens": 247414,
+   "segments": 61
+  },
+  {
+   "name": "0026.txt",
+   "ok": true,
+   "bytes": 1047906,
+   "ratio": null,
+   "tokens": 279757,
+   "coded_tokens": 248040,
+   "segments": 61
+  },
+  {
+   "name": "0027.txt",
+   "ok": true,
+   "bytes": 1048529,
+   "ratio": null,
+   "tokens": 272056,
+   "coded_tokens": 239014,
+   "segments": 59
+  },
+  {
+   "name": "0028.txt",
+   "ok": true,
+   "bytes": 1048448,
+   "ratio": null,
+   "tokens": 296074,
+   "coded_tokens": 255416,
+   "segments": 63
+  },
+  {
+   "name": "0029.txt",
+   "ok": true,
+   "bytes": 1048547,
+   "ratio": null,
+   "tokens": 266791,
+   "coded_tokens": 237567,
+   "segments": 59
+  },
+  {
+   "name": "0030.txt",
+   "ok": true,
+   "bytes": 1048512,
+   "ratio": null,
+   "tokens": 275961,
+   "coded_tokens": 241248,
+   "segments": 59
+  },
+  {
+   "name": "0031.txt",
+   "ok": true,
+   "bytes": 1048068,
+   "ratio": null,
+   "tokens": 282809,
+   "coded_tokens": 241448,
+   "segments": 59
+  },
+  {
+   "name": "0032.txt",
+   "ok": true,
+   "bytes": 1048381,
+   "ratio": null,
+   "tokens": 278639,
+   "coded_tokens": 248709,
+   "segments": 61
+  },
+  {
+   "name": "0033.txt",
+   "ok": true,
+   "bytes": 1048558,
+   "ratio": null,
+   "tokens": 281038,
+   "coded_tokens": 249639,
+   "segments": 61
+  },
+  {
+   "name": "0034.txt",
+   "ok": true,
+   "bytes": 1048442,
+   "ratio": null,
+   "tokens": 270077,
+   "coded_tokens": 236901,
+   "segments": 58
+  },
+  {
+   "name": "0035.txt",
+   "ok": true,
+   "bytes": 1048569,
+   "ratio": null,
+   "tokens": 269958,
+   "coded_tokens": 239139,
+   "segments": 59
+  },
+  {
+   "name": "0036.txt",
+   "ok": true,
+   "bytes": 1048273,
+   "ratio": null,
+   "tokens": 275709,
+   "coded_tokens": 243220,
+   "segments": 60
+  },
+  {
+   "name": "0037.txt",
+   "ok": true,
+   "bytes": 1048563,
+   "ratio": null,
+   "tokens": 286626,
+   "coded_tokens": 246787,
+   "segments": 61
+  },
+  {
+   "name": "0038.txt",
+   "ok": true,
+   "bytes": 1048565,
+   "ratio": null,
+   "tokens": 275461,
+   "coded_tokens": 233979,
+   "segments": 58
+  },
+  {
+   "name": "0039.txt",
+   "ok": true,
+   "bytes": 1048493,
+   "ratio": null,
+   "tokens": 294007,
+   "coded_tokens": 262266,
+   "segments": 65
+  },
+  {
+   "name": "0040.txt",
+   "ok": true,
+   "bytes": 1048570,
+   "ratio": null,
+   "tokens": 273368,
+   "coded_tokens": 240305,
+   "segments": 59
+  },
+  {
+   "name": "0041.txt",
+   "ok": true,
+   "bytes": 1048544,
+   "ratio": null,
+   "tokens": 274626,
+   "coded_tokens": 241880,
+   "segments": 60
+  },
+  {
+   "name": "0042.txt",
+   "ok": true,
+   "bytes": 1048507,
+   "ratio": null,
+   "tokens": 285966,
+   "coded_tokens": 241689,
+   "segments": 60
+  },
+  {
+   "name": "0043.txt",
+   "ok": true,
+   "bytes": 1048575,
+   "ratio": null,
+   "tokens": 267568,
+   "coded_tokens": 235752,
+   "segments": 58
+  },
+  {
+   "name": "0044.txt",
+   "ok": true,
+   "bytes": 1048486,
+   "ratio": null,
+   "tokens": 263783,
+   "coded_tokens": 231659,
+   "segments": 57
+  },
+  {
+   "name": "0045.txt",
+   "ok": true,
+   "bytes": 1048170,
+   "ratio": null,
+   "tokens": 276241,
+   "coded_tokens": 242397,
+   "segments": 60
+  },
+  {
+   "name": "0046.txt",
+   "ok": true,
+   "bytes": 1048530,
+   "ratio": null,
+   "tokens": 271114,
+   "coded_tokens": 237691,
+   "segments": 59
+  },
+  {
+   "name": "0047.txt",
+   "ok": true,
+   "bytes": 1048446,
+   "ratio": null,
+   "tokens": 288052,
+   "coded_tokens": 252338,
+   "segments": 62
+  },
+  {
+   "name": "0048.txt",
+   "ok": true,
+   "bytes": 1048559,
+   "ratio": null,
+   "tokens": 290095,
+   "coded_tokens": 257044,
+   "segments": 63
+  },
+  {
+   "name": "0049.txt",
+   "ok": true,
+   "bytes": 1048230,
+   "ratio": null,
+   "tokens": 295648,
+   "coded_tokens": 258787,
+   "segments": 64
+  },
+  {
+   "name": "0050.txt",
+   "ok": true,
+   "bytes": 1048551,
+   "ratio": null,
+   "tokens": 277344,
+   "coded_tokens": 244490,
+   "segments": 60
+  },
+  {
+   "name": "0051.txt",
+   "ok": true,
+   "bytes": 1048568,
+   "ratio": null,
+   "tokens": 288921,
+   "coded_tokens": 250809,
+   "segments": 62
+  },
+  {
+   "name": "0052.txt",
+   "ok": true,
+   "bytes": 1047860,
+   "ratio": null,
+   "tokens": 281650,
+   "coded_tokens": 247741,
+   "segments": 61
+  },
+  {
+   "name": "0053.txt",
+   "ok": true,
+   "bytes": 1048363,
+   "ratio": null,
+   "tokens": 275844,
+   "coded_tokens": 243545,
+   "segments": 60
+  },
+  {
+   "name": "0054.txt",
+   "ok": true,
+   "bytes": 1048257,
+   "ratio": null,
+   "tokens": 274261,
+   "coded_tokens": 240768,
+   "segments": 59
+  },
+  {
+   "name": "0055.txt",
+   "ok": true,
+   "bytes": 1048511,
+   "ratio": null,
+   "tokens": 274860,
+   "coded_tokens": 239491,
+   "segments": 59
+  },
+  {
+   "name": "0056.txt",
+   "ok": true,
+   "bytes": 1048490,
+   "ratio": null,
+   "tokens": 278567,
+   "coded_tokens": 244674,
+   "segments": 60
+  },
+  {
+   "name": "0057.txt",
+   "ok": true,
+   "bytes": 1048563,
+   "ratio": null,
+   "tokens": 280396,
+   "coded_tokens": 250652,
+   "segments": 62
+  },
+  {
+   "name": "0058.txt",
+   "ok": true,
+   "bytes": 1048263,
+   "ratio": null,
+   "tokens": 280195,
+   "coded_tokens": 246063,
+   "segments": 61
+  },
+  {
+   "name": "0059.txt",
+   "ok": true,
+   "bytes": 1048554,
+   "ratio": null,
+   "tokens": 278149,
+   "coded_tokens": 245842,
+   "segments": 61
+  },
+  {
+   "name": "0060.txt",
+   "ok": true,
+   "bytes": 1047620,
+   "ratio": null,
+   "tokens": 269756,
+   "coded_tokens": 237481,
+   "segments": 58
+  },
+  {
+   "name": "0061.txt",
+   "ok": true,
+   "bytes": 1048328,
+   "ratio": null,
+   "tokens": 280178,
+   "coded_tokens": 246891,
+   "segments": 61
+  },
+  {
+   "name": "0062.txt",
+   "ok": true,
+   "bytes": 1048489,
+   "ratio": null,
+   "tokens": 291669,
+   "coded_tokens": 252169,
+   "segments": 62
+  },
+  {
+   "name": "0063.txt",
+   "ok": true,
+   "bytes": 1048038,
+   "ratio": null,
+   "tokens": 274731,
+   "coded_tokens": 240794,
+   "segments": 59
+  },
+  {
+   "name": "0064.txt",
+   "ok": true,
+   "bytes": 1048215,
+   "ratio": null,
+   "tokens": 279493,
+   "coded_tokens": 247071,
+   "segments": 61
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "model": "/Users/home/ilogs-xplat/intv3/probe/model.safetensors",
+ "format": "ilogs-int-v3",
+ "P": 4000,
+ "N": 8,
+ "res": {
+  "1": {
+   "ms": 15.54,
+   "tok_s": 64.3
+  },
+  "16": {
+   "ms": 18.08,
+   "tok_s": 885.0
+  },
+  "64": {
+   "ms": 37.75,
+   "tok_s": 1695.4
+  },
+  "128": {
+   "ms": 61.55,
+   "tok_s": 2079.7
+  },
+  "256": {
+   "ms": 108.42,
+   "tok_s": 2361.3
+  }
+ },
+ "torch": "2.15.0"
+}

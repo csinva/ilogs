@@ -1,0 +1,283 @@
+{
+ "set": "enwik8-10k",
+ "machine": "mac",
+ "device": "cpu",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "unzip_batch": 128,
+   "attn": "fused",
+   "bytes": 80000,
+   "compressed": 9817,
+   "ratio": 8.149129061831516,
+   "tokens": 20817,
+   "zip_s": 27.462559938430786,
+   "unzip_s": 38.613534927368164,
+   "roundtrip": true,
+   "sha256": "b181968c23fdd5f46708ad3e01572ddeede1dcb72f5b3549e3954ff85427da75",
+   "files": [
+    {
+     "file": "enwik8_0.xml",
+     "bytes": 10000,
+     "compressed": 1257,
+     "tokens": 2958,
+     "sha256": "2926ec18873d3f8d527d9372d97ae5dbafd44ce16d9749f3036a45d6948510f8",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_1.xml",
+     "bytes": 10000,
+     "compressed": 1285,
+     "tokens": 3014,
+     "sha256": "03cfb9cdb384f6c6edb327e60355812c4487f58378f80718823863ab28ea9b22",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_2.xml",
+     "bytes": 10000,
+     "compressed": 1268,
+     "tokens": 2435,
+     "sha256": "9d07fba5f4065cc305c8cad51d898a4757607b9028e6fcbda0929201c39bf62b",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_3.xml",
+     "bytes": 10000,
+     "compressed": 1151,
+     "tokens": 2537,
+     "sha256": "18dee8224036c32c5fe94cfecb720054e3cf1608864a34101881b02de5409bca",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_4.xml",
+     "bytes": 10000,
+     "compressed": 1143,
+     "tokens": 2331,
+     "sha256": "9cf2635b3a6208d2888b15188489a288103f298190435bc7f76f150e63a897c0",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_5.xml",
+     "bytes": 10000,
+     "compressed": 1468,
+     "tokens": 2384,
+     "sha256": "a36929dea1e63940a6189bfee707ca5399e423f080ef29e4340dc6c414d39a6b",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_6.xml",
+     "bytes": 10000,
+     "compressed": 1102,
+     "tokens": 2738,
+     "sha256": "6d17f1990eb9443dbd8ddc3f5673fcf6326e19301756206e958a1e6e5f7f4339",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_7.xml",
+     "bytes": 10000,
+     "compressed": 1143,
+     "tokens": 2420,
+     "sha256": "b7a1ec465d11bf4a92a1535b7f406db8ca47639d6397ce84ef33be0bf0aa1005",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "cpu",
+    "date": "2026-12-07 16:23 ET",
+    "commit": "7c217a6"
+   }
+  },
+  "512": {
+   "S": 512,
+   "batch": 64,
+   "unzip_batch": 128,
+   "attn": "fused",
+   "bytes": 80000,
+   "compressed": 9078,
+   "ratio": 8.812513769552766,
+   "tokens": 20817,
+   "zip_s": 32.5321307182312,
+   "unzip_s": 67.16051721572876,
+   "roundtrip": true,
+   "sha256": "e7a70c7bbfac3c244bbee2b012d7bd6e6dd8b86f0161bb360d228362097d8f7a",
+   "files": [
+    {
+     "file": "enwik8_0.xml",
+     "bytes": 10000,
+     "compressed": 1099,
+     "tokens": 2958,
+     "sha256": "7e27daecb8fe404cce5ecbd36920a211a283188a130ba7e94a2b7398f3979ea6",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_1.xml",
+     "bytes": 10000,
+     "compressed": 1210,
+     "tokens": 3014,
+     "sha256": "71159724c696d0524a4a190213d3770a81910803a18cab2ede7a0e8664ed0b28",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_2.xml",
+     "bytes": 10000,
+     "compressed": 1179,
+     "tokens": 2435,
+     "sha256": "2b86d3d2c415c269929dd4f4e0e87e1c34ba58d5a792f5268f32ac24eb73c938",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_3.xml",
+     "bytes": 10000,
+     "compressed": 1058,
+     "tokens": 2537,
+     "sha256": "d43a4822df07adf80c58e7ce89e04fd99ed18bf48e0eb744cdd639c191e36069",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_4.xml",
+     "bytes": 10000,
+     "compressed": 1068,
+     "tokens": 2331,
+     "sha256": "1cda5c357825aeff3a77b47ff991d098cd1c6a7ec23db9b2ad8287ff3d0e26d7",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_5.xml",
+     "bytes": 10000,
+     "compressed": 1364,
+     "tokens": 2384,
+     "sha256": "269a7f9c2a2e5322681d5304bf7afeed4888cffe7e84c1b1e272db798b0e1919",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_6.xml",
+     "bytes": 10000,
+     "compressed": 1018,
+     "tokens": 2738,
+     "sha256": "96bdb805d40d344f6920655ee37f6cacbf3a54cd653dab144bf1354e5aaa91bf",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_7.xml",
+     "bytes": 10000,
+     "compressed": 1082,
+     "tokens": 2420,
+     "sha256": "d2e5fbbbb7e7cce6843665812927dca76e0b1a0f819e5d19507496d13d38e418",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "cpu",
+    "date": "2026-12-07 16:25 ET",
+    "commit": "7c217a6"
+   }
+  },
+  "1024": {
+   "S": 1024,
+   "batch": 64,
+   "unzip_batch": 128,
+   "attn": "fused",
+   "bytes": 80000,
+   "compressed": 8689,
+   "ratio": 9.207043388191966,
+   "tokens": 20817,
+   "zip_s": 45.41483426094055,
+   "unzip_s": 137.04417371749878,
+   "roundtrip": true,
+   "sha256": "a8e66694874f216ec07cd8b74c0cb9ded58279f7f826ed63b93229a20969252a",
+   "files": [
+    {
+     "file": "enwik8_0.xml",
+     "bytes": 10000,
+     "compressed": 1030,
+     "tokens": 2958,
+     "sha256": "687f23bc196bbde71d480bfc06bcc796ed767402f466536dee21ce25b3009b5d",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_1.xml",
+     "bytes": 10000,
+     "compressed": 1142,
+     "tokens": 3014,
+     "sha256": "76c1300582f4a9027be30aa2e08cff8a34223518f22b25d0c51bf704f5d0946d",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_2.xml",
+     "bytes": 10000,
+     "compressed": 1135,
+     "tokens": 2435,
+     "sha256": "b3dd6e4e6e4312821a1bf795ba0b680f6d722041c6c91b5f1a54fba1bd7490dc",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_3.xml",
+     "bytes": 10000,
+     "compressed": 1030,
+     "tokens": 2537,
+     "sha256": "738375f9f683218f595e3b442985d96025a5aed5116b46aa47678813081bb197",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_4.xml",
+     "bytes": 10000,
+     "compressed": 1012,
+     "tokens": 2331,
+     "sha256": "28e741351f49cb47587fae8a19d4693053b7ea6444ea0a02e3e6c2adf983ed55",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_5.xml",
+     "bytes": 10000,
+     "compressed": 1326,
+     "tokens": 2384,
+     "sha256": "b500f8bc8afc97892d91fc622d8919db01212cfc21510cf29fdc279580abd1e3",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_6.xml",
+     "bytes": 10000,
+     "compressed": 968,
+     "tokens": 2738,
+     "sha256": "ae5c89765e3f038b4213ef1ba17e3524b6a2a878f00353878169ce120ba90ca0",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_7.xml",
+     "bytes": 10000,
+     "compressed": 1046,
+     "tokens": 2420,
+     "sha256": "9e5ad67d77d0d9ca3531c7619c77f074235c6295cd936d556d9d7a02a33f1124",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "M-FMMVH4Y2DQ",
+    "os": "Darwin 27.2.0",
+    "cpu": "Apple M5 Max",
+    "cores": 18,
+    "torch_threads": 6,
+    "torch": "2.15.0",
+    "python": "3.12.16",
+    "device": "cpu",
+    "date": "2026-12-07 16:28 ET",
+    "commit": "7c217a6"
+   }
+  }
+ }
+}

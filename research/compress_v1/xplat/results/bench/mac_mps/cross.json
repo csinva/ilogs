@@ -1,0 +1,122 @@
+{
+ "linux_cuda/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "linux_cuda/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/enwik8-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/enwik8-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/loghub-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/loghub-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/pairlogs-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/pairlogs-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/swe_chat-10k/S1024": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ },
+ "mac_cpu/swe_chat-10k/S512": {
+  "identical_to_ours": true,
+  "decoded_here": false,
+  "roundtrip": null
+ }
+}

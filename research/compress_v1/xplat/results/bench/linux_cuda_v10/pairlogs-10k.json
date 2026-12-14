@@ -1,0 +1,52 @@
+{
+ "set": "pairlogs-10k",
+ "machine": "linux",
+ "device": "cuda",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "unzip_batch": 512,
+   "attn": "f64",
+   "bytes": 20000,
+   "compressed": 2452,
+   "ratio": 8.156606851549755,
+   "tokens": 6236,
+   "zip_s": 0.8265209197998047,
+   "unzip_s": 28.896320343017578,
+   "roundtrip": true,
+   "sha256": "f6ba29cb887a3a62e2ee3f4534462b9954c1d0e5161f58e7a15c1312c1590945",
+   "files": [
+    {
+     "file": "pairlogs_cursor.jsonl",
+     "bytes": 10000,
+     "compressed": 885,
+     "tokens": 2979,
+     "sha256": "6a5bd96c84ed41f87b13ec5c02c3f6302dc358d17d753a4a539adf8a91ac60a0",
+     "roundtrip": true
+    },
+    {
+     "file": "pairlogs_opencode.jsonl",
+     "bytes": 10000,
+     "compressed": 1567,
+     "tokens": 3257,
+     "sha256": "b68a311ad45c9eed119ba56761f8414ac40c1649983e6b95c30f8219f334b35f",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-32",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 8,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cuda",
+    "date": "2026-12-07 23:58 ET",
+    "commit": null,
+    "gpu": "NVIDIA H100 80GB HBM3"
+   }
+  }
+ }
+}

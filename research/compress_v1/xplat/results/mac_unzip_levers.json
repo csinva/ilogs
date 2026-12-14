@@ -1,0 +1,15 @@
+{"machine": "Apple M5 Max, 48 GB, macOS 27.2.1", "version": "ilogs-gpu-v19.5a", "segment": 8192, "batch": 384, "spec": 3,
+ "levers": [
+  {"flag": "baseline", "what": "v19.5 rows engine as of a6f60aa", "commit": "a6f60aa", "gate": "t153", "pairlogs_s": 676.26, "pairlogs_tok_s": 15454, "exact": "266/266"},
+  {"flag": "IV_HSKIP", "what": "head_cdf search: a thread skips its loop when the scan already decides it (last index true: all counted; previous false: none)", "commit": "5693892", "gate": "t156", "pairlogs_s": 648.4, "pairlogs_tok_s": 16118, "exact": "266/266"},
+  {"flag": "IV_NORMI", "what": "res_norm8 / res_norm8b: bit length, sum of squares and the per-row scale in int32 (three uint limb sums, sqrt and division once per row)", "commit": "5693892", "gate": "t157", "pairlogs_s": 627.69, "pairlogs_tok_s": 16650, "exact": "266/266"},
+  {"flag": "IV_QKVI", "what": "qkv_post: the same int32 reductions and one per-row scale", "commit": "cf2ccc8", "gate": "t158", "pairlogs_s": 621.45, "pairlogs_tok_s": 16817, "exact": "266/266"},
+  {"flag": "IV_ATTI", "what": "attn_rv: native int simd max / sum for the Q scale, the score maxima and the P sums; int P polynomial", "commit": "13b4876", "gate": "t159", "pairlogs_s": 618.48, "pairlogs_tok_s": 16898, "exact": "266/266"},
+  {"flag": "IV_MPP8", "what": "layer GEMMs and the packed head GEMM as int8 x int8 -> int32 on the GPU neural accelerators (Metal 4 MetalPerformancePrimitives matmul2d), fp32 chunk partials as before; kernels write the GEMM input as int8", "commit": "1760796", "gate": "t160", "pairlogs_s": 609.74, "pairlogs_tok_s": 17140, "exact": "266/266"}],
+ "sets": {"pairlogs": {"files": 266, "before_s": 676.26, "after_s": 609.74, "before_h_gb": 2.72, "after_h_gb": 2.452},
+          "enwik8": {"files": 65, "before_s": 1091.24, "after_s": 947.24, "before_h_gb": 4.35, "after_h_gb": 3.776, "after_tok_s": 16925, "exact_after": "65/65 (t164)"}},
+ "weighted_h_gb": {"before": 3.13, "after": 2.78},
+ "replay_ms": {"step": 1500, "rows": 490, "tokens": 439,
+   "before": {"full": 24.2, "layer_gemm": 5.2, "head_matmul": 1.2, "attn": 4.8, "res_norm": 3.0, "qkv_post": 2.3, "gu_silu": 1.5, "head_cdf": 3.2, "other": 3.2},
+   "after": {"full": 20.75, "layer_gemm": 4.5, "head_matmul": 1.0, "attn": 4.5, "res_norm": 2.4, "qkv_post": 2.2, "gu_silu": 1.4, "head_cdf": 2.1, "other": 2.7}},
+ "checks": "every lever: int-v3 test vector on MPS (iv3.py --device mps: IV3_VECTOR_OK), rows mode x3 (default, IV_GROUP=0, IV_TGS=0: IV2_ROWS_OK), full PairLogs decode with every stream exact (IV2_UNZIP_ALL_OK)"}

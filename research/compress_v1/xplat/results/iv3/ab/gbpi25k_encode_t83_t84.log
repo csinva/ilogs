@@ -1,0 +1,10 @@
+-- gb Wed Dec  9 17:39:24 EST 2026
+IV2_MAXSTEPS {"steps": 25000, "ms_per_step": 47.688, "tok_s": 2749.9, "alive": 96, "mean_pos": 4285}
+-- pi Wed Dec  9 18:00:48 EST 2026
+IV2_MAXSTEPS {"steps": 25000, "ms_per_step": 52.274, "tok_s": 2500.5, "alive": 96, "mean_pos": 5176}
+T83_DONE Wed Dec 9 18:22:09 EST 2026
+ENCODE {'B': 96, 'E': 1, 'P': 1028, 'encode_ms': 13.88, 'step_ms': 15.6}
+ENCODE {'B': 96, 'E': 1, 'P': 8196, 'encode_ms': 24.91, 'step_ms': 26.64}
+ENCODE {'B': 32, 'E': 1, 'P': 8196, 'encode_ms': 12.95, 'step_ms': 13.74}
+ENCODE {'B': 96, 'E': 1, 'P': 16388, 'encode_ms': 37.25, 'step_ms': 38.95}
+== set64 v15-l14_s16k_at64gb Wed Dec  9 18:23:31 EST 2026

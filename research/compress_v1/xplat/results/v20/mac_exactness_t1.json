@@ -1,0 +1,12 @@
+{"what": "ilogs-gpu-v20 (n-gram draft mixture, table 1) Mac (M5 Max, Metal) vs H100: Mac zip byte-compared to the H100 archive, Mac unzip of the H100 archive (B=384, spec 3). t1 sets are 1 MB: speeds are not per-GB numbers (mostly drain).",
+ "date": "2026-12-13",
+ "rows": [
+  {"version": "ilogs-gpu-v20-12-layer", "segment": 8192, "set": "t1_pairlogs", "sha16": "6ad924bdcbec9a98", "ratio": 13.4618, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 33.22, "mac_unzip_s": 66.88, "unzip_tok_s": 15354.5},
+  {"version": "ilogs-gpu-v20-12-layer", "segment": 8192, "set": "t1_enwik8", "sha16": "884fb7596314eb39", "ratio": 7.9532, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 57.09, "mac_unzip_s": 111.72, "unzip_tok_s": 16997.9},
+  {"version": "ilogs-gpu-v20-12-layer", "segment": 16384, "set": "t1_pairlogs", "sha16": "5bbeb1ca1bd067f0", "ratio": 13.7006, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 36.86, "mac_unzip_s": 93.66, "unzip_tok_s": 11059.8},
+  {"version": "ilogs-gpu-v20-12-layer", "segment": 16384, "set": "t1_enwik8", "sha16": "94c1696b2b29add8", "ratio": 7.9797, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 64.27, "mac_unzip_s": 129.74, "unzip_tok_s": 14642.6},
+  {"version": "ilogs-gpu-v20", "segment": 8192, "set": "t1_pairlogs", "sha16": "9978397edb0bdb19", "ratio": 13.6053, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 35.86, "mac_unzip_s": 69.46, "unzip_tok_s": 14785.3},
+  {"version": "ilogs-gpu-v20", "segment": 8192, "set": "t1_enwik8", "sha16": "8191b5b3f6f1ea4f", "ratio": 8.0574, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 60.57, "mac_unzip_s": 106.56, "unzip_tok_s": 17820.6},
+  {"version": "ilogs-gpu-v20", "segment": 16384, "set": "t1_pairlogs", "sha16": "902c2d4e502a6d84", "ratio": 13.851, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 41.1, "mac_unzip_s": 97.68, "unzip_tok_s": 10605.2},
+  {"version": "ilogs-gpu-v20", "segment": 16384, "set": "t1_enwik8", "sha16": "de690da66159eb6b", "ratio": 8.0856, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 72.65, "mac_unzip_s": 136.83, "unzip_tok_s": 13883.7}
+ ]}

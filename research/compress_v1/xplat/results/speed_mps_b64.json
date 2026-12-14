@@ -1,0 +1,167 @@
+{
+ "note": "Mac M5 Max, MPS, torch 2.15: one unzip step (forward + logits + CDF search + range decoder) at batch 64 with 256 tokens of context, mean of 8 steps (xplat/prof_fast.py mps 64); CPU rows the same on the Mac CPU. Every change keeps the logits/bounds hash and passes test_int.py tests. Steps from 0ed9f50 on were measured while the Mac CPU bench ran on the same machine (the CPU side of MPS dispatch is shared), so they are upper bounds; mps_b128_ms is the same at batch 128. Steps from fbd06a0 on: quiet machine, measured right after each commit (re-measured at 779533c: B=64 15.6 ms, B=128 22.0 ms; run-to-run spread ~0.5 ms).",
+ "steps": [
+  {
+   "change": "start: split attention (whole cache converted every step)",
+   "commit": "f7ad492",
+   "mps_ms": 441.1,
+   "cpu_ms": 653.9,
+   "mps_forward_ms": 430.5
+  },
+  {
+   "change": "attention from an fp32 cache (cf32)",
+   "commit": "7472910",
+   "mps_ms": 134.8,
+   "cpu_ms": 463.7,
+   "mps_forward_ms": 125.4
+  },
+  {
+   "change": "Metal kernel for normalize",
+   "commit": "5c9851b",
+   "mps_ms": 99.8,
+   "mps_forward_ms": 90.5
+  },
+  {
+   "change": "Metal exact division, cached kernel parameters",
+   "commit": "47725d2",
+   "mps_ms": 64.4,
+   "mps_forward_ms": 55.6
+  },
+  {
+   "change": "Metal qk_rope and silu_mul kernels; KV budget on MPS",
+   "commit": "0ed9f50",
+   "mps_ms": 61.1,
+   "mps_forward_ms": 51.7,
+   "mps_b128_ms": 142.9
+  },
+  {
+   "change": "int16 cache, Metal decode attention",
+   "commit": "077e3af",
+   "mps_ms": 43.5,
+   "mps_forward_ms": 34.1,
+   "mps_b128_ms": 66.2
+  },
+  {
+   "change": "Metal lin_n / lin_u epilogues from the fp32 GEMM output",
+   "commit": "e567168",
+   "mps_ms": 40.2,
+   "mps_forward_ms": 31.7,
+   "mps_b128_ms": 61.9
+  },
+  {
+   "change": "decode attention v2 (simdgroup per key, int32 simd_sum)",
+   "commit": "033cc46",
+   "mps_ms": 30.4,
+   "mps_forward_ms": 22.3,
+   "mps_b128_ms": 43.9
+  },
+  {
+   "change": "Metal CDF search kernel",
+   "commit": "c261a18",
+   "mps_ms": 28.3,
+   "mps_forward_ms": 22.6,
+   "mps_b128_ms": 40.4
+  },
+  {
+   "change": "fused forward, fewer launches (B=1 14.9 -> 11.3 ms)",
+   "commit": "00f2027",
+   "mps_ms": 27.1,
+   "mps_forward_ms": 21.1,
+   "mps_b128_ms": 43.6
+  },
+  {
+   "change": "decode attention v3 (int32 P.V sums); quiet machine",
+   "commit": "9124c13",
+   "mps_ms": 25.2,
+   "mps_forward_ms": 19.8,
+   "mps_b128_ms": 38.2
+  },
+  {
+   "change": "CPU: the same fused kernels in C++ (OpenMP)",
+   "commit": "3a06dab",
+   "mps_ms": 25.2,
+   "mps_forward_ms": 19.8,
+   "mps_b128_ms": 38.2,
+   "cpu_ms": 149.2
+  },
+  {
+   "change": "exact half GEMMs on the GPU matrix units (Metal 4 tensor ops)",
+   "commit": "fbd06a0",
+   "mps_ms": 18.1,
+   "mps_forward_ms": 15.8,
+   "mps_b128_ms": 25.3
+  },
+  {
+   "change": "half-GEMM split in the normalize kernels, fix in the epilogues",
+   "commit": "f8b0bc8",
+   "mps_ms": 16.6,
+   "mps_forward_ms": 14.3,
+   "mps_b128_ms": 23.5
+  },
+  {
+   "change": "decode attention v4 (fp32 P.V, a simdgroup per key)",
+   "commit": "d561916",
+   "mps_ms": 16.0,
+   "mps_forward_ms": 13.7,
+   "mps_b128_ms": 22.3
+  },
+  {
+   "change": "GEMM tiles for N <= 1024",
+   "commit": "4d7922b",
+   "mps_ms": 15.1,
+   "mps_forward_ms": 12.8,
+   "mps_b128_ms": 21.9
+  },
+  {
+   "change": "exact 64-bit division from a float guess",
+   "commit": "556eb2f",
+   "mps_ms": 15.7,
+   "mps_forward_ms": 13.0,
+   "mps_b128_ms": 21.2
+  },
+  {
+   "change": "split-K half GEMMs for o and down",
+   "commit": "6266d43",
+   "mps_ms": 14.6,
+   "mps_forward_ms": 12.0,
+   "mps_b128_ms": 20.2
+  },
+  {
+   "change": "two-level CDF search, fused LM-head epilogue, leaner epilogues",
+   "commit": "263c908",
+   "mps_ms": 13.3,
+   "mps_forward_ms": 11.3,
+   "mps_b128_ms": 18.2
+  },
+  {
+   "change": "attention + normalize in one launch, no decode allocations",
+   "commit": "e88765e",
+   "mps_ms": 12.6,
+   "mps_forward_ms": 10.6,
+   "mps_b128_ms": 17.2
+  },
+  {
+   "change": "epilogues at 512 threads per row",
+   "commit": "77b556b",
+   "mps_ms": 12.15,
+   "mps_forward_ms": 10.2,
+   "mps_b128_ms": 16.9
+  },
+  {
+   "change": "split-K decode GEMMs, V skip, prefill tiles",
+   "commit": "aad5f03",
+   "mps_ms": 11.85,
+   "mps_forward_ms": 9.85,
+   "mps_b128_ms": 17.1
+  }
+ ],
+ "mps_tokens_per_s": {
+  "before": 145,
+  "after_b64": 2542,
+  "after_b128": 3351
+ },
+ "cpu_tokens_per_s": {
+  "before_b64": 98,
+  "after_b64": 429
+ }
+}

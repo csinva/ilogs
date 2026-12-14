@@ -1,0 +1,37 @@
+== MMA k4 split rows
+ring layers: 16 slots per ring layer: 1031 bytes per slot 137.4 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 46.7 s)
+== MMA v3 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.4 s)
+== P=32768 MMA=0
+1 {'ms': 6.74, 'tok_s': 148.3}
+16 {'ms': 21.12, 'tok_s': 757.6}
+32 {'ms': 34.97, 'tok_s': 915.0}
+== P=32768 MMA=1
+1 {'ms': 6.71, 'tok_s': 149.0}
+16 {'ms': 20.55, 'tok_s': 778.6}
+32 {'ms': 34.08, 'tok_s': 938.9}
+== P=65536 MMA=0
+1 {'ms': 7.86, 'tok_s': 127.2}
+16 {'ms': 33.17, 'tok_s': 482.4}
+32 {'ms': 59.29, 'tok_s': 539.7}
+== P=65536 MMA=1
+1 {'ms': 7.73, 'tok_s': 129.4}
+16 {'ms': 32.47, 'tok_s': 492.7}
+32 {'ms': 58.41, 'tok_s': 547.9}
+== v141_small_S8192 batch 64 spec 0
+{'files': 10, 'coded_tokens': 151442, 's': 93.23, 'tokens_per_s': 1624.4, 'path': 'metal', 'selfcheck_s': 0.3837449550628662, 'load_s': 0.9,
+IV2_UNZIP_ALL_OK
+== v141_small_S32768 batch 64 spec 0
+{'files': 10, 'coded_tokens': 151972, 's': 293.49, 'tokens_per_s': 517.8, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.53, 'selfcheck_pc
+IV2_UNZIP_ALL_OK
+== v141_small_S32768 batch 64 spec 3
+{'files': 10, 'coded_tokens': 151972, 's': 259.26, 'tokens_per_s': 586.2, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.51, 'selfcheck_pc
+IV2_UNZIP_ALL_OK
+== v141_large_S8192 batch 128 spec 0
+{'files': 10, 'coded_tokens': 555805, 's': 185.59, 'tokens_per_s': 2994.8, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.52, 'selfcheck_p
+IV2_UNZIP_ALL_OK
+== v141_large_S32768 batch 64 spec 0
+{'files': 10, 'coded_tokens': 559618, 's': 518.0, 'tokens_per_s': 1080.3, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.51, 'selfcheck_pc
+IV2_UNZIP_ALL_OK
+T35_DONE

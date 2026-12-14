@@ -1,0 +1,126 @@
+{
+ "version": "v14-probe",
+ "base": "ilogs-gpu-v13",
+ "model_dir": "/data20/chandan.singh/runs/lp03_ft/v14_p1_v12",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors",
+ "config": {
+  "model": "v14_p1_v12",
+  "segment": "32768",
+  "start": "110734",
+  "int": "v3:ilogs-int-v3-probe",
+  "int_sha": "f29da70d79b2a559",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "dedup": "(48, 192)",
+  "copies": "cols",
+  "frame": "2",
+  "hoist": "1"
+ },
+ "fp": "6256f59fc21ef34e",
+ "segment": 32768,
+ "start": 110734,
+ "zip_s": 7.99,
+ "unzip_s": 73.08,
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "files": [
+  {
+   "name": "enwik8_1.xml.300k",
+   "raw_bytes": 99728,
+   "coded_bytes": 99728,
+   "minified": false,
+   "coded_sha256": "659e0e04c7b52f82f74585afc15e5b556af4f42acb47cfec7fe51a8d13901ae8",
+   "blob_bytes": 11320,
+   "ratio": 8.8099,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "enwik8_2.xml.300k",
+   "raw_bytes": 99989,
+   "coded_bytes": 99989,
+   "minified": false,
+   "coded_sha256": "408415a1f5049a5ff7aad325a3726b11235910c128b52beba4cbcc6b3cef87c1",
+   "blob_bytes": 11533,
+   "ratio": 8.6698,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "enwik8_3.xml.300k",
+   "raw_bytes": 99965,
+   "coded_bytes": 99965,
+   "minified": false,
+   "coded_sha256": "d510afd59e0de1c825c9fab72451880d6a0081950da92a07e57cbc099db4db6b",
+   "blob_bytes": 11319,
+   "ratio": 8.8316,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "enwik8_4.xml.300k",
+   "raw_bytes": 99998,
+   "coded_bytes": 99998,
+   "minified": false,
+   "coded_sha256": "4b947f9980d2fdaf4418bb5be4aa25010a048d9b20d06dbbdb0bbced3543efc4",
+   "blob_bytes": 10102,
+   "ratio": 9.8988,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "enwik8_5.xml.300k",
+   "raw_bytes": 99840,
+   "coded_bytes": 99840,
+   "minified": false,
+   "coded_sha256": "24fed04138681afc2df5751915a25570ac782e406db17a0119406a4509a295e2",
+   "blob_bytes": 10812,
+   "ratio": 9.2342,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "enwik8_6.xml.300k",
+   "raw_bytes": 99989,
+   "coded_bytes": 99989,
+   "minified": false,
+   "coded_sha256": "a201a1df4f7275ed9bea003503cf86747a71f4f44571c27f5ba1a99e45eb560e",
+   "blob_bytes": 10046,
+   "ratio": 9.9531,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "enwik8_7.xml.300k",
+   "raw_bytes": 99279,
+   "coded_bytes": 99279,
+   "minified": false,
+   "coded_sha256": "86fd894cfd5b6126c2ebfcf83142eaccc9caa63840167bc5d9d1cf8572e57220",
+   "blob_bytes": 11149,
+   "ratio": 8.9047,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "Linux_2k.log.300k",
+   "raw_bytes": 216485,
+   "coded_bytes": 216485,
+   "minified": false,
+   "coded_sha256": "b3e20bc1afe732ab1bf3ed1de4bf9c809e4194e02f7dea911d918e5342e8e173",
+   "blob_bytes": 3740,
+   "ratio": 57.8837,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "OpenSSH_2k.log.300k",
+   "raw_bytes": 225216,
+   "coded_bytes": 225216,
+   "minified": false,
+   "coded_sha256": "1e4912727fa88245113d41b16a0cd25ceadba7f931e1c406542885b91254264f",
+   "blob_bytes": 3055,
+   "ratio": 73.7205,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "HDFS_2k.log.300k",
+   "raw_bytes": 287848,
+   "coded_bytes": 287848,
+   "minified": false,
+   "coded_sha256": "7c967000980c086ed55fa6544ba4f05fe66d44622795e890c68caf8bbb635035",
+   "blob_bytes": 26461,
+   "ratio": 10.8782,
+   "gpu_roundtrip": true
+  }
+ ]
+}

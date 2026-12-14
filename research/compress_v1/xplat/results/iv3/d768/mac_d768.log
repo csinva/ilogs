@@ -1,0 +1,33 @@
+f24746b xplat: reports for format v2 + self-check + other machines (03b Sec. 6, Tables 5-6), report 03 v10
+075008f6ee6c6b74
+== synth-d768 iv3 mps prefill
+load 0.2 s, device mps, vocab 151669, hidden 768, heads 12, kv [6, 6, 6, 6], mlp [2304], q8 True, static 4 sites
+short prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (0.4 s)
+long prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (2.1 s)
+IV3_VECTOR_OK
+-- PASS synth-d768 iv3 mps prefill
+== synth-d768 metal rows default
+ring layers: 2 slots per ring layer: 263 bytes per slot 9.9 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 4.1 s)
+-- PASS synth-d768 metal rows default
+== synth-d768 metal rows IV_GROUP=0
+ring layers: 2 slots per ring layer: 263 bytes per slot 9.9 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 2.9 s)
+-- PASS synth-d768 metal rows IV_GROUP=0
+== synth-d768 metal rows IV_TGS=0
+ring layers: 2 slots per ring layer: 263 bytes per slot 9.9 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 3.5 s)
+-- PASS synth-d768 metal rows IV_TGS=0
+== synth-d768 metal rows IV_SPLIT_TG=1
+ring layers: 2 slots per ring layer: 263 bytes per slot 9.9 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 3.0 s)
+-- PASS synth-d768 metal rows IV_SPLIT_TG=1
+== synth-d768 metal rows IV_SPLIT_MIN=256 IV_SPLIT_CHUNK=256
+ring layers: 2 slots per ring layer: 263 bytes per slot 9.9 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 3.5 s)
+-- PASS synth-d768 metal rows IV_SPLIT_MIN=256 IV_SPLIT_CHUNK=256
+== synth-d768 metal rows IV_MMA=0
+ring layers: 2 slots per ring layer: 263 bytes per slot 9.9 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 3.6 s)
+-- PASS synth-d768 metal rows IV_MMA=0
+== synth-d768 metal rows IV_MMA=1

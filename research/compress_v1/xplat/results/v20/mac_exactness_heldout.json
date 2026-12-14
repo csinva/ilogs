@@ -1,0 +1,6 @@
+{"what": "ilogs-gpu-v20 (13-layer, 16K) Mac vs H100 on text types outside t1: Mac zip byte-compared to the H100 archive, Mac unzip of the H100 archive",
+ "date": "2026-12-13",
+ "rows": [
+  {"set": "x1_code", "desc": "4 x 256 KiB raw slices of held-out code: C, Go, TypeScript, Python (numpy); exactly 1 MiB, so the <= 1 MiB size tier applies (archive version 6, segment 2048)", "sha16": "4124b1f15b1728d9", "ratio": 13.7047, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 11.33, "mac_unzip_s": 24.36, "unzip_tok_s": 10189.7},
+  {"set": "x2_multiling", "desc": "4 x 256 KiB of multiling_fw2 validation pages (split 1, never trained): Greek, Cyrillic, Arabic, Devanagari, Hebrew, CJK, Thai, Hangul, Georgian, kana + ASCII", "sha16": "001215c503fcbe4a", "ratio": 8.2776, "zip_identical": true, "unzip_exact": true, "mac_zip_s": 19.82, "mac_unzip_s": 92.24, "unzip_tok_s": 3125.9}
+ ]}

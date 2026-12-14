@@ -1,0 +1,19 @@
+{
+ "note": "xzip.py zip/unzip of xplat/results/t8k.txt (8,000 bytes, 2,421 tokens), one run each, model load excluded; 2026-12-07 after commit 5a57a1f (deferred checks, fp32-guess isqrt). before = NOTES Sec. 7 (2026-12-06/07, before the speedup).",
+ "input_bytes": 8000,
+ "tokens": 2421,
+ "sha256": {"512": "5825ec0d42b722eb35ae940c8a844d059cbdeb3187bd31016eaf757f39096582", "1024": "219b7460a623ac23a402001ddf8569710876b9e0a20fcc526ca861ac14829a04"},
+ "ratio": {"512": 12.945, "1024": 14.440},
+ "rows": [
+  {"device": "H100 (CUDA)", "where": "slurm 2662528, voyage-gpu-8, torch 2.13", "zip_s": {"512": 0.9, "1024": 0.8}, "unzip_s": {"512": 55.8, "1024": 113.4}, "same_sha": true, "roundtrip": true},
+  {"device": "Mac M5 Max, MPS", "where": "torch 2.15", "zip_s": {"512": 1.9, "1024": 2.9}, "unzip_s": {"512": 64.1, "1024": 136.7}, "unzip_before_s": {"512": 256.0}, "same_sha": true, "roundtrip": true},
+  {"device": "Mac M5 Max, CPU", "where": "torch 2.15", "zip_s": {"512": 5.6, "1024": 8.0}, "unzip_s": {"512": 53.7, "1024": 127.4}, "unzip_before_s": {"512": 52.7}, "same_sha": true, "roundtrip": true},
+  {"device": "Linux Xeon 8468V, CPU", "where": "voyage-gpu-1 login node, 176 cores, shared", "zip_s": {"512": 41.2, "1024": 63.4}, "unzip_s": {"512": 148.1, "1024": 285.7}, "unzip_before_s": {"1024": 264.9}, "same_sha": true, "roundtrip": true}
+ ],
+ "mps_step_ms_history": [
+  {"change": "baseline: each division checked with a host sync", "B1": 479, "B4": 485},
+  {"change": "checks deferred to one host sync per forward", "B1": 252, "B4": 275},
+  {"change": "square root from an fp32 guess + 1 Newton step", "B1": 109, "B4": 128},
+  {"change": "division refinement rounds set by bit width", "B1": 91, "B4": 114}
+ ]
+}

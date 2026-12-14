@@ -1,0 +1,6033 @@
+{
+ "device": "mps",
+ "metal": true,
+ "batch": 96,
+ "torch": "2.15.0",
+ "summary": {
+  "files": 626,
+  "coded_tokens": 3443751,
+  "s": 823.03,
+  "tokens_per_s": 4184.3,
+  "path": "metal",
+  "selfcheck_s": 0.0,
+  "load_s": 0.46,
+  "selfcheck_pct": null,
+  "batches": [
+   {
+    "slots": 96,
+    "spec": 3,
+    "steps": 26968,
+    "rows": 3998302,
+    "tokens": 3443751,
+    "tokens_per_step": 127.7,
+    "s": 822.32,
+    "kv_mb_per_slot": 236.1,
+    "adapt": true,
+    "gpu_calls_s": 812.99,
+    "host_s": 9.33,
+    "trace": [
+     [
+      512,
+      9.16,
+      96,
+      53734,
+      530
+     ],
+     [
+      1024,
+      18.83,
+      96,
+      107799,
+      530
+     ],
+     [
+      1536,
+      29.39,
+      96,
+      163381,
+      530
+     ],
+     [
+      2048,
+      40.77,
+      96,
+      222751,
+      530
+     ],
+     [
+      2560,
+      53.04,
+      96,
+      286765,
+      530
+     ],
+     [
+      3072,
+      66.43,
+      96,
+      352146,
+      530
+     ],
+     [
+      3584,
+      80.81,
+      96,
+      421752,
+      530
+     ],
+     [
+      4096,
+      95.93,
+      96,
+      492057,
+      530
+     ],
+     [
+      4608,
+      112.02,
+      96,
+      562726,
+      530
+     ],
+     [
+      5120,
+      128.87,
+      96,
+      632688,
+      530
+     ],
+     [
+      5632,
+      146.55,
+      96,
+      704219,
+      530
+     ],
+     [
+      6144,
+      164.69,
+      96,
+      774238,
+      530
+     ],
+     [
+      6656,
+      183.46,
+      96,
+      845090,
+      530
+     ],
+     [
+      7168,
+      202.65,
+      96,
+      916504,
+      528
+     ],
+     [
+      7680,
+      221.92,
+      96,
+      987789,
+      519
+     ],
+     [
+      8192,
+      240.69,
+      96,
+      1056719,
+      504
+     ],
+     [
+      8704,
+      259.11,
+      96,
+      1122963,
+      493
+     ],
+     [
+      9216,
+      277.01,
+      96,
+      1188595,
+      481
+     ],
+     [
+      9728,
+      294.36,
+      96,
+      1253835,
+      470
+     ],
+     [
+      10240,
+      311.62,
+      96,
+      1318203,
+      464
+     ],
+     [
+      10752,
+      328.88,
+      96,
+      1385280,
+      455
+     ],
+     [
+      11264,
+      346.13,
+      96,
+      1452996,
+      452
+     ],
+     [
+      11776,
+      363.96,
+      96,
+      1522528,
+      448
+     ],
+     [
+      12288,
+      381.98,
+      96,
+      1593047,
+      445
+     ],
+     [
+      12800,
+      400.31,
+      96,
+      1662156,
+      444
+     ],
+     [
+      13312,
+      419.3,
+      96,
+      1732459,
+      442
+     ],
+     [
+      13824,
+      438.41,
+      96,
+      1803795,
+      436
+     ],
+     [
+      14336,
+      457.03,
+      96,
+      1873018,
+      419
+     ],
+     [
+      14848,
+      474.05,
+      96,
+      1938458,
+      394
+     ],
+     [
+      15360,
+      490.28,
+      96,
+      2002486,
+      372
+     ],
+     [
+      15872,
+      505.91,
+      96,
+      2065527,
+      360
+     ],
+     [
+      16384,
+      521.85,
+      96,
+      2130657,
+      356
+     ],
+     [
+      16896,
+      538.79,
+      96,
+      2199269,
+      352
+     ],
+     [
+      17408,
+      556.28,
+      96,
+      2270086,
+      351
+     ],
+     [
+      17920,
+      573.98,
+      96,
+      2341550,
+      346
+     ],
+     [
+      18432,
+      590.75,
+      96,
+      2412570,
+      336
+     ],
+     [
+      18944,
+      605.81,
+      96,
+      2479131,
+      295
+     ],
+     [
+      19456,
+      619.02,
+      96,
+      2539851,
+      262
+     ],
+     [
+      19968,
+      632.34,
+      96,
+      2602927,
+      258
+     ],
+     [
+      20480,
+      647.06,
+      96,
+      2670216,
+      255
+     ],
+     [
+      20992,
+      663.34,
+      96,
+      2739861,
+      254
+     ],
+     [
+      21504,
+      680.71,
+      96,
+      2811347,
+      244
+     ],
+     [
+      22016,
+      695.96,
+      96,
+      2876275,
+      168
+     ],
+     [
+      22528,
+      708.53,
+      96,
+      2935337,
+      163
+     ],
+     [
+      23040,
+      722.78,
+      96,
+      2999750,
+      159
+     ],
+     [
+      23552,
+      738.77,
+      96,
+      3071948,
+      156
+     ],
+     [
+      24064,
+      754.4,
+      96,
+      3141071,
+      101
+     ],
+     [
+      24576,
+      766.33,
+      96,
+      3199457,
+      64
+     ],
+     [
+      25088,
+      780.21,
+      96,
+      3264990,
+      63
+     ],
+     [
+      25600,
+      795.93,
+      96,
+      3338355,
+      38
+     ],
+     [
+      26112,
+      806.16,
+      64,
+      3384518,
+      0
+     ],
+     [
+      26624,
+      816.79,
+      56,
+      3432039,
+      0
+     ]
+    ]
+   }
+  ]
+ },
+ "files": [
+  {
+   "name": "in00000",
+   "ok": true,
+   "bytes": 18879,
+   "ratio": null,
+   "tokens": 4965,
+   "coded_tokens": 4838,
+   "segments": 1
+  },
+  {
+   "name": "in00001",
+   "ok": true,
+   "bytes": 10849,
+   "ratio": null,
+   "tokens": 2979,
+   "coded_tokens": 2288,
+   "segments": 1
+  },
+  {
+   "name": "in00002",
+   "ok": true,
+   "bytes": 10101,
+   "ratio": null,
+   "tokens": 2601,
+   "coded_tokens": 1894,
+   "segments": 1
+  },
+  {
+   "name": "in00003",
+   "ok": true,
+   "bytes": 9862,
+   "ratio": null,
+   "tokens": 2691,
+   "coded_tokens": 1984,
+   "segments": 1
+  },
+  {
+   "name": "in00004",
+   "ok": true,
+   "bytes": 50728,
+   "ratio": null,
+   "tokens": 14164,
+   "coded_tokens": 4641,
+   "segments": 1
+  },
+  {
+   "name": "in00005",
+   "ok": true,
+   "bytes": 14396,
+   "ratio": null,
+   "tokens": 4643,
+   "coded_tokens": 3009,
+   "segments": 1
+  },
+  {
+   "name": "in00006",
+   "ok": true,
+   "bytes": 11186,
+   "ratio": null,
+   "tokens": 3147,
+   "coded_tokens": 1893,
+   "segments": 1
+  },
+  {
+   "name": "in00007",
+   "ok": true,
+   "bytes": 35892,
+   "ratio": null,
+   "tokens": 10441,
+   "coded_tokens": 6967,
+   "segments": 1
+  },
+  {
+   "name": "in00008",
+   "ok": true,
+   "bytes": 16230,
+   "ratio": null,
+   "tokens": 4699,
+   "coded_tokens": 3957,
+   "segments": 1
+  },
+  {
+   "name": "in00009",
+   "ok": true,
+   "bytes": 10572,
+   "ratio": null,
+   "tokens": 2815,
+   "coded_tokens": 2044,
+   "segments": 1
+  },
+  {
+   "name": "in00010",
+   "ok": true,
+   "bytes": 15502,
+   "ratio": null,
+   "tokens": 4565,
+   "coded_tokens": 3239,
+   "segments": 1
+  },
+  {
+   "name": "in00011",
+   "ok": true,
+   "bytes": 43959,
+   "ratio": null,
+   "tokens": 13564,
+   "coded_tokens": 10373,
+   "segments": 1
+  },
+  {
+   "name": "in00012",
+   "ok": true,
+   "bytes": 14118,
+   "ratio": null,
+   "tokens": 4101,
+   "coded_tokens": 3221,
+   "segments": 1
+  },
+  {
+   "name": "in00013",
+   "ok": true,
+   "bytes": 18912,
+   "ratio": null,
+   "tokens": 5275,
+   "coded_tokens": 4218,
+   "segments": 1
+  },
+  {
+   "name": "in00014",
+   "ok": true,
+   "bytes": 10103,
+   "ratio": null,
+   "tokens": 2890,
+   "coded_tokens": 2042,
+   "segments": 1
+  },
+  {
+   "name": "in00015",
+   "ok": true,
+   "bytes": 12290,
+   "ratio": null,
+   "tokens": 3412,
+   "coded_tokens": 2615,
+   "segments": 1
+  },
+  {
+   "name": "in00016",
+   "ok": true,
+   "bytes": 20132,
+   "ratio": null,
+   "tokens": 6203,
+   "coded_tokens": 5343,
+   "segments": 1
+  },
+  {
+   "name": "in00017",
+   "ok": true,
+   "bytes": 36948,
+   "ratio": null,
+   "tokens": 11515,
+   "coded_tokens": 9010,
+   "segments": 1
+  },
+  {
+   "name": "in00018",
+   "ok": true,
+   "bytes": 11365,
+   "ratio": null,
+   "tokens": 3345,
+   "coded_tokens": 2534,
+   "segments": 1
+  },
+  {
+   "name": "in00019",
+   "ok": true,
+   "bytes": 12315,
+   "ratio": null,
+   "tokens": 3450,
+   "coded_tokens": 2550,
+   "segments": 1
+  },
+  {
+   "name": "in00020",
+   "ok": true,
+   "bytes": 24496,
+   "ratio": null,
+   "tokens": 7537,
+   "coded_tokens": 6344,
+   "segments": 1
+  },
+  {
+   "name": "in00021",
+   "ok": true,
+   "bytes": 11042,
+   "ratio": null,
+   "tokens": 3376,
+   "coded_tokens": 2511,
+   "segments": 1
+  },
+  {
+   "name": "in00022",
+   "ok": true,
+   "bytes": 31454,
+   "ratio": null,
+   "tokens": 9270,
+   "coded_tokens": 6617,
+   "segments": 1
+  },
+  {
+   "name": "in00023",
+   "ok": true,
+   "bytes": 11419,
+   "ratio": null,
+   "tokens": 3380,
+   "coded_tokens": 2570,
+   "segments": 1
+  },
+  {
+   "name": "in00024",
+   "ok": true,
+   "bytes": 17634,
+   "ratio": null,
+   "tokens": 4835,
+   "coded_tokens": 3855,
+   "segments": 1
+  },
+  {
+   "name": "in00025",
+   "ok": true,
+   "bytes": 49408,
+   "ratio": null,
+   "tokens": 14741,
+   "coded_tokens": 12269,
+   "segments": 1
+  },
+  {
+   "name": "in00026",
+   "ok": true,
+   "bytes": 17100,
+   "ratio": null,
+   "tokens": 4763,
+   "coded_tokens": 3897,
+   "segments": 1
+  },
+  {
+   "name": "in00027",
+   "ok": true,
+   "bytes": 8626,
+   "ratio": null,
+   "tokens": 2387,
+   "coded_tokens": 1522,
+   "segments": 1
+  },
+  {
+   "name": "in00028",
+   "ok": true,
+   "bytes": 12926,
+   "ratio": null,
+   "tokens": 3546,
+   "coded_tokens": 2667,
+   "segments": 1
+  },
+  {
+   "name": "in00029",
+   "ok": true,
+   "bytes": 10929,
+   "ratio": null,
+   "tokens": 3191,
+   "coded_tokens": 2315,
+   "segments": 1
+  },
+  {
+   "name": "in00030",
+   "ok": true,
+   "bytes": 8521,
+   "ratio": null,
+   "tokens": 2299,
+   "coded_tokens": 1437,
+   "segments": 1
+  },
+  {
+   "name": "in00031",
+   "ok": true,
+   "bytes": 47317,
+   "ratio": null,
+   "tokens": 15061,
+   "coded_tokens": 10614,
+   "segments": 1
+  },
+  {
+   "name": "in00032",
+   "ok": true,
+   "bytes": 17925,
+   "ratio": null,
+   "tokens": 5168,
+   "coded_tokens": 4200,
+   "segments": 1
+  },
+  {
+   "name": "in00033",
+   "ok": true,
+   "bytes": 11193,
+   "ratio": null,
+   "tokens": 3119,
+   "coded_tokens": 2259,
+   "segments": 1
+  },
+  {
+   "name": "in00034",
+   "ok": true,
+   "bytes": 73563,
+   "ratio": null,
+   "tokens": 21737,
+   "coded_tokens": 19885,
+   "segments": 1
+  },
+  {
+   "name": "in00035",
+   "ok": true,
+   "bytes": 32659,
+   "ratio": null,
+   "tokens": 9687,
+   "coded_tokens": 8242,
+   "segments": 1
+  },
+  {
+   "name": "in00036",
+   "ok": true,
+   "bytes": 10240,
+   "ratio": null,
+   "tokens": 2774,
+   "coded_tokens": 1901,
+   "segments": 1
+  },
+  {
+   "name": "in00037",
+   "ok": true,
+   "bytes": 15558,
+   "ratio": null,
+   "tokens": 4695,
+   "coded_tokens": 3826,
+   "segments": 1
+  },
+  {
+   "name": "in00038",
+   "ok": true,
+   "bytes": 27174,
+   "ratio": null,
+   "tokens": 7946,
+   "coded_tokens": 6167,
+   "segments": 1
+  },
+  {
+   "name": "in00039",
+   "ok": true,
+   "bytes": 60127,
+   "ratio": null,
+   "tokens": 18332,
+   "coded_tokens": 12961,
+   "segments": 1
+  },
+  {
+   "name": "in00040",
+   "ok": true,
+   "bytes": 63763,
+   "ratio": null,
+   "tokens": 20434,
+   "coded_tokens": 10251,
+   "segments": 1
+  },
+  {
+   "name": "in00041",
+   "ok": true,
+   "bytes": 16199,
+   "ratio": null,
+   "tokens": 4361,
+   "coded_tokens": 3496,
+   "segments": 1
+  },
+  {
+   "name": "in00042",
+   "ok": true,
+   "bytes": 16908,
+   "ratio": null,
+   "tokens": 4217,
+   "coded_tokens": 3416,
+   "segments": 1
+  },
+  {
+   "name": "in00043",
+   "ok": true,
+   "bytes": 22319,
+   "ratio": null,
+   "tokens": 6788,
+   "coded_tokens": 5879,
+   "segments": 1
+  },
+  {
+   "name": "in00044",
+   "ok": true,
+   "bytes": 14769,
+   "ratio": null,
+   "tokens": 4041,
+   "coded_tokens": 3131,
+   "segments": 1
+  },
+  {
+   "name": "in00045",
+   "ok": true,
+   "bytes": 10533,
+   "ratio": null,
+   "tokens": 2932,
+   "coded_tokens": 2134,
+   "segments": 1
+  },
+  {
+   "name": "in00046",
+   "ok": true,
+   "bytes": 17396,
+   "ratio": null,
+   "tokens": 5344,
+   "coded_tokens": 4522,
+   "segments": 1
+  },
+  {
+   "name": "in00047",
+   "ok": true,
+   "bytes": 13419,
+   "ratio": null,
+   "tokens": 3918,
+   "coded_tokens": 2949,
+   "segments": 1
+  },
+  {
+   "name": "in00048",
+   "ok": true,
+   "bytes": 8908,
+   "ratio": null,
+   "tokens": 2463,
+   "coded_tokens": 1580,
+   "segments": 1
+  },
+  {
+   "name": "in00049",
+   "ok": true,
+   "bytes": 15092,
+   "ratio": null,
+   "tokens": 4127,
+   "coded_tokens": 3234,
+   "segments": 1
+  },
+  {
+   "name": "in00050",
+   "ok": true,
+   "bytes": 37531,
+   "ratio": null,
+   "tokens": 9911,
+   "coded_tokens": 6376,
+   "segments": 1
+  },
+  {
+   "name": "in00051",
+   "ok": true,
+   "bytes": 23165,
+   "ratio": null,
+   "tokens": 6357,
+   "coded_tokens": 3097,
+   "segments": 1
+  },
+  {
+   "name": "in00052",
+   "ok": true,
+   "bytes": 11984,
+   "ratio": null,
+   "tokens": 3232,
+   "coded_tokens": 2376,
+   "segments": 1
+  },
+  {
+   "name": "in00053",
+   "ok": true,
+   "bytes": 12769,
+   "ratio": null,
+   "tokens": 3305,
+   "coded_tokens": 2413,
+   "segments": 1
+  },
+  {
+   "name": "in00054",
+   "ok": true,
+   "bytes": 12229,
+   "ratio": null,
+   "tokens": 3445,
+   "coded_tokens": 2512,
+   "segments": 1
+  },
+  {
+   "name": "in00055",
+   "ok": true,
+   "bytes": 8190,
+   "ratio": null,
+   "tokens": 2130,
+   "coded_tokens": 1254,
+   "segments": 1
+  },
+  {
+   "name": "in00056",
+   "ok": true,
+   "bytes": 10293,
+   "ratio": null,
+   "tokens": 2723,
+   "coded_tokens": 1951,
+   "segments": 1
+  },
+  {
+   "name": "in00057",
+   "ok": true,
+   "bytes": 19438,
+   "ratio": null,
+   "tokens": 5702,
+   "coded_tokens": 4328,
+   "segments": 1
+  },
+  {
+   "name": "in00058",
+   "ok": true,
+   "bytes": 60657,
+   "ratio": null,
+   "tokens": 19347,
+   "coded_tokens": 13194,
+   "segments": 1
+  },
+  {
+   "name": "in00059",
+   "ok": true,
+   "bytes": 35557,
+   "ratio": null,
+   "tokens": 12860,
+   "coded_tokens": 8189,
+   "segments": 1
+  },
+  {
+   "name": "in00060",
+   "ok": true,
+   "bytes": 13067,
+   "ratio": null,
+   "tokens": 4052,
+   "coded_tokens": 2929,
+   "segments": 1
+  },
+  {
+   "name": "in00061",
+   "ok": true,
+   "bytes": 78642,
+   "ratio": null,
+   "tokens": 25257,
+   "coded_tokens": 15398,
+   "segments": 1
+  },
+  {
+   "name": "in00062",
+   "ok": true,
+   "bytes": 8453,
+   "ratio": null,
+   "tokens": 2300,
+   "coded_tokens": 1448,
+   "segments": 1
+  },
+  {
+   "name": "in00063",
+   "ok": true,
+   "bytes": 13765,
+   "ratio": null,
+   "tokens": 4208,
+   "coded_tokens": 3389,
+   "segments": 1
+  },
+  {
+   "name": "in00064",
+   "ok": true,
+   "bytes": 40871,
+   "ratio": null,
+   "tokens": 12049,
+   "coded_tokens": 10583,
+   "segments": 1
+  },
+  {
+   "name": "in00065",
+   "ok": true,
+   "bytes": 75802,
+   "ratio": null,
+   "tokens": 25669,
+   "coded_tokens": 14801,
+   "segments": 1
+  },
+  {
+   "name": "in00066",
+   "ok": true,
+   "bytes": 36658,
+   "ratio": null,
+   "tokens": 10532,
+   "coded_tokens": 6633,
+   "segments": 1
+  },
+  {
+   "name": "in00067",
+   "ok": true,
+   "bytes": 13549,
+   "ratio": null,
+   "tokens": 3637,
+   "coded_tokens": 2826,
+   "segments": 1
+  },
+  {
+   "name": "in00068",
+   "ok": true,
+   "bytes": 36565,
+   "ratio": null,
+   "tokens": 11005,
+   "coded_tokens": 10089,
+   "segments": 1
+  },
+  {
+   "name": "in00069",
+   "ok": true,
+   "bytes": 13871,
+   "ratio": null,
+   "tokens": 4002,
+   "coded_tokens": 3099,
+   "segments": 1
+  },
+  {
+   "name": "in00070",
+   "ok": true,
+   "bytes": 43561,
+   "ratio": null,
+   "tokens": 11545,
+   "coded_tokens": 7145,
+   "segments": 1
+  },
+  {
+   "name": "in00071",
+   "ok": true,
+   "bytes": 10355,
+   "ratio": null,
+   "tokens": 2918,
+   "coded_tokens": 2181,
+   "segments": 1
+  },
+  {
+   "name": "in00072",
+   "ok": true,
+   "bytes": 23550,
+   "ratio": null,
+   "tokens": 6912,
+   "coded_tokens": 4745,
+   "segments": 1
+  },
+  {
+   "name": "in00073",
+   "ok": true,
+   "bytes": 40746,
+   "ratio": null,
+   "tokens": 11565,
+   "coded_tokens": 9917,
+   "segments": 1
+  },
+  {
+   "name": "in00074",
+   "ok": true,
+   "bytes": 10721,
+   "ratio": null,
+   "tokens": 3418,
+   "coded_tokens": 2149,
+   "segments": 1
+  },
+  {
+   "name": "in00075",
+   "ok": true,
+   "bytes": 10613,
+   "ratio": null,
+   "tokens": 3108,
+   "coded_tokens": 2120,
+   "segments": 1
+  },
+  {
+   "name": "in00076",
+   "ok": true,
+   "bytes": 19623,
+   "ratio": null,
+   "tokens": 5437,
+   "coded_tokens": 4178,
+   "segments": 1
+  },
+  {
+   "name": "in00077",
+   "ok": true,
+   "bytes": 31758,
+   "ratio": null,
+   "tokens": 9354,
+   "coded_tokens": 4677,
+   "segments": 1
+  },
+  {
+   "name": "in00078",
+   "ok": true,
+   "bytes": 9490,
+   "ratio": null,
+   "tokens": 2466,
+   "coded_tokens": 1583,
+   "segments": 1
+  },
+  {
+   "name": "in00079",
+   "ok": true,
+   "bytes": 27175,
+   "ratio": null,
+   "tokens": 9482,
+   "coded_tokens": 6910,
+   "segments": 1
+  },
+  {
+   "name": "in00080",
+   "ok": true,
+   "bytes": 28767,
+   "ratio": null,
+   "tokens": 7939,
+   "coded_tokens": 5609,
+   "segments": 1
+  },
+  {
+   "name": "in00081",
+   "ok": true,
+   "bytes": 8020,
+   "ratio": null,
+   "tokens": 2064,
+   "coded_tokens": 1246,
+   "segments": 1
+  },
+  {
+   "name": "in00082",
+   "ok": true,
+   "bytes": 19010,
+   "ratio": null,
+   "tokens": 5368,
+   "coded_tokens": 4233,
+   "segments": 1
+  },
+  {
+   "name": "in00083",
+   "ok": true,
+   "bytes": 17949,
+   "ratio": null,
+   "tokens": 5208,
+   "coded_tokens": 4030,
+   "segments": 1
+  },
+  {
+   "name": "in00084",
+   "ok": true,
+   "bytes": 65527,
+   "ratio": null,
+   "tokens": 19527,
+   "coded_tokens": 14420,
+   "segments": 1
+  },
+  {
+   "name": "in00085",
+   "ok": true,
+   "bytes": 19178,
+   "ratio": null,
+   "tokens": 5953,
+   "coded_tokens": 5094,
+   "segments": 1
+  },
+  {
+   "name": "in00086",
+   "ok": true,
+   "bytes": 38070,
+   "ratio": null,
+   "tokens": 11298,
+   "coded_tokens": 8377,
+   "segments": 1
+  },
+  {
+   "name": "in00087",
+   "ok": true,
+   "bytes": 57660,
+   "ratio": null,
+   "tokens": 18478,
+   "coded_tokens": 13419,
+   "segments": 1
+  },
+  {
+   "name": "in00088",
+   "ok": true,
+   "bytes": 19702,
+   "ratio": null,
+   "tokens": 5079,
+   "coded_tokens": 4256,
+   "segments": 1
+  },
+  {
+   "name": "in00089",
+   "ok": true,
+   "bytes": 97061,
+   "ratio": null,
+   "tokens": 35710,
+   "coded_tokens": 22397,
+   "segments": 1
+  },
+  {
+   "name": "in00090",
+   "ok": true,
+   "bytes": 69145,
+   "ratio": null,
+   "tokens": 20138,
+   "coded_tokens": 13619,
+   "segments": 1
+  },
+  {
+   "name": "in00091",
+   "ok": true,
+   "bytes": 10538,
+   "ratio": null,
+   "tokens": 3038,
+   "coded_tokens": 2178,
+   "segments": 1
+  },
+  {
+   "name": "in00092",
+   "ok": true,
+   "bytes": 57593,
+   "ratio": null,
+   "tokens": 16813,
+   "coded_tokens": 12987,
+   "segments": 1
+  },
+  {
+   "name": "in00093",
+   "ok": true,
+   "bytes": 32634,
+   "ratio": null,
+   "tokens": 9158,
+   "coded_tokens": 8139,
+   "segments": 1
+  },
+  {
+   "name": "in00094",
+   "ok": true,
+   "bytes": 66679,
+   "ratio": null,
+   "tokens": 17530,
+   "coded_tokens": 11639,
+   "segments": 1
+  },
+  {
+   "name": "in00095",
+   "ok": true,
+   "bytes": 44230,
+   "ratio": null,
+   "tokens": 12288,
+   "coded_tokens": 11194,
+   "segments": 1
+  },
+  {
+   "name": "in00096",
+   "ok": true,
+   "bytes": 13094,
+   "ratio": null,
+   "tokens": 3519,
+   "coded_tokens": 2376,
+   "segments": 1
+  },
+  {
+   "name": "in00097",
+   "ok": true,
+   "bytes": 13090,
+   "ratio": null,
+   "tokens": 3663,
+   "coded_tokens": 2789,
+   "segments": 1
+  },
+  {
+   "name": "in00098",
+   "ok": true,
+   "bytes": 27813,
+   "ratio": null,
+   "tokens": 8653,
+   "coded_tokens": 5386,
+   "segments": 1
+  },
+  {
+   "name": "in00099",
+   "ok": true,
+   "bytes": 17274,
+   "ratio": null,
+   "tokens": 5241,
+   "coded_tokens": 3563,
+   "segments": 1
+  },
+  {
+   "name": "in00100",
+   "ok": true,
+   "bytes": 9344,
+   "ratio": null,
+   "tokens": 2504,
+   "coded_tokens": 1690,
+   "segments": 1
+  },
+  {
+   "name": "in00101",
+   "ok": true,
+   "bytes": 38999,
+   "ratio": null,
+   "tokens": 11005,
+   "coded_tokens": 4777,
+   "segments": 1
+  },
+  {
+   "name": "in00102",
+   "ok": true,
+   "bytes": 9626,
+   "ratio": null,
+   "tokens": 2550,
+   "coded_tokens": 1704,
+   "segments": 1
+  },
+  {
+   "name": "in00103",
+   "ok": true,
+   "bytes": 9392,
+   "ratio": null,
+   "tokens": 2645,
+   "coded_tokens": 1514,
+   "segments": 1
+  },
+  {
+   "name": "in00104",
+   "ok": true,
+   "bytes": 27176,
+   "ratio": null,
+   "tokens": 7882,
+   "coded_tokens": 5765,
+   "segments": 1
+  },
+  {
+   "name": "in00105",
+   "ok": true,
+   "bytes": 7439,
+   "ratio": null,
+   "tokens": 1874,
+   "coded_tokens": 1049,
+   "segments": 1
+  },
+  {
+   "name": "in00106",
+   "ok": true,
+   "bytes": 13317,
+   "ratio": null,
+   "tokens": 4094,
+   "coded_tokens": 3231,
+   "segments": 1
+  },
+  {
+   "name": "in00107",
+   "ok": true,
+   "bytes": 27420,
+   "ratio": null,
+   "tokens": 8096,
+   "coded_tokens": 5061,
+   "segments": 1
+  },
+  {
+   "name": "in00108",
+   "ok": true,
+   "bytes": 24247,
+   "ratio": null,
+   "tokens": 7311,
+   "coded_tokens": 4901,
+   "segments": 1
+  },
+  {
+   "name": "in00109",
+   "ok": true,
+   "bytes": 45926,
+   "ratio": null,
+   "tokens": 12996,
+   "coded_tokens": 10236,
+   "segments": 1
+  },
+  {
+   "name": "in00110",
+   "ok": true,
+   "bytes": 13103,
+   "ratio": null,
+   "tokens": 3501,
+   "coded_tokens": 2222,
+   "segments": 1
+  },
+  {
+   "name": "in00111",
+   "ok": true,
+   "bytes": 13273,
+   "ratio": null,
+   "tokens": 3654,
+   "coded_tokens": 2828,
+   "segments": 1
+  },
+  {
+   "name": "in00112",
+   "ok": true,
+   "bytes": 15576,
+   "ratio": null,
+   "tokens": 4685,
+   "coded_tokens": 3771,
+   "segments": 1
+  },
+  {
+   "name": "in00113",
+   "ok": true,
+   "bytes": 10538,
+   "ratio": null,
+   "tokens": 2652,
+   "coded_tokens": 1773,
+   "segments": 1
+  },
+  {
+   "name": "in00114",
+   "ok": true,
+   "bytes": 43571,
+   "ratio": null,
+   "tokens": 14994,
+   "coded_tokens": 14014,
+   "segments": 1
+  },
+  {
+   "name": "in00115",
+   "ok": true,
+   "bytes": 12563,
+   "ratio": null,
+   "tokens": 3617,
+   "coded_tokens": 2755,
+   "segments": 1
+  },
+  {
+   "name": "in00116",
+   "ok": true,
+   "bytes": 52649,
+   "ratio": null,
+   "tokens": 18237,
+   "coded_tokens": 11719,
+   "segments": 1
+  },
+  {
+   "name": "in00117",
+   "ok": true,
+   "bytes": 35121,
+   "ratio": null,
+   "tokens": 11180,
+   "coded_tokens": 5939,
+   "segments": 1
+  },
+  {
+   "name": "in00118",
+   "ok": true,
+   "bytes": 39997,
+   "ratio": null,
+   "tokens": 10359,
+   "coded_tokens": 6266,
+   "segments": 1
+  },
+  {
+   "name": "in00119",
+   "ok": true,
+   "bytes": 12540,
+   "ratio": null,
+   "tokens": 3779,
+   "coded_tokens": 2945,
+   "segments": 1
+  },
+  {
+   "name": "in00120",
+   "ok": true,
+   "bytes": 11354,
+   "ratio": null,
+   "tokens": 3048,
+   "coded_tokens": 2185,
+   "segments": 1
+  },
+  {
+   "name": "in00121",
+   "ok": true,
+   "bytes": 10482,
+   "ratio": null,
+   "tokens": 3182,
+   "coded_tokens": 2316,
+   "segments": 1
+  },
+  {
+   "name": "in00122",
+   "ok": true,
+   "bytes": 22080,
+   "ratio": null,
+   "tokens": 5764,
+   "coded_tokens": 3981,
+   "segments": 1
+  },
+  {
+   "name": "in00123",
+   "ok": true,
+   "bytes": 15644,
+   "ratio": null,
+   "tokens": 4175,
+   "coded_tokens": 2885,
+   "segments": 1
+  },
+  {
+   "name": "in00124",
+   "ok": true,
+   "bytes": 39844,
+   "ratio": null,
+   "tokens": 11599,
+   "coded_tokens": 5693,
+   "segments": 1
+  },
+  {
+   "name": "in00125",
+   "ok": true,
+   "bytes": 11477,
+   "ratio": null,
+   "tokens": 3079,
+   "coded_tokens": 2196,
+   "segments": 1
+  },
+  {
+   "name": "in00126",
+   "ok": true,
+   "bytes": 30545,
+   "ratio": null,
+   "tokens": 8500,
+   "coded_tokens": 4413,
+   "segments": 1
+  },
+  {
+   "name": "in00127",
+   "ok": true,
+   "bytes": 15778,
+   "ratio": null,
+   "tokens": 4673,
+   "coded_tokens": 3234,
+   "segments": 1
+  },
+  {
+   "name": "in00128",
+   "ok": true,
+   "bytes": 23447,
+   "ratio": null,
+   "tokens": 6311,
+   "coded_tokens": 5172,
+   "segments": 1
+  },
+  {
+   "name": "in00129",
+   "ok": true,
+   "bytes": 8874,
+   "ratio": null,
+   "tokens": 2284,
+   "coded_tokens": 1404,
+   "segments": 1
+  },
+  {
+   "name": "in00130",
+   "ok": true,
+   "bytes": 16443,
+   "ratio": null,
+   "tokens": 4791,
+   "coded_tokens": 3398,
+   "segments": 1
+  },
+  {
+   "name": "in00131",
+   "ok": true,
+   "bytes": 20020,
+   "ratio": null,
+   "tokens": 5687,
+   "coded_tokens": 4473,
+   "segments": 1
+  },
+  {
+   "name": "in00132",
+   "ok": true,
+   "bytes": 9048,
+   "ratio": null,
+   "tokens": 2538,
+   "coded_tokens": 1658,
+   "segments": 1
+  },
+  {
+   "name": "in00133",
+   "ok": true,
+   "bytes": 15998,
+   "ratio": null,
+   "tokens": 4661,
+   "coded_tokens": 2928,
+   "segments": 1
+  },
+  {
+   "name": "in00134",
+   "ok": true,
+   "bytes": 15528,
+   "ratio": null,
+   "tokens": 4376,
+   "coded_tokens": 3293,
+   "segments": 1
+  },
+  {
+   "name": "in00135",
+   "ok": true,
+   "bytes": 9794,
+   "ratio": null,
+   "tokens": 2888,
+   "coded_tokens": 1940,
+   "segments": 1
+  },
+  {
+   "name": "in00136",
+   "ok": true,
+   "bytes": 9782,
+   "ratio": null,
+   "tokens": 2791,
+   "coded_tokens": 1889,
+   "segments": 1
+  },
+  {
+   "name": "in00137",
+   "ok": true,
+   "bytes": 62931,
+   "ratio": null,
+   "tokens": 21907,
+   "coded_tokens": 15463,
+   "segments": 1
+  },
+  {
+   "name": "in00138",
+   "ok": true,
+   "bytes": 9862,
+   "ratio": null,
+   "tokens": 2862,
+   "coded_tokens": 1961,
+   "segments": 1
+  },
+  {
+   "name": "in00139",
+   "ok": true,
+   "bytes": 41225,
+   "ratio": null,
+   "tokens": 11618,
+   "coded_tokens": 9304,
+   "segments": 1
+  },
+  {
+   "name": "in00140",
+   "ok": true,
+   "bytes": 12246,
+   "ratio": null,
+   "tokens": 3976,
+   "coded_tokens": 3137,
+   "segments": 1
+  },
+  {
+   "name": "in00141",
+   "ok": true,
+   "bytes": 47202,
+   "ratio": null,
+   "tokens": 13750,
+   "coded_tokens": 12657,
+   "segments": 1
+  },
+  {
+   "name": "in00142",
+   "ok": true,
+   "bytes": 17217,
+   "ratio": null,
+   "tokens": 5292,
+   "coded_tokens": 3388,
+   "segments": 1
+  },
+  {
+   "name": "in00143",
+   "ok": true,
+   "bytes": 9800,
+   "ratio": null,
+   "tokens": 2853,
+   "coded_tokens": 2004,
+   "segments": 1
+  },
+  {
+   "name": "in00144",
+   "ok": true,
+   "bytes": 72039,
+   "ratio": null,
+   "tokens": 24127,
+   "coded_tokens": 15303,
+   "segments": 1
+  },
+  {
+   "name": "in00145",
+   "ok": true,
+   "bytes": 41381,
+   "ratio": null,
+   "tokens": 12258,
+   "coded_tokens": 9165,
+   "segments": 1
+  },
+  {
+   "name": "in00146",
+   "ok": true,
+   "bytes": 23476,
+   "ratio": null,
+   "tokens": 8191,
+   "coded_tokens": 5045,
+   "segments": 1
+  },
+  {
+   "name": "in00147",
+   "ok": true,
+   "bytes": 34093,
+   "ratio": null,
+   "tokens": 12731,
+   "coded_tokens": 10432,
+   "segments": 1
+  },
+  {
+   "name": "in00148",
+   "ok": true,
+   "bytes": 20160,
+   "ratio": null,
+   "tokens": 5517,
+   "coded_tokens": 4606,
+   "segments": 1
+  },
+  {
+   "name": "in00149",
+   "ok": true,
+   "bytes": 90849,
+   "ratio": null,
+   "tokens": 29550,
+   "coded_tokens": 13863,
+   "segments": 1
+  },
+  {
+   "name": "in00150",
+   "ok": true,
+   "bytes": 31229,
+   "ratio": null,
+   "tokens": 9755,
+   "coded_tokens": 8114,
+   "segments": 1
+  },
+  {
+   "name": "in00151",
+   "ok": true,
+   "bytes": 88789,
+   "ratio": null,
+   "tokens": 25623,
+   "coded_tokens": 13443,
+   "segments": 1
+  },
+  {
+   "name": "in00152",
+   "ok": true,
+   "bytes": 40709,
+   "ratio": null,
+   "tokens": 12292,
+   "coded_tokens": 10339,
+   "segments": 1
+  },
+  {
+   "name": "in00153",
+   "ok": true,
+   "bytes": 11544,
+   "ratio": null,
+   "tokens": 3364,
+   "coded_tokens": 2072,
+   "segments": 1
+  },
+  {
+   "name": "in00154",
+   "ok": true,
+   "bytes": 21051,
+   "ratio": null,
+   "tokens": 6004,
+   "coded_tokens": 4328,
+   "segments": 1
+  },
+  {
+   "name": "in00155",
+   "ok": true,
+   "bytes": 30737,
+   "ratio": null,
+   "tokens": 8809,
+   "coded_tokens": 7342,
+   "segments": 1
+  },
+  {
+   "name": "in00156",
+   "ok": true,
+   "bytes": 9157,
+   "ratio": null,
+   "tokens": 2417,
+   "coded_tokens": 1463,
+   "segments": 1
+  },
+  {
+   "name": "in00157",
+   "ok": true,
+   "bytes": 29434,
+   "ratio": null,
+   "tokens": 9340,
+   "coded_tokens": 8418,
+   "segments": 1
+  },
+  {
+   "name": "in00158",
+   "ok": true,
+   "bytes": 9077,
+   "ratio": null,
+   "tokens": 2586,
+   "coded_tokens": 1705,
+   "segments": 1
+  },
+  {
+   "name": "in00159",
+   "ok": true,
+   "bytes": 12674,
+   "ratio": null,
+   "tokens": 3663,
+   "coded_tokens": 2784,
+   "segments": 1
+  },
+  {
+   "name": "in00160",
+   "ok": true,
+   "bytes": 13688,
+   "ratio": null,
+   "tokens": 4098,
+   "coded_tokens": 3233,
+   "segments": 1
+  },
+  {
+   "name": "in00161",
+   "ok": true,
+   "bytes": 54368,
+   "ratio": null,
+   "tokens": 16035,
+   "coded_tokens": 9699,
+   "segments": 1
+  },
+  {
+   "name": "in00162",
+   "ok": true,
+   "bytes": 33388,
+   "ratio": null,
+   "tokens": 9634,
+   "coded_tokens": 6068,
+   "segments": 1
+  },
+  {
+   "name": "in00163",
+   "ok": true,
+   "bytes": 10019,
+   "ratio": null,
+   "tokens": 2765,
+   "coded_tokens": 1900,
+   "segments": 1
+  },
+  {
+   "name": "in00164",
+   "ok": true,
+   "bytes": 20387,
+   "ratio": null,
+   "tokens": 6083,
+   "coded_tokens": 3666,
+   "segments": 1
+  },
+  {
+   "name": "in00165",
+   "ok": true,
+   "bytes": 10204,
+   "ratio": null,
+   "tokens": 2958,
+   "coded_tokens": 2071,
+   "segments": 1
+  },
+  {
+   "name": "in00166",
+   "ok": true,
+   "bytes": 40035,
+   "ratio": null,
+   "tokens": 12385,
+   "coded_tokens": 8621,
+   "segments": 1
+  },
+  {
+   "name": "in00167",
+   "ok": true,
+   "bytes": 9438,
+   "ratio": null,
+   "tokens": 2636,
+   "coded_tokens": 1632,
+   "segments": 1
+  },
+  {
+   "name": "in00168",
+   "ok": true,
+   "bytes": 11246,
+   "ratio": null,
+   "tokens": 3469,
+   "coded_tokens": 2574,
+   "segments": 1
+  },
+  {
+   "name": "in00169",
+   "ok": true,
+   "bytes": 22102,
+   "ratio": null,
+   "tokens": 7066,
+   "coded_tokens": 4004,
+   "segments": 1
+  },
+  {
+   "name": "in00170",
+   "ok": true,
+   "bytes": 12613,
+   "ratio": null,
+   "tokens": 3306,
+   "coded_tokens": 2434,
+   "segments": 1
+  },
+  {
+   "name": "in00171",
+   "ok": true,
+   "bytes": 12016,
+   "ratio": null,
+   "tokens": 3313,
+   "coded_tokens": 2448,
+   "segments": 1
+  },
+  {
+   "name": "in00172",
+   "ok": true,
+   "bytes": 14949,
+   "ratio": null,
+   "tokens": 4771,
+   "coded_tokens": 3099,
+   "segments": 1
+  },
+  {
+   "name": "in00173",
+   "ok": true,
+   "bytes": 22484,
+   "ratio": null,
+   "tokens": 6489,
+   "coded_tokens": 4838,
+   "segments": 1
+  },
+  {
+   "name": "in00174",
+   "ok": true,
+   "bytes": 23170,
+   "ratio": null,
+   "tokens": 6755,
+   "coded_tokens": 5690,
+   "segments": 1
+  },
+  {
+   "name": "in00175",
+   "ok": true,
+   "bytes": 11153,
+   "ratio": null,
+   "tokens": 3356,
+   "coded_tokens": 2474,
+   "segments": 1
+  },
+  {
+   "name": "in00176",
+   "ok": true,
+   "bytes": 26025,
+   "ratio": null,
+   "tokens": 7311,
+   "coded_tokens": 5620,
+   "segments": 1
+  },
+  {
+   "name": "in00177",
+   "ok": true,
+   "bytes": 34988,
+   "ratio": null,
+   "tokens": 10066,
+   "coded_tokens": 8461,
+   "segments": 1
+  },
+  {
+   "name": "in00178",
+   "ok": true,
+   "bytes": 21807,
+   "ratio": null,
+   "tokens": 6683,
+   "coded_tokens": 5676,
+   "segments": 1
+  },
+  {
+   "name": "in00179",
+   "ok": true,
+   "bytes": 91837,
+   "ratio": null,
+   "tokens": 27203,
+   "coded_tokens": 24432,
+   "segments": 1
+  },
+  {
+   "name": "in00180",
+   "ok": true,
+   "bytes": 27847,
+   "ratio": null,
+   "tokens": 9091,
+   "coded_tokens": 5923,
+   "segments": 1
+  },
+  {
+   "name": "in00181",
+   "ok": true,
+   "bytes": 14460,
+   "ratio": null,
+   "tokens": 4089,
+   "coded_tokens": 2921,
+   "segments": 1
+  },
+  {
+   "name": "in00182",
+   "ok": true,
+   "bytes": 20173,
+   "ratio": null,
+   "tokens": 5564,
+   "coded_tokens": 3303,
+   "segments": 1
+  },
+  {
+   "name": "in00183",
+   "ok": true,
+   "bytes": 13379,
+   "ratio": null,
+   "tokens": 4111,
+   "coded_tokens": 3298,
+   "segments": 1
+  },
+  {
+   "name": "in00184",
+   "ok": true,
+   "bytes": 22631,
+   "ratio": null,
+   "tokens": 6937,
+   "coded_tokens": 5707,
+   "segments": 1
+  },
+  {
+   "name": "in00185",
+   "ok": true,
+   "bytes": 17577,
+   "ratio": null,
+   "tokens": 4541,
+   "coded_tokens": 2961,
+   "segments": 1
+  },
+  {
+   "name": "in00186",
+   "ok": true,
+   "bytes": 58212,
+   "ratio": null,
+   "tokens": 17686,
+   "coded_tokens": 12833,
+   "segments": 1
+  },
+  {
+   "name": "in00187",
+   "ok": true,
+   "bytes": 17080,
+   "ratio": null,
+   "tokens": 4972,
+   "coded_tokens": 3950,
+   "segments": 1
+  },
+  {
+   "name": "in00188",
+   "ok": true,
+   "bytes": 36424,
+   "ratio": null,
+   "tokens": 11766,
+   "coded_tokens": 5073,
+   "segments": 1
+  },
+  {
+   "name": "in00189",
+   "ok": true,
+   "bytes": 28197,
+   "ratio": null,
+   "tokens": 8705,
+   "coded_tokens": 6350,
+   "segments": 1
+  },
+  {
+   "name": "in00190",
+   "ok": true,
+   "bytes": 46272,
+   "ratio": null,
+   "tokens": 12941,
+   "coded_tokens": 7856,
+   "segments": 1
+  },
+  {
+   "name": "in00191",
+   "ok": true,
+   "bytes": 74869,
+   "ratio": null,
+   "tokens": 22425,
+   "coded_tokens": 15800,
+   "segments": 1
+  },
+  {
+   "name": "in00192",
+   "ok": true,
+   "bytes": 15556,
+   "ratio": null,
+   "tokens": 4171,
+   "coded_tokens": 3233,
+   "segments": 1
+  },
+  {
+   "name": "in00193",
+   "ok": true,
+   "bytes": 12974,
+   "ratio": null,
+   "tokens": 3731,
+   "coded_tokens": 2848,
+   "segments": 1
+  },
+  {
+   "name": "in00194",
+   "ok": true,
+   "bytes": 20876,
+   "ratio": null,
+   "tokens": 6848,
+   "coded_tokens": 5078,
+   "segments": 1
+  },
+  {
+   "name": "in00195",
+   "ok": true,
+   "bytes": 22336,
+   "ratio": null,
+   "tokens": 6472,
+   "coded_tokens": 3743,
+   "segments": 1
+  },
+  {
+   "name": "in00196",
+   "ok": true,
+   "bytes": 23072,
+   "ratio": null,
+   "tokens": 6936,
+   "coded_tokens": 5832,
+   "segments": 1
+  },
+  {
+   "name": "in00197",
+   "ok": true,
+   "bytes": 21729,
+   "ratio": null,
+   "tokens": 6251,
+   "coded_tokens": 4907,
+   "segments": 1
+  },
+  {
+   "name": "in00198",
+   "ok": true,
+   "bytes": 15130,
+   "ratio": null,
+   "tokens": 4263,
+   "coded_tokens": 3221,
+   "segments": 1
+  },
+  {
+   "name": "in00199",
+   "ok": true,
+   "bytes": 17195,
+   "ratio": null,
+   "tokens": 5015,
+   "coded_tokens": 4121,
+   "segments": 1
+  },
+  {
+   "name": "in00200",
+   "ok": true,
+   "bytes": 17811,
+   "ratio": null,
+   "tokens": 5534,
+   "coded_tokens": 4419,
+   "segments": 1
+  },
+  {
+   "name": "in00201",
+   "ok": true,
+   "bytes": 10997,
+   "ratio": null,
+   "tokens": 3277,
+   "coded_tokens": 2394,
+   "segments": 1
+  },
+  {
+   "name": "in00202",
+   "ok": true,
+   "bytes": 9984,
+   "ratio": null,
+   "tokens": 2592,
+   "coded_tokens": 1709,
+   "segments": 1
+  },
+  {
+   "name": "in00203",
+   "ok": true,
+   "bytes": 9587,
+   "ratio": null,
+   "tokens": 2459,
+   "coded_tokens": 1576,
+   "segments": 1
+  },
+  {
+   "name": "in00204",
+   "ok": true,
+   "bytes": 19858,
+   "ratio": null,
+   "tokens": 5131,
+   "coded_tokens": 2943,
+   "segments": 1
+  },
+  {
+   "name": "in00205",
+   "ok": true,
+   "bytes": 10570,
+   "ratio": null,
+   "tokens": 3189,
+   "coded_tokens": 2357,
+   "segments": 1
+  },
+  {
+   "name": "in00206",
+   "ok": true,
+   "bytes": 23810,
+   "ratio": null,
+   "tokens": 6851,
+   "coded_tokens": 4767,
+   "segments": 1
+  },
+  {
+   "name": "in00207",
+   "ok": true,
+   "bytes": 12691,
+   "ratio": null,
+   "tokens": 3757,
+   "coded_tokens": 2876,
+   "segments": 1
+  },
+  {
+   "name": "in00208",
+   "ok": true,
+   "bytes": 32046,
+   "ratio": null,
+   "tokens": 11123,
+   "coded_tokens": 6437,
+   "segments": 1
+  },
+  {
+   "name": "in00209",
+   "ok": true,
+   "bytes": 7894,
+   "ratio": null,
+   "tokens": 2318,
+   "coded_tokens": 1506,
+   "segments": 1
+  },
+  {
+   "name": "in00210",
+   "ok": true,
+   "bytes": 49469,
+   "ratio": null,
+   "tokens": 15126,
+   "coded_tokens": 11218,
+   "segments": 1
+  },
+  {
+   "name": "in00211",
+   "ok": true,
+   "bytes": 57156,
+   "ratio": null,
+   "tokens": 19170,
+   "coded_tokens": 17204,
+   "segments": 1
+  },
+  {
+   "name": "in00212",
+   "ok": true,
+   "bytes": 16661,
+   "ratio": null,
+   "tokens": 4807,
+   "coded_tokens": 3227,
+   "segments": 1
+  },
+  {
+   "name": "in00213",
+   "ok": true,
+   "bytes": 8248,
+   "ratio": null,
+   "tokens": 2383,
+   "coded_tokens": 1532,
+   "segments": 1
+  },
+  {
+   "name": "in00214",
+   "ok": true,
+   "bytes": 11989,
+   "ratio": null,
+   "tokens": 3344,
+   "coded_tokens": 2438,
+   "segments": 1
+  },
+  {
+   "name": "in00215",
+   "ok": true,
+   "bytes": 57997,
+   "ratio": null,
+   "tokens": 17288,
+   "coded_tokens": 11213,
+   "segments": 1
+  },
+  {
+   "name": "in00216",
+   "ok": true,
+   "bytes": 56917,
+   "ratio": null,
+   "tokens": 18344,
+   "coded_tokens": 13505,
+   "segments": 1
+  },
+  {
+   "name": "in00217",
+   "ok": true,
+   "bytes": 10461,
+   "ratio": null,
+   "tokens": 2798,
+   "coded_tokens": 1561,
+   "segments": 1
+  },
+  {
+   "name": "in00218",
+   "ok": true,
+   "bytes": 22675,
+   "ratio": null,
+   "tokens": 7078,
+   "coded_tokens": 5294,
+   "segments": 1
+  },
+  {
+   "name": "in00219",
+   "ok": true,
+   "bytes": 21954,
+   "ratio": null,
+   "tokens": 6090,
+   "coded_tokens": 3709,
+   "segments": 1
+  },
+  {
+   "name": "in00220",
+   "ok": true,
+   "bytes": 7405,
+   "ratio": null,
+   "tokens": 1951,
+   "coded_tokens": 1088,
+   "segments": 1
+  },
+  {
+   "name": "in00221",
+   "ok": true,
+   "bytes": 92209,
+   "ratio": null,
+   "tokens": 28162,
+   "coded_tokens": 16711,
+   "segments": 1
+  },
+  {
+   "name": "in00222",
+   "ok": true,
+   "bytes": 15269,
+   "ratio": null,
+   "tokens": 4268,
+   "coded_tokens": 3360,
+   "segments": 1
+  },
+  {
+   "name": "in00223",
+   "ok": true,
+   "bytes": 20153,
+   "ratio": null,
+   "tokens": 5924,
+   "coded_tokens": 3912,
+   "segments": 1
+  },
+  {
+   "name": "in00224",
+   "ok": true,
+   "bytes": 80111,
+   "ratio": null,
+   "tokens": 21222,
+   "coded_tokens": 20250,
+   "segments": 1
+  },
+  {
+   "name": "in00225",
+   "ok": true,
+   "bytes": 78244,
+   "ratio": null,
+   "tokens": 27779,
+   "coded_tokens": 14440,
+   "segments": 1
+  },
+  {
+   "name": "in00226",
+   "ok": true,
+   "bytes": 32964,
+   "ratio": null,
+   "tokens": 9280,
+   "coded_tokens": 7945,
+   "segments": 1
+  },
+  {
+   "name": "in00227",
+   "ok": true,
+   "bytes": 34938,
+   "ratio": null,
+   "tokens": 10703,
+   "coded_tokens": 9329,
+   "segments": 1
+  },
+  {
+   "name": "in00228",
+   "ok": true,
+   "bytes": 33493,
+   "ratio": null,
+   "tokens": 10498,
+   "coded_tokens": 8269,
+   "segments": 1
+  },
+  {
+   "name": "in00229",
+   "ok": true,
+   "bytes": 8968,
+   "ratio": null,
+   "tokens": 2525,
+   "coded_tokens": 1676,
+   "segments": 1
+  },
+  {
+   "name": "in00230",
+   "ok": true,
+   "bytes": 9335,
+   "ratio": null,
+   "tokens": 2585,
+   "coded_tokens": 1425,
+   "segments": 1
+  },
+  {
+   "name": "in00231",
+   "ok": true,
+   "bytes": 8969,
+   "ratio": null,
+   "tokens": 2476,
+   "coded_tokens": 1573,
+   "segments": 1
+  },
+  {
+   "name": "in00232",
+   "ok": true,
+   "bytes": 29949,
+   "ratio": null,
+   "tokens": 9221,
+   "coded_tokens": 5502,
+   "segments": 1
+  },
+  {
+   "name": "in00233",
+   "ok": true,
+   "bytes": 13858,
+   "ratio": null,
+   "tokens": 3718,
+   "coded_tokens": 2887,
+   "segments": 1
+  },
+  {
+   "name": "in00234",
+   "ok": true,
+   "bytes": 18496,
+   "ratio": null,
+   "tokens": 5226,
+   "coded_tokens": 3757,
+   "segments": 1
+  },
+  {
+   "name": "in00235",
+   "ok": true,
+   "bytes": 10198,
+   "ratio": null,
+   "tokens": 2689,
+   "coded_tokens": 1808,
+   "segments": 1
+  },
+  {
+   "name": "in00236",
+   "ok": true,
+   "bytes": 24592,
+   "ratio": null,
+   "tokens": 6294,
+   "coded_tokens": 4294,
+   "segments": 1
+  },
+  {
+   "name": "in00237",
+   "ok": true,
+   "bytes": 23810,
+   "ratio": null,
+   "tokens": 6751,
+   "coded_tokens": 5761,
+   "segments": 1
+  },
+  {
+   "name": "in00238",
+   "ok": true,
+   "bytes": 77444,
+   "ratio": null,
+   "tokens": 25559,
+   "coded_tokens": 8155,
+   "segments": 1
+  },
+  {
+   "name": "in00239",
+   "ok": true,
+   "bytes": 37015,
+   "ratio": null,
+   "tokens": 10870,
+   "coded_tokens": 5880,
+   "segments": 1
+  },
+  {
+   "name": "in00240",
+   "ok": true,
+   "bytes": 54596,
+   "ratio": null,
+   "tokens": 18687,
+   "coded_tokens": 11334,
+   "segments": 1
+  },
+  {
+   "name": "in00241",
+   "ok": true,
+   "bytes": 75424,
+   "ratio": null,
+   "tokens": 23434,
+   "coded_tokens": 16985,
+   "segments": 1
+  },
+  {
+   "name": "in00242",
+   "ok": true,
+   "bytes": 11441,
+   "ratio": null,
+   "tokens": 3202,
+   "coded_tokens": 2373,
+   "segments": 1
+  },
+  {
+   "name": "in00243",
+   "ok": true,
+   "bytes": 17938,
+   "ratio": null,
+   "tokens": 5340,
+   "coded_tokens": 3417,
+   "segments": 1
+  },
+  {
+   "name": "in00244",
+   "ok": true,
+   "bytes": 115323,
+   "ratio": null,
+   "tokens": 31761,
+   "coded_tokens": 19745,
+   "segments": 1
+  },
+  {
+   "name": "in00245",
+   "ok": true,
+   "bytes": 41556,
+   "ratio": null,
+   "tokens": 13250,
+   "coded_tokens": 9615,
+   "segments": 1
+  },
+  {
+   "name": "in00246",
+   "ok": true,
+   "bytes": 14702,
+   "ratio": null,
+   "tokens": 4691,
+   "coded_tokens": 3799,
+   "segments": 1
+  },
+  {
+   "name": "in00247",
+   "ok": true,
+   "bytes": 43639,
+   "ratio": null,
+   "tokens": 14082,
+   "coded_tokens": 6497,
+   "segments": 1
+  },
+  {
+   "name": "in00248",
+   "ok": true,
+   "bytes": 15952,
+   "ratio": null,
+   "tokens": 5093,
+   "coded_tokens": 4218,
+   "segments": 1
+  },
+  {
+   "name": "in00249",
+   "ok": true,
+   "bytes": 14395,
+   "ratio": null,
+   "tokens": 4099,
+   "coded_tokens": 3222,
+   "segments": 1
+  },
+  {
+   "name": "in00250",
+   "ok": true,
+   "bytes": 28725,
+   "ratio": null,
+   "tokens": 8535,
+   "coded_tokens": 7037,
+   "segments": 1
+  },
+  {
+   "name": "in00251",
+   "ok": true,
+   "bytes": 85760,
+   "ratio": null,
+   "tokens": 29593,
+   "coded_tokens": 19651,
+   "segments": 1
+  },
+  {
+   "name": "in00252",
+   "ok": true,
+   "bytes": 13608,
+   "ratio": null,
+   "tokens": 3866,
+   "coded_tokens": 2499,
+   "segments": 1
+  },
+  {
+   "name": "in00253",
+   "ok": true,
+   "bytes": 54617,
+   "ratio": null,
+   "tokens": 16579,
+   "coded_tokens": 14411,
+   "segments": 1
+  },
+  {
+   "name": "in00254",
+   "ok": true,
+   "bytes": 14061,
+   "ratio": null,
+   "tokens": 3868,
+   "coded_tokens": 3002,
+   "segments": 1
+  },
+  {
+   "name": "in00255",
+   "ok": true,
+   "bytes": 27713,
+   "ratio": null,
+   "tokens": 9059,
+   "coded_tokens": 8024,
+   "segments": 1
+  },
+  {
+   "name": "in00256",
+   "ok": true,
+   "bytes": 75042,
+   "ratio": null,
+   "tokens": 24342,
+   "coded_tokens": 14971,
+   "segments": 1
+  },
+  {
+   "name": "in00257",
+   "ok": true,
+   "bytes": 39132,
+   "ratio": null,
+   "tokens": 12896,
+   "coded_tokens": 5623,
+   "segments": 1
+  },
+  {
+   "name": "in00258",
+   "ok": true,
+   "bytes": 9116,
+   "ratio": null,
+   "tokens": 2501,
+   "coded_tokens": 1700,
+   "segments": 1
+  },
+  {
+   "name": "in00259",
+   "ok": true,
+   "bytes": 10512,
+   "ratio": null,
+   "tokens": 3016,
+   "coded_tokens": 2196,
+   "segments": 1
+  },
+  {
+   "name": "in00260",
+   "ok": true,
+   "bytes": 44397,
+   "ratio": null,
+   "tokens": 14660,
+   "coded_tokens": 10521,
+   "segments": 1
+  },
+  {
+   "name": "in00261",
+   "ok": true,
+   "bytes": 19491,
+   "ratio": null,
+   "tokens": 5444,
+   "coded_tokens": 4549,
+   "segments": 1
+  },
+  {
+   "name": "in00262",
+   "ok": true,
+   "bytes": 48267,
+   "ratio": null,
+   "tokens": 14928,
+   "coded_tokens": 6131,
+   "segments": 1
+  },
+  {
+   "name": "in00263",
+   "ok": true,
+   "bytes": 38798,
+   "ratio": null,
+   "tokens": 12168,
+   "coded_tokens": 9200,
+   "segments": 1
+  },
+  {
+   "name": "in00264",
+   "ok": true,
+   "bytes": 11500,
+   "ratio": null,
+   "tokens": 3528,
+   "coded_tokens": 2710,
+   "segments": 1
+  },
+  {
+   "name": "in00265",
+   "ok": true,
+   "bytes": 52019,
+   "ratio": null,
+   "tokens": 15612,
+   "coded_tokens": 12465,
+   "segments": 1
+  },
+  {
+   "name": "in00266",
+   "ok": true,
+   "bytes": 22879,
+   "ratio": null,
+   "tokens": 7528,
+   "coded_tokens": 5262,
+   "segments": 1
+  },
+  {
+   "name": "in00267",
+   "ok": true,
+   "bytes": 8151,
+   "ratio": null,
+   "tokens": 2398,
+   "coded_tokens": 1621,
+   "segments": 1
+  },
+  {
+   "name": "in00268",
+   "ok": true,
+   "bytes": 10759,
+   "ratio": null,
+   "tokens": 3039,
+   "coded_tokens": 1995,
+   "segments": 1
+  },
+  {
+   "name": "in00269",
+   "ok": true,
+   "bytes": 28472,
+   "ratio": null,
+   "tokens": 8240,
+   "coded_tokens": 5268,
+   "segments": 1
+  },
+  {
+   "name": "in00270",
+   "ok": true,
+   "bytes": 34567,
+   "ratio": null,
+   "tokens": 11469,
+   "coded_tokens": 8755,
+   "segments": 1
+  },
+  {
+   "name": "in00271",
+   "ok": true,
+   "bytes": 67740,
+   "ratio": null,
+   "tokens": 19253,
+   "coded_tokens": 14456,
+   "segments": 1
+  },
+  {
+   "name": "in00272",
+   "ok": true,
+   "bytes": 55195,
+   "ratio": null,
+   "tokens": 17001,
+   "coded_tokens": 8734,
+   "segments": 1
+  },
+  {
+   "name": "in00273",
+   "ok": true,
+   "bytes": 43317,
+   "ratio": null,
+   "tokens": 13942,
+   "coded_tokens": 5988,
+   "segments": 1
+  },
+  {
+   "name": "in00274",
+   "ok": true,
+   "bytes": 86802,
+   "ratio": null,
+   "tokens": 25097,
+   "coded_tokens": 10488,
+   "segments": 1
+  },
+  {
+   "name": "in00275",
+   "ok": true,
+   "bytes": 36256,
+   "ratio": null,
+   "tokens": 9170,
+   "coded_tokens": 6907,
+   "segments": 1
+  },
+  {
+   "name": "in00276",
+   "ok": true,
+   "bytes": 23853,
+   "ratio": null,
+   "tokens": 6772,
+   "coded_tokens": 5104,
+   "segments": 1
+  },
+  {
+   "name": "in00277",
+   "ok": true,
+   "bytes": 10772,
+   "ratio": null,
+   "tokens": 3305,
+   "coded_tokens": 2481,
+   "segments": 1
+  },
+  {
+   "name": "in00278",
+   "ok": true,
+   "bytes": 28461,
+   "ratio": null,
+   "tokens": 8829,
+   "coded_tokens": 6225,
+   "segments": 1
+  },
+  {
+   "name": "in00279",
+   "ok": true,
+   "bytes": 10193,
+   "ratio": null,
+   "tokens": 2820,
+   "coded_tokens": 2016,
+   "segments": 1
+  },
+  {
+   "name": "in00280",
+   "ok": true,
+   "bytes": 10833,
+   "ratio": null,
+   "tokens": 2992,
+   "coded_tokens": 2083,
+   "segments": 1
+  },
+  {
+   "name": "in00281",
+   "ok": true,
+   "bytes": 32275,
+   "ratio": null,
+   "tokens": 8664,
+   "coded_tokens": 5296,
+   "segments": 1
+  },
+  {
+   "name": "in00282",
+   "ok": true,
+   "bytes": 11780,
+   "ratio": null,
+   "tokens": 3312,
+   "coded_tokens": 2393,
+   "segments": 1
+  },
+  {
+   "name": "in00283",
+   "ok": true,
+   "bytes": 12853,
+   "ratio": null,
+   "tokens": 3378,
+   "coded_tokens": 2561,
+   "segments": 1
+  },
+  {
+   "name": "in00284",
+   "ok": true,
+   "bytes": 22726,
+   "ratio": null,
+   "tokens": 7623,
+   "coded_tokens": 4822,
+   "segments": 1
+  },
+  {
+   "name": "in00285",
+   "ok": true,
+   "bytes": 11709,
+   "ratio": null,
+   "tokens": 2946,
+   "coded_tokens": 2060,
+   "segments": 1
+  },
+  {
+   "name": "in00286",
+   "ok": true,
+   "bytes": 12374,
+   "ratio": null,
+   "tokens": 3405,
+   "coded_tokens": 1657,
+   "segments": 1
+  },
+  {
+   "name": "in00287",
+   "ok": true,
+   "bytes": 19618,
+   "ratio": null,
+   "tokens": 5742,
+   "coded_tokens": 4692,
+   "segments": 1
+  },
+  {
+   "name": "in00288",
+   "ok": true,
+   "bytes": 7408,
+   "ratio": null,
+   "tokens": 2031,
+   "coded_tokens": 1256,
+   "segments": 1
+  },
+  {
+   "name": "in00289",
+   "ok": true,
+   "bytes": 15382,
+   "ratio": null,
+   "tokens": 4720,
+   "coded_tokens": 3607,
+   "segments": 1
+  },
+  {
+   "name": "in00290",
+   "ok": true,
+   "bytes": 23836,
+   "ratio": null,
+   "tokens": 7649,
+   "coded_tokens": 5863,
+   "segments": 1
+  },
+  {
+   "name": "in00291",
+   "ok": true,
+   "bytes": 18421,
+   "ratio": null,
+   "tokens": 5189,
+   "coded_tokens": 3987,
+   "segments": 1
+  },
+  {
+   "name": "in00292",
+   "ok": true,
+   "bytes": 18564,
+   "ratio": null,
+   "tokens": 5529,
+   "coded_tokens": 3921,
+   "segments": 1
+  },
+  {
+   "name": "in00293",
+   "ok": true,
+   "bytes": 16407,
+   "ratio": null,
+   "tokens": 4716,
+   "coded_tokens": 3762,
+   "segments": 1
+  },
+  {
+   "name": "in00294",
+   "ok": true,
+   "bytes": 56027,
+   "ratio": null,
+   "tokens": 16303,
+   "coded_tokens": 11386,
+   "segments": 1
+  },
+  {
+   "name": "in00295",
+   "ok": true,
+   "bytes": 8446,
+   "ratio": null,
+   "tokens": 2242,
+   "coded_tokens": 1396,
+   "segments": 1
+  },
+  {
+   "name": "in00296",
+   "ok": true,
+   "bytes": 12070,
+   "ratio": null,
+   "tokens": 3372,
+   "coded_tokens": 2468,
+   "segments": 1
+  },
+  {
+   "name": "in00297",
+   "ok": true,
+   "bytes": 44479,
+   "ratio": null,
+   "tokens": 13418,
+   "coded_tokens": 12217,
+   "segments": 1
+  },
+  {
+   "name": "in00298",
+   "ok": true,
+   "bytes": 19287,
+   "ratio": null,
+   "tokens": 6304,
+   "coded_tokens": 4734,
+   "segments": 1
+  },
+  {
+   "name": "in00299",
+   "ok": true,
+   "bytes": 51732,
+   "ratio": null,
+   "tokens": 15769,
+   "coded_tokens": 7659,
+   "segments": 1
+  },
+  {
+   "name": "in00300",
+   "ok": true,
+   "bytes": 11051,
+   "ratio": null,
+   "tokens": 3427,
+   "coded_tokens": 2073,
+   "segments": 1
+  },
+  {
+   "name": "in00301",
+   "ok": true,
+   "bytes": 77911,
+   "ratio": null,
+   "tokens": 21753,
+   "coded_tokens": 10808,
+   "segments": 1
+  },
+  {
+   "name": "in00302",
+   "ok": true,
+   "bytes": 105567,
+   "ratio": null,
+   "tokens": 28540,
+   "coded_tokens": 24623,
+   "segments": 1
+  },
+  {
+   "name": "in00303",
+   "ok": true,
+   "bytes": 13796,
+   "ratio": null,
+   "tokens": 4304,
+   "coded_tokens": 3455,
+   "segments": 1
+  },
+  {
+   "name": "in00304",
+   "ok": true,
+   "bytes": 25070,
+   "ratio": null,
+   "tokens": 7827,
+   "coded_tokens": 5669,
+   "segments": 1
+  },
+  {
+   "name": "in00305",
+   "ok": true,
+   "bytes": 29133,
+   "ratio": null,
+   "tokens": 8786,
+   "coded_tokens": 7147,
+   "segments": 1
+  },
+  {
+   "name": "in00306",
+   "ok": true,
+   "bytes": 28361,
+   "ratio": null,
+   "tokens": 7603,
+   "coded_tokens": 5070,
+   "segments": 1
+  },
+  {
+   "name": "in00307",
+   "ok": true,
+   "bytes": 11347,
+   "ratio": null,
+   "tokens": 2997,
+   "coded_tokens": 2169,
+   "segments": 1
+  },
+  {
+   "name": "in00308",
+   "ok": true,
+   "bytes": 14331,
+   "ratio": null,
+   "tokens": 4064,
+   "coded_tokens": 3239,
+   "segments": 1
+  },
+  {
+   "name": "in00309",
+   "ok": true,
+   "bytes": 49174,
+   "ratio": null,
+   "tokens": 14331,
+   "coded_tokens": 9538,
+   "segments": 1
+  },
+  {
+   "name": "in00310",
+   "ok": true,
+   "bytes": 13400,
+   "ratio": null,
+   "tokens": 3972,
+   "coded_tokens": 3063,
+   "segments": 1
+  },
+  {
+   "name": "in00311",
+   "ok": true,
+   "bytes": 15195,
+   "ratio": null,
+   "tokens": 4376,
+   "coded_tokens": 3478,
+   "segments": 1
+  },
+  {
+   "name": "in00312",
+   "ok": true,
+   "bytes": 9545,
+   "ratio": null,
+   "tokens": 2551,
+   "coded_tokens": 1577,
+   "segments": 1
+  },
+  {
+   "name": "in00313",
+   "ok": true,
+   "bytes": 8831,
+   "ratio": null,
+   "tokens": 2260,
+   "coded_tokens": 1400,
+   "segments": 1
+  },
+  {
+   "name": "in00314",
+   "ok": true,
+   "bytes": 8003,
+   "ratio": null,
+   "tokens": 2136,
+   "coded_tokens": 1297,
+   "segments": 1
+  },
+  {
+   "name": "in00315",
+   "ok": true,
+   "bytes": 29905,
+   "ratio": null,
+   "tokens": 8772,
+   "coded_tokens": 7218,
+   "segments": 1
+  },
+  {
+   "name": "in00316",
+   "ok": true,
+   "bytes": 16904,
+   "ratio": null,
+   "tokens": 5018,
+   "coded_tokens": 3971,
+   "segments": 1
+  },
+  {
+   "name": "in00317",
+   "ok": true,
+   "bytes": 35628,
+   "ratio": null,
+   "tokens": 10811,
+   "coded_tokens": 8198,
+   "segments": 1
+  },
+  {
+   "name": "in00318",
+   "ok": true,
+   "bytes": 22245,
+   "ratio": null,
+   "tokens": 6973,
+   "coded_tokens": 5516,
+   "segments": 1
+  },
+  {
+   "name": "in00319",
+   "ok": true,
+   "bytes": 12583,
+   "ratio": null,
+   "tokens": 3267,
+   "coded_tokens": 2369,
+   "segments": 1
+  },
+  {
+   "name": "in00320",
+   "ok": true,
+   "bytes": 50209,
+   "ratio": null,
+   "tokens": 17704,
+   "coded_tokens": 10254,
+   "segments": 1
+  },
+  {
+   "name": "in00321",
+   "ok": true,
+   "bytes": 24088,
+   "ratio": null,
+   "tokens": 7568,
+   "coded_tokens": 5515,
+   "segments": 1
+  },
+  {
+   "name": "in00322",
+   "ok": true,
+   "bytes": 14581,
+   "ratio": null,
+   "tokens": 3857,
+   "coded_tokens": 3004,
+   "segments": 1
+  },
+  {
+   "name": "in00323",
+   "ok": true,
+   "bytes": 18755,
+   "ratio": null,
+   "tokens": 5834,
+   "coded_tokens": 4421,
+   "segments": 1
+  },
+  {
+   "name": "in00324",
+   "ok": true,
+   "bytes": 35997,
+   "ratio": null,
+   "tokens": 11821,
+   "coded_tokens": 6502,
+   "segments": 1
+  },
+  {
+   "name": "in00325",
+   "ok": true,
+   "bytes": 13305,
+   "ratio": null,
+   "tokens": 3456,
+   "coded_tokens": 2580,
+   "segments": 1
+  },
+  {
+   "name": "in00326",
+   "ok": true,
+   "bytes": 13971,
+   "ratio": null,
+   "tokens": 4141,
+   "coded_tokens": 3267,
+   "segments": 1
+  },
+  {
+   "name": "in00327",
+   "ok": true,
+   "bytes": 8590,
+   "ratio": null,
+   "tokens": 2234,
+   "coded_tokens": 1379,
+   "segments": 1
+  },
+  {
+   "name": "in00328",
+   "ok": true,
+   "bytes": 8704,
+   "ratio": null,
+   "tokens": 2381,
+   "coded_tokens": 1563,
+   "segments": 1
+  },
+  {
+   "name": "in00329",
+   "ok": true,
+   "bytes": 54350,
+   "ratio": null,
+   "tokens": 14033,
+   "coded_tokens": 10198,
+   "segments": 1
+  },
+  {
+   "name": "in00330",
+   "ok": true,
+   "bytes": 43550,
+   "ratio": null,
+   "tokens": 12345,
+   "coded_tokens": 8066,
+   "segments": 1
+  },
+  {
+   "name": "in00331",
+   "ok": true,
+   "bytes": 29589,
+   "ratio": null,
+   "tokens": 8249,
+   "coded_tokens": 6490,
+   "segments": 1
+  },
+  {
+   "name": "in00332",
+   "ok": true,
+   "bytes": 27013,
+   "ratio": null,
+   "tokens": 8011,
+   "coded_tokens": 6642,
+   "segments": 1
+  },
+  {
+   "name": "in00333",
+   "ok": true,
+   "bytes": 17391,
+   "ratio": null,
+   "tokens": 5252,
+   "coded_tokens": 4341,
+   "segments": 1
+  },
+  {
+   "name": "in00334",
+   "ok": true,
+   "bytes": 12179,
+   "ratio": null,
+   "tokens": 3512,
+   "coded_tokens": 2714,
+   "segments": 1
+  },
+  {
+   "name": "in00335",
+   "ok": true,
+   "bytes": 10156,
+   "ratio": null,
+   "tokens": 2833,
+   "coded_tokens": 2026,
+   "segments": 1
+  },
+  {
+   "name": "in00336",
+   "ok": true,
+   "bytes": 33006,
+   "ratio": null,
+   "tokens": 9259,
+   "coded_tokens": 6795,
+   "segments": 1
+  },
+  {
+   "name": "in00337",
+   "ok": true,
+   "bytes": 29356,
+   "ratio": null,
+   "tokens": 8454,
+   "coded_tokens": 4904,
+   "segments": 1
+  },
+  {
+   "name": "in00338",
+   "ok": true,
+   "bytes": 10755,
+   "ratio": null,
+   "tokens": 3061,
+   "coded_tokens": 2179,
+   "segments": 1
+  },
+  {
+   "name": "in00339",
+   "ok": true,
+   "bytes": 19832,
+   "ratio": null,
+   "tokens": 5413,
+   "coded_tokens": 3447,
+   "segments": 1
+  },
+  {
+   "name": "in00340",
+   "ok": true,
+   "bytes": 42095,
+   "ratio": null,
+   "tokens": 13835,
+   "coded_tokens": 12312,
+   "segments": 1
+  },
+  {
+   "name": "in00341",
+   "ok": true,
+   "bytes": 10344,
+   "ratio": null,
+   "tokens": 2776,
+   "coded_tokens": 1930,
+   "segments": 1
+  },
+  {
+   "name": "in00342",
+   "ok": true,
+   "bytes": 10536,
+   "ratio": null,
+   "tokens": 2771,
+   "coded_tokens": 1971,
+   "segments": 1
+  },
+  {
+   "name": "in00343",
+   "ok": true,
+   "bytes": 15843,
+   "ratio": null,
+   "tokens": 4783,
+   "coded_tokens": 3984,
+   "segments": 1
+  },
+  {
+   "name": "in00344",
+   "ok": true,
+   "bytes": 20069,
+   "ratio": null,
+   "tokens": 5508,
+   "coded_tokens": 4481,
+   "segments": 1
+  },
+  {
+   "name": "in00345",
+   "ok": true,
+   "bytes": 12140,
+   "ratio": null,
+   "tokens": 3665,
+   "coded_tokens": 2797,
+   "segments": 1
+  },
+  {
+   "name": "in00346",
+   "ok": true,
+   "bytes": 34449,
+   "ratio": null,
+   "tokens": 8818,
+   "coded_tokens": 7045,
+   "segments": 1
+  },
+  {
+   "name": "in00347",
+   "ok": true,
+   "bytes": 15736,
+   "ratio": null,
+   "tokens": 4594,
+   "coded_tokens": 3686,
+   "segments": 1
+  },
+  {
+   "name": "in00348",
+   "ok": true,
+   "bytes": 29550,
+   "ratio": null,
+   "tokens": 8694,
+   "coded_tokens": 5103,
+   "segments": 1
+  },
+  {
+   "name": "in00349",
+   "ok": true,
+   "bytes": 42257,
+   "ratio": null,
+   "tokens": 13046,
+   "coded_tokens": 6897,
+   "segments": 1
+  },
+  {
+   "name": "in00350",
+   "ok": true,
+   "bytes": 12734,
+   "ratio": null,
+   "tokens": 3656,
+   "coded_tokens": 2535,
+   "segments": 1
+  },
+  {
+   "name": "in00351",
+   "ok": true,
+   "bytes": 10314,
+   "ratio": null,
+   "tokens": 3015,
+   "coded_tokens": 2185,
+   "segments": 1
+  },
+  {
+   "name": "in00352",
+   "ok": true,
+   "bytes": 38374,
+   "ratio": null,
+   "tokens": 11061,
+   "coded_tokens": 7631,
+   "segments": 1
+  },
+  {
+   "name": "in00353",
+   "ok": true,
+   "bytes": 32632,
+   "ratio": null,
+   "tokens": 10622,
+   "coded_tokens": 7406,
+   "segments": 1
+  },
+  {
+   "name": "in00354",
+   "ok": true,
+   "bytes": 66073,
+   "ratio": null,
+   "tokens": 18535,
+   "coded_tokens": 7289,
+   "segments": 1
+  },
+  {
+   "name": "in00355",
+   "ok": true,
+   "bytes": 57143,
+   "ratio": null,
+   "tokens": 16464,
+   "coded_tokens": 15384,
+   "segments": 1
+  },
+  {
+   "name": "in00356",
+   "ok": true,
+   "bytes": 9990,
+   "ratio": null,
+   "tokens": 2778,
+   "coded_tokens": 1916,
+   "segments": 1
+  },
+  {
+   "name": "in00357",
+   "ok": true,
+   "bytes": 33072,
+   "ratio": null,
+   "tokens": 8645,
+   "coded_tokens": 5510,
+   "segments": 1
+  },
+  {
+   "name": "in00358",
+   "ok": true,
+   "bytes": 39499,
+   "ratio": null,
+   "tokens": 11891,
+   "coded_tokens": 8014,
+   "segments": 1
+  },
+  {
+   "name": "in00359",
+   "ok": true,
+   "bytes": 63552,
+   "ratio": null,
+   "tokens": 16765,
+   "coded_tokens": 10819,
+   "segments": 1
+  },
+  {
+   "name": "in00360",
+   "ok": true,
+   "bytes": 33973,
+   "ratio": null,
+   "tokens": 9695,
+   "coded_tokens": 7293,
+   "segments": 1
+  },
+  {
+   "name": "in00361",
+   "ok": true,
+   "bytes": 53281,
+   "ratio": null,
+   "tokens": 17024,
+   "coded_tokens": 15220,
+   "segments": 1
+  },
+  {
+   "name": "in00362",
+   "ok": true,
+   "bytes": 50891,
+   "ratio": null,
+   "tokens": 16622,
+   "coded_tokens": 7632,
+   "segments": 1
+  },
+  {
+   "name": "in00363",
+   "ok": true,
+   "bytes": 24033,
+   "ratio": null,
+   "tokens": 6980,
+   "coded_tokens": 5692,
+   "segments": 1
+  },
+  {
+   "name": "in00364",
+   "ok": true,
+   "bytes": 15150,
+   "ratio": null,
+   "tokens": 4057,
+   "coded_tokens": 3186,
+   "segments": 1
+  },
+  {
+   "name": "in00365",
+   "ok": true,
+   "bytes": 11072,
+   "ratio": null,
+   "tokens": 3054,
+   "coded_tokens": 2165,
+   "segments": 1
+  },
+  {
+   "name": "in00366",
+   "ok": true,
+   "bytes": 15770,
+   "ratio": null,
+   "tokens": 4360,
+   "coded_tokens": 3432,
+   "segments": 1
+  },
+  {
+   "name": "in00367",
+   "ok": true,
+   "bytes": 9475,
+   "ratio": null,
+   "tokens": 2668,
+   "coded_tokens": 1779,
+   "segments": 1
+  },
+  {
+   "name": "in00368",
+   "ok": true,
+   "bytes": 27615,
+   "ratio": null,
+   "tokens": 7636,
+   "coded_tokens": 5052,
+   "segments": 1
+  },
+  {
+   "name": "in00369",
+   "ok": true,
+   "bytes": 11403,
+   "ratio": null,
+   "tokens": 3225,
+   "coded_tokens": 2408,
+   "segments": 1
+  },
+  {
+   "name": "in00370",
+   "ok": true,
+   "bytes": 9103,
+   "ratio": null,
+   "tokens": 2390,
+   "coded_tokens": 1572,
+   "segments": 1
+  },
+  {
+   "name": "in00371",
+   "ok": true,
+   "bytes": 10833,
+   "ratio": null,
+   "tokens": 3078,
+   "coded_tokens": 2260,
+   "segments": 1
+  },
+  {
+   "name": "in00372",
+   "ok": true,
+   "bytes": 43011,
+   "ratio": null,
+   "tokens": 14258,
+   "coded_tokens": 12584,
+   "segments": 1
+  },
+  {
+   "name": "in00373",
+   "ok": true,
+   "bytes": 27358,
+   "ratio": null,
+   "tokens": 7854,
+   "coded_tokens": 6627,
+   "segments": 1
+  },
+  {
+   "name": "in00374",
+   "ok": true,
+   "bytes": 34352,
+   "ratio": null,
+   "tokens": 11963,
+   "coded_tokens": 10025,
+   "segments": 1
+  },
+  {
+   "name": "in00375",
+   "ok": true,
+   "bytes": 47233,
+   "ratio": null,
+   "tokens": 13460,
+   "coded_tokens": 12287,
+   "segments": 1
+  },
+  {
+   "name": "in00376",
+   "ok": true,
+   "bytes": 8157,
+   "ratio": null,
+   "tokens": 2244,
+   "coded_tokens": 1420,
+   "segments": 1
+  },
+  {
+   "name": "in00377",
+   "ok": true,
+   "bytes": 32204,
+   "ratio": null,
+   "tokens": 9051,
+   "coded_tokens": 5092,
+   "segments": 1
+  },
+  {
+   "name": "in00378",
+   "ok": true,
+   "bytes": 18428,
+   "ratio": null,
+   "tokens": 5419,
+   "coded_tokens": 3668,
+   "segments": 1
+  },
+  {
+   "name": "in00379",
+   "ok": true,
+   "bytes": 13881,
+   "ratio": null,
+   "tokens": 4050,
+   "coded_tokens": 2591,
+   "segments": 1
+  },
+  {
+   "name": "in00380",
+   "ok": true,
+   "bytes": 43958,
+   "ratio": null,
+   "tokens": 13203,
+   "coded_tokens": 12294,
+   "segments": 1
+  },
+  {
+   "name": "in00381",
+   "ok": true,
+   "bytes": 9396,
+   "ratio": null,
+   "tokens": 2694,
+   "coded_tokens": 1812,
+   "segments": 1
+  },
+  {
+   "name": "in00382",
+   "ok": true,
+   "bytes": 38658,
+   "ratio": null,
+   "tokens": 10378,
+   "coded_tokens": 7815,
+   "segments": 1
+  },
+  {
+   "name": "in00383",
+   "ok": true,
+   "bytes": 35009,
+   "ratio": null,
+   "tokens": 10689,
+   "coded_tokens": 7840,
+   "segments": 1
+  },
+  {
+   "name": "in00384",
+   "ok": true,
+   "bytes": 103569,
+   "ratio": null,
+   "tokens": 27701,
+   "coded_tokens": 20980,
+   "segments": 1
+  },
+  {
+   "name": "in00385",
+   "ok": true,
+   "bytes": 19120,
+   "ratio": null,
+   "tokens": 5757,
+   "coded_tokens": 4881,
+   "segments": 1
+  },
+  {
+   "name": "in00386",
+   "ok": true,
+   "bytes": 23970,
+   "ratio": null,
+   "tokens": 7273,
+   "coded_tokens": 6313,
+   "segments": 1
+  },
+  {
+   "name": "in00387",
+   "ok": true,
+   "bytes": 33411,
+   "ratio": null,
+   "tokens": 10005,
+   "coded_tokens": 6414,
+   "segments": 1
+  },
+  {
+   "name": "in00388",
+   "ok": true,
+   "bytes": 50260,
+   "ratio": null,
+   "tokens": 15519,
+   "coded_tokens": 10027,
+   "segments": 1
+  },
+  {
+   "name": "in00389",
+   "ok": true,
+   "bytes": 27802,
+   "ratio": null,
+   "tokens": 7600,
+   "coded_tokens": 5148,
+   "segments": 1
+  },
+  {
+   "name": "in00390",
+   "ok": true,
+   "bytes": 31731,
+   "ratio": null,
+   "tokens": 8263,
+   "coded_tokens": 6588,
+   "segments": 1
+  },
+  {
+   "name": "in00391",
+   "ok": true,
+   "bytes": 20897,
+   "ratio": null,
+   "tokens": 6032,
+   "coded_tokens": 4515,
+   "segments": 1
+  },
+  {
+   "name": "in00392",
+   "ok": true,
+   "bytes": 13625,
+   "ratio": null,
+   "tokens": 3855,
+   "coded_tokens": 2984,
+   "segments": 1
+  },
+  {
+   "name": "in00393",
+   "ok": true,
+   "bytes": 7784,
+   "ratio": null,
+   "tokens": 2106,
+   "coded_tokens": 1198,
+   "segments": 1
+  },
+  {
+   "name": "in00394",
+   "ok": true,
+   "bytes": 63954,
+   "ratio": null,
+   "tokens": 17144,
+   "coded_tokens": 12606,
+   "segments": 1
+  },
+  {
+   "name": "in00395",
+   "ok": true,
+   "bytes": 9237,
+   "ratio": null,
+   "tokens": 2435,
+   "coded_tokens": 1618,
+   "segments": 1
+  },
+  {
+   "name": "in00396",
+   "ok": true,
+   "bytes": 11200,
+   "ratio": null,
+   "tokens": 3022,
+   "coded_tokens": 1971,
+   "segments": 1
+  },
+  {
+   "name": "in00397",
+   "ok": true,
+   "bytes": 13321,
+   "ratio": null,
+   "tokens": 3985,
+   "coded_tokens": 3104,
+   "segments": 1
+  },
+  {
+   "name": "in00398",
+   "ok": true,
+   "bytes": 27639,
+   "ratio": null,
+   "tokens": 8373,
+   "coded_tokens": 5087,
+   "segments": 1
+  },
+  {
+   "name": "in00399",
+   "ok": true,
+   "bytes": 19642,
+   "ratio": null,
+   "tokens": 5746,
+   "coded_tokens": 4791,
+   "segments": 1
+  },
+  {
+   "name": "in00400",
+   "ok": true,
+   "bytes": 10647,
+   "ratio": null,
+   "tokens": 3031,
+   "coded_tokens": 2183,
+   "segments": 1
+  },
+  {
+   "name": "in00401",
+   "ok": true,
+   "bytes": 22450,
+   "ratio": null,
+   "tokens": 6587,
+   "coded_tokens": 4269,
+   "segments": 1
+  },
+  {
+   "name": "in00402",
+   "ok": true,
+   "bytes": 23839,
+   "ratio": null,
+   "tokens": 6689,
+   "coded_tokens": 3566,
+   "segments": 1
+  },
+  {
+   "name": "in00403",
+   "ok": true,
+   "bytes": 13170,
+   "ratio": null,
+   "tokens": 3904,
+   "coded_tokens": 2994,
+   "segments": 1
+  },
+  {
+   "name": "in00404",
+   "ok": true,
+   "bytes": 36235,
+   "ratio": null,
+   "tokens": 11395,
+   "coded_tokens": 7068,
+   "segments": 1
+  },
+  {
+   "name": "in00405",
+   "ok": true,
+   "bytes": 72582,
+   "ratio": null,
+   "tokens": 20682,
+   "coded_tokens": 18865,
+   "segments": 1
+  },
+  {
+   "name": "in00406",
+   "ok": true,
+   "bytes": 16850,
+   "ratio": null,
+   "tokens": 4930,
+   "coded_tokens": 3929,
+   "segments": 1
+  },
+  {
+   "name": "in00407",
+   "ok": true,
+   "bytes": 15441,
+   "ratio": null,
+   "tokens": 4303,
+   "coded_tokens": 3016,
+   "segments": 1
+  },
+  {
+   "name": "in00408",
+   "ok": true,
+   "bytes": 38437,
+   "ratio": null,
+   "tokens": 10328,
+   "coded_tokens": 7486,
+   "segments": 1
+  },
+  {
+   "name": "in00409",
+   "ok": true,
+   "bytes": 24567,
+   "ratio": null,
+   "tokens": 7397,
+   "coded_tokens": 4782,
+   "segments": 1
+  },
+  {
+   "name": "in00410",
+   "ok": true,
+   "bytes": 9321,
+   "ratio": null,
+   "tokens": 2531,
+   "coded_tokens": 1710,
+   "segments": 1
+  },
+  {
+   "name": "in00411",
+   "ok": true,
+   "bytes": 31435,
+   "ratio": null,
+   "tokens": 9640,
+   "coded_tokens": 6637,
+   "segments": 1
+  },
+  {
+   "name": "in00412",
+   "ok": true,
+   "bytes": 47799,
+   "ratio": null,
+   "tokens": 13224,
+   "coded_tokens": 9452,
+   "segments": 1
+  },
+  {
+   "name": "in00413",
+   "ok": true,
+   "bytes": 26227,
+   "ratio": null,
+   "tokens": 7069,
+   "coded_tokens": 3922,
+   "segments": 1
+  },
+  {
+   "name": "in00414",
+   "ok": true,
+   "bytes": 31944,
+   "ratio": null,
+   "tokens": 9926,
+   "coded_tokens": 5623,
+   "segments": 1
+  },
+  {
+   "name": "in00415",
+   "ok": true,
+   "bytes": 48446,
+   "ratio": null,
+   "tokens": 13543,
+   "coded_tokens": 9108,
+   "segments": 1
+  },
+  {
+   "name": "in00416",
+   "ok": true,
+   "bytes": 25414,
+   "ratio": null,
+   "tokens": 7394,
+   "coded_tokens": 3713,
+   "segments": 1
+  },
+  {
+   "name": "in00417",
+   "ok": true,
+   "bytes": 22629,
+   "ratio": null,
+   "tokens": 7107,
+   "coded_tokens": 6044,
+   "segments": 1
+  },
+  {
+   "name": "in00418",
+   "ok": true,
+   "bytes": 32717,
+   "ratio": null,
+   "tokens": 8340,
+   "coded_tokens": 7230,
+   "segments": 1
+  },
+  {
+   "name": "in00419",
+   "ok": true,
+   "bytes": 42884,
+   "ratio": null,
+   "tokens": 12437,
+   "coded_tokens": 5276,
+   "segments": 1
+  },
+  {
+   "name": "in00420",
+   "ok": true,
+   "bytes": 22611,
+   "ratio": null,
+   "tokens": 7256,
+   "coded_tokens": 5832,
+   "segments": 1
+  },
+  {
+   "name": "in00421",
+   "ok": true,
+   "bytes": 10094,
+   "ratio": null,
+   "tokens": 2775,
+   "coded_tokens": 1976,
+   "segments": 1
+  },
+  {
+   "name": "in00422",
+   "ok": true,
+   "bytes": 15766,
+   "ratio": null,
+   "tokens": 4182,
+   "coded_tokens": 2811,
+   "segments": 1
+  },
+  {
+   "name": "in00423",
+   "ok": true,
+   "bytes": 45569,
+   "ratio": null,
+   "tokens": 13698,
+   "coded_tokens": 4034,
+   "segments": 1
+  },
+  {
+   "name": "in00424",
+   "ok": true,
+   "bytes": 13600,
+   "ratio": null,
+   "tokens": 3885,
+   "coded_tokens": 2996,
+   "segments": 1
+  },
+  {
+   "name": "in00425",
+   "ok": true,
+   "bytes": 15704,
+   "ratio": null,
+   "tokens": 4346,
+   "coded_tokens": 3099,
+   "segments": 1
+  },
+  {
+   "name": "in00426",
+   "ok": true,
+   "bytes": 11584,
+   "ratio": null,
+   "tokens": 3318,
+   "coded_tokens": 2468,
+   "segments": 1
+  },
+  {
+   "name": "in00427",
+   "ok": true,
+   "bytes": 14665,
+   "ratio": null,
+   "tokens": 4262,
+   "coded_tokens": 3067,
+   "segments": 1
+  },
+  {
+   "name": "in00428",
+   "ok": true,
+   "bytes": 17506,
+   "ratio": null,
+   "tokens": 4485,
+   "coded_tokens": 3624,
+   "segments": 1
+  },
+  {
+   "name": "in00429",
+   "ok": true,
+   "bytes": 10991,
+   "ratio": null,
+   "tokens": 2874,
+   "coded_tokens": 1984,
+   "segments": 1
+  },
+  {
+   "name": "in00430",
+   "ok": true,
+   "bytes": 11470,
+   "ratio": null,
+   "tokens": 3189,
+   "coded_tokens": 2311,
+   "segments": 1
+  },
+  {
+   "name": "in00431",
+   "ok": true,
+   "bytes": 55689,
+   "ratio": null,
+   "tokens": 20196,
+   "coded_tokens": 13135,
+   "segments": 1
+  },
+  {
+   "name": "in00432",
+   "ok": true,
+   "bytes": 63608,
+   "ratio": null,
+   "tokens": 17873,
+   "coded_tokens": 12631,
+   "segments": 1
+  },
+  {
+   "name": "in00433",
+   "ok": true,
+   "bytes": 13782,
+   "ratio": null,
+   "tokens": 3741,
+   "coded_tokens": 2761,
+   "segments": 1
+  },
+  {
+   "name": "in00434",
+   "ok": true,
+   "bytes": 18085,
+   "ratio": null,
+   "tokens": 5245,
+   "coded_tokens": 3699,
+   "segments": 1
+  },
+  {
+   "name": "in00435",
+   "ok": true,
+   "bytes": 8519,
+   "ratio": null,
+   "tokens": 2243,
+   "coded_tokens": 1414,
+   "segments": 1
+  },
+  {
+   "name": "in00436",
+   "ok": true,
+   "bytes": 47239,
+   "ratio": null,
+   "tokens": 14221,
+   "coded_tokens": 11825,
+   "segments": 1
+  },
+  {
+   "name": "in00437",
+   "ok": true,
+   "bytes": 60812,
+   "ratio": null,
+   "tokens": 18363,
+   "coded_tokens": 16184,
+   "segments": 1
+  },
+  {
+   "name": "in00438",
+   "ok": true,
+   "bytes": 12117,
+   "ratio": null,
+   "tokens": 3461,
+   "coded_tokens": 2516,
+   "segments": 1
+  },
+  {
+   "name": "in00439",
+   "ok": true,
+   "bytes": 27846,
+   "ratio": null,
+   "tokens": 8299,
+   "coded_tokens": 5758,
+   "segments": 1
+  },
+  {
+   "name": "in00440",
+   "ok": true,
+   "bytes": 53342,
+   "ratio": null,
+   "tokens": 17239,
+   "coded_tokens": 12965,
+   "segments": 1
+  },
+  {
+   "name": "in00441",
+   "ok": true,
+   "bytes": 12216,
+   "ratio": null,
+   "tokens": 3377,
+   "coded_tokens": 2262,
+   "segments": 1
+  },
+  {
+   "name": "in00442",
+   "ok": true,
+   "bytes": 53169,
+   "ratio": null,
+   "tokens": 15239,
+   "coded_tokens": 12729,
+   "segments": 1
+  },
+  {
+   "name": "in00443",
+   "ok": true,
+   "bytes": 23597,
+   "ratio": null,
+   "tokens": 6699,
+   "coded_tokens": 5764,
+   "segments": 1
+  },
+  {
+   "name": "in00444",
+   "ok": true,
+   "bytes": 14384,
+   "ratio": null,
+   "tokens": 4270,
+   "coded_tokens": 2740,
+   "segments": 1
+  },
+  {
+   "name": "in00445",
+   "ok": true,
+   "bytes": 56118,
+   "ratio": null,
+   "tokens": 17477,
+   "coded_tokens": 10980,
+   "segments": 1
+  },
+  {
+   "name": "in00446",
+   "ok": true,
+   "bytes": 17513,
+   "ratio": null,
+   "tokens": 4814,
+   "coded_tokens": 3247,
+   "segments": 1
+  },
+  {
+   "name": "in00447",
+   "ok": true,
+   "bytes": 33222,
+   "ratio": null,
+   "tokens": 8955,
+   "coded_tokens": 3974,
+   "segments": 1
+  },
+  {
+   "name": "in00448",
+   "ok": true,
+   "bytes": 18543,
+   "ratio": null,
+   "tokens": 5153,
+   "coded_tokens": 4156,
+   "segments": 1
+  },
+  {
+   "name": "in00449",
+   "ok": true,
+   "bytes": 11916,
+   "ratio": null,
+   "tokens": 3696,
+   "coded_tokens": 2803,
+   "segments": 1
+  },
+  {
+   "name": "in00450",
+   "ok": true,
+   "bytes": 16901,
+   "ratio": null,
+   "tokens": 4928,
+   "coded_tokens": 3297,
+   "segments": 1
+  },
+  {
+   "name": "in00451",
+   "ok": true,
+   "bytes": 26652,
+   "ratio": null,
+   "tokens": 7412,
+   "coded_tokens": 4452,
+   "segments": 1
+  },
+  {
+   "name": "in00452",
+   "ok": true,
+   "bytes": 14281,
+   "ratio": null,
+   "tokens": 4239,
+   "coded_tokens": 3369,
+   "segments": 1
+  },
+  {
+   "name": "in00453",
+   "ok": true,
+   "bytes": 10280,
+   "ratio": null,
+   "tokens": 2714,
+   "coded_tokens": 1699,
+   "segments": 1
+  },
+  {
+   "name": "in00454",
+   "ok": true,
+   "bytes": 24810,
+   "ratio": null,
+   "tokens": 7298,
+   "coded_tokens": 6301,
+   "segments": 1
+  },
+  {
+   "name": "in00455",
+   "ok": true,
+   "bytes": 13947,
+   "ratio": null,
+   "tokens": 3990,
+   "coded_tokens": 2621,
+   "segments": 1
+  },
+  {
+   "name": "in00456",
+   "ok": true,
+   "bytes": 54861,
+   "ratio": null,
+   "tokens": 16822,
+   "coded_tokens": 11929,
+   "segments": 1
+  },
+  {
+   "name": "in00457",
+   "ok": true,
+   "bytes": 52210,
+   "ratio": null,
+   "tokens": 18566,
+   "coded_tokens": 10182,
+   "segments": 1
+  },
+  {
+   "name": "in00458",
+   "ok": true,
+   "bytes": 23849,
+   "ratio": null,
+   "tokens": 8039,
+   "coded_tokens": 4181,
+   "segments": 1
+  },
+  {
+   "name": "in00459",
+   "ok": true,
+   "bytes": 32445,
+   "ratio": null,
+   "tokens": 9007,
+   "coded_tokens": 7986,
+   "segments": 1
+  },
+  {
+   "name": "in00460",
+   "ok": true,
+   "bytes": 28055,
+   "ratio": null,
+   "tokens": 8438,
+   "coded_tokens": 6693,
+   "segments": 1
+  },
+  {
+   "name": "in00461",
+   "ok": true,
+   "bytes": 15631,
+   "ratio": null,
+   "tokens": 5214,
+   "coded_tokens": 3326,
+   "segments": 1
+  },
+  {
+   "name": "in00462",
+   "ok": true,
+   "bytes": 66945,
+   "ratio": null,
+   "tokens": 22751,
+   "coded_tokens": 9389,
+   "segments": 1
+  },
+  {
+   "name": "in00463",
+   "ok": true,
+   "bytes": 10651,
+   "ratio": null,
+   "tokens": 2960,
+   "coded_tokens": 1784,
+   "segments": 1
+  },
+  {
+   "name": "in00464",
+   "ok": true,
+   "bytes": 24556,
+   "ratio": null,
+   "tokens": 7229,
+   "coded_tokens": 5065,
+   "segments": 1
+  },
+  {
+   "name": "in00465",
+   "ok": true,
+   "bytes": 10403,
+   "ratio": null,
+   "tokens": 2879,
+   "coded_tokens": 2039,
+   "segments": 1
+  },
+  {
+   "name": "in00466",
+   "ok": true,
+   "bytes": 12696,
+   "ratio": null,
+   "tokens": 3774,
+   "coded_tokens": 2866,
+   "segments": 1
+  },
+  {
+   "name": "in00467",
+   "ok": true,
+   "bytes": 16479,
+   "ratio": null,
+   "tokens": 4612,
+   "coded_tokens": 3120,
+   "segments": 1
+  },
+  {
+   "name": "in00468",
+   "ok": true,
+   "bytes": 32819,
+   "ratio": null,
+   "tokens": 9500,
+   "coded_tokens": 5949,
+   "segments": 1
+  },
+  {
+   "name": "in00469",
+   "ok": true,
+   "bytes": 14945,
+   "ratio": null,
+   "tokens": 4184,
+   "coded_tokens": 3258,
+   "segments": 1
+  },
+  {
+   "name": "in00470",
+   "ok": true,
+   "bytes": 55777,
+   "ratio": null,
+   "tokens": 14414,
+   "coded_tokens": 13268,
+   "segments": 1
+  },
+  {
+   "name": "in00471",
+   "ok": true,
+   "bytes": 29144,
+   "ratio": null,
+   "tokens": 7854,
+   "coded_tokens": 5872,
+   "segments": 1
+  },
+  {
+   "name": "in00472",
+   "ok": true,
+   "bytes": 66370,
+   "ratio": null,
+   "tokens": 23921,
+   "coded_tokens": 14380,
+   "segments": 1
+  },
+  {
+   "name": "in00473",
+   "ok": true,
+   "bytes": 25157,
+   "ratio": null,
+   "tokens": 8530,
+   "coded_tokens": 5942,
+   "segments": 1
+  },
+  {
+   "name": "in00474",
+   "ok": true,
+   "bytes": 26061,
+   "ratio": null,
+   "tokens": 6762,
+   "coded_tokens": 5574,
+   "segments": 1
+  },
+  {
+   "name": "in00475",
+   "ok": true,
+   "bytes": 15683,
+   "ratio": null,
+   "tokens": 4476,
+   "coded_tokens": 3469,
+   "segments": 1
+  },
+  {
+   "name": "in00476",
+   "ok": true,
+   "bytes": 23394,
+   "ratio": null,
+   "tokens": 6494,
+   "coded_tokens": 5523,
+   "segments": 1
+  },
+  {
+   "name": "in00477",
+   "ok": true,
+   "bytes": 14328,
+   "ratio": null,
+   "tokens": 4004,
+   "coded_tokens": 3099,
+   "segments": 1
+  },
+  {
+   "name": "in00478",
+   "ok": true,
+   "bytes": 10914,
+   "ratio": null,
+   "tokens": 3170,
+   "coded_tokens": 2217,
+   "segments": 1
+  },
+  {
+   "name": "in00479",
+   "ok": true,
+   "bytes": 10643,
+   "ratio": null,
+   "tokens": 3196,
+   "coded_tokens": 2336,
+   "segments": 1
+  },
+  {
+   "name": "in00480",
+   "ok": true,
+   "bytes": 9341,
+   "ratio": null,
+   "tokens": 2605,
+   "coded_tokens": 1675,
+   "segments": 1
+  },
+  {
+   "name": "in00481",
+   "ok": true,
+   "bytes": 42664,
+   "ratio": null,
+   "tokens": 11744,
+   "coded_tokens": 8459,
+   "segments": 1
+  },
+  {
+   "name": "in00482",
+   "ok": true,
+   "bytes": 22526,
+   "ratio": null,
+   "tokens": 7807,
+   "coded_tokens": 5939,
+   "segments": 1
+  },
+  {
+   "name": "in00483",
+   "ok": true,
+   "bytes": 16434,
+   "ratio": null,
+   "tokens": 4190,
+   "coded_tokens": 3303,
+   "segments": 1
+  },
+  {
+   "name": "in00484",
+   "ok": true,
+   "bytes": 11658,
+   "ratio": null,
+   "tokens": 3401,
+   "coded_tokens": 2488,
+   "segments": 1
+  },
+  {
+   "name": "in00485",
+   "ok": true,
+   "bytes": 32371,
+   "ratio": null,
+   "tokens": 9782,
+   "coded_tokens": 6313,
+   "segments": 1
+  },
+  {
+   "name": "in00486",
+   "ok": true,
+   "bytes": 12507,
+   "ratio": null,
+   "tokens": 3639,
+   "coded_tokens": 2745,
+   "segments": 1
+  },
+  {
+   "name": "in00487",
+   "ok": true,
+   "bytes": 11840,
+   "ratio": null,
+   "tokens": 3347,
+   "coded_tokens": 2466,
+   "segments": 1
+  },
+  {
+   "name": "in00488",
+   "ok": true,
+   "bytes": 59477,
+   "ratio": null,
+   "tokens": 18467,
+   "coded_tokens": 11712,
+   "segments": 1
+  },
+  {
+   "name": "in00489",
+   "ok": true,
+   "bytes": 48056,
+   "ratio": null,
+   "tokens": 15655,
+   "coded_tokens": 9656,
+   "segments": 1
+  },
+  {
+   "name": "in00490",
+   "ok": true,
+   "bytes": 11701,
+   "ratio": null,
+   "tokens": 3212,
+   "coded_tokens": 2412,
+   "segments": 1
+  },
+  {
+   "name": "in00491",
+   "ok": true,
+   "bytes": 10655,
+   "ratio": null,
+   "tokens": 2830,
+   "coded_tokens": 2007,
+   "segments": 1
+  },
+  {
+   "name": "in00492",
+   "ok": true,
+   "bytes": 10229,
+   "ratio": null,
+   "tokens": 2801,
+   "coded_tokens": 1659,
+   "segments": 1
+  },
+  {
+   "name": "in00493",
+   "ok": true,
+   "bytes": 43219,
+   "ratio": null,
+   "tokens": 13622,
+   "coded_tokens": 10816,
+   "segments": 1
+  },
+  {
+   "name": "in00494",
+   "ok": true,
+   "bytes": 12233,
+   "ratio": null,
+   "tokens": 3398,
+   "coded_tokens": 2522,
+   "segments": 1
+  },
+  {
+   "name": "in00495",
+   "ok": true,
+   "bytes": 13241,
+   "ratio": null,
+   "tokens": 3807,
+   "coded_tokens": 2962,
+   "segments": 1
+  },
+  {
+   "name": "in00496",
+   "ok": true,
+   "bytes": 23069,
+   "ratio": null,
+   "tokens": 6156,
+   "coded_tokens": 4473,
+   "segments": 1
+  },
+  {
+   "name": "in00497",
+   "ok": true,
+   "bytes": 53061,
+   "ratio": null,
+   "tokens": 16222,
+   "coded_tokens": 12740,
+   "segments": 1
+  },
+  {
+   "name": "in00498",
+   "ok": true,
+   "bytes": 16066,
+   "ratio": null,
+   "tokens": 4562,
+   "coded_tokens": 3712,
+   "segments": 1
+  },
+  {
+   "name": "in00499",
+   "ok": true,
+   "bytes": 9763,
+   "ratio": null,
+   "tokens": 2599,
+   "coded_tokens": 1727,
+   "segments": 1
+  },
+  {
+   "name": "in00500",
+   "ok": true,
+   "bytes": 45258,
+   "ratio": null,
+   "tokens": 15446,
+   "coded_tokens": 7847,
+   "segments": 1
+  },
+  {
+   "name": "in00501",
+   "ok": true,
+   "bytes": 30493,
+   "ratio": null,
+   "tokens": 9649,
+   "coded_tokens": 7783,
+   "segments": 1
+  },
+  {
+   "name": "in00502",
+   "ok": true,
+   "bytes": 11262,
+   "ratio": null,
+   "tokens": 3241,
+   "coded_tokens": 2420,
+   "segments": 1
+  },
+  {
+   "name": "in00503",
+   "ok": true,
+   "bytes": 8235,
+   "ratio": null,
+   "tokens": 2257,
+   "coded_tokens": 1424,
+   "segments": 1
+  },
+  {
+   "name": "in00504",
+   "ok": true,
+   "bytes": 46227,
+   "ratio": null,
+   "tokens": 12481,
+   "coded_tokens": 8399,
+   "segments": 1
+  },
+  {
+   "name": "in00505",
+   "ok": true,
+   "bytes": 34383,
+   "ratio": null,
+   "tokens": 10707,
+   "coded_tokens": 7188,
+   "segments": 1
+  },
+  {
+   "name": "in00506",
+   "ok": true,
+   "bytes": 12294,
+   "ratio": null,
+   "tokens": 3718,
+   "coded_tokens": 2328,
+   "segments": 1
+  },
+  {
+   "name": "in00507",
+   "ok": true,
+   "bytes": 14159,
+   "ratio": null,
+   "tokens": 4010,
+   "coded_tokens": 3177,
+   "segments": 1
+  },
+  {
+   "name": "in00508",
+   "ok": true,
+   "bytes": 30143,
+   "ratio": null,
+   "tokens": 11692,
+   "coded_tokens": 10782,
+   "segments": 1
+  },
+  {
+   "name": "in00509",
+   "ok": true,
+   "bytes": 33194,
+   "ratio": null,
+   "tokens": 10686,
+   "coded_tokens": 8327,
+   "segments": 1
+  },
+  {
+   "name": "in00510",
+   "ok": true,
+   "bytes": 11899,
+   "ratio": null,
+   "tokens": 3353,
+   "coded_tokens": 2521,
+   "segments": 1
+  },
+  {
+   "name": "in00511",
+   "ok": true,
+   "bytes": 19558,
+   "ratio": null,
+   "tokens": 5767,
+   "coded_tokens": 4095,
+   "segments": 1
+  },
+  {
+   "name": "in00512",
+   "ok": true,
+   "bytes": 38493,
+   "ratio": null,
+   "tokens": 12386,
+   "coded_tokens": 8898,
+   "segments": 1
+  },
+  {
+   "name": "in00513",
+   "ok": true,
+   "bytes": 50493,
+   "ratio": null,
+   "tokens": 17501,
+   "coded_tokens": 11042,
+   "segments": 1
+  },
+  {
+   "name": "in00514",
+   "ok": true,
+   "bytes": 9832,
+   "ratio": null,
+   "tokens": 2777,
+   "coded_tokens": 1822,
+   "segments": 1
+  },
+  {
+   "name": "in00515",
+   "ok": true,
+   "bytes": 15694,
+   "ratio": null,
+   "tokens": 4454,
+   "coded_tokens": 3556,
+   "segments": 1
+  },
+  {
+   "name": "in00516",
+   "ok": true,
+   "bytes": 52357,
+   "ratio": null,
+   "tokens": 17427,
+   "coded_tokens": 10067,
+   "segments": 1
+  },
+  {
+   "name": "in00517",
+   "ok": true,
+   "bytes": 12539,
+   "ratio": null,
+   "tokens": 3721,
+   "coded_tokens": 2922,
+   "segments": 1
+  },
+  {
+   "name": "in00518",
+   "ok": true,
+   "bytes": 29578,
+   "ratio": null,
+   "tokens": 8913,
+   "coded_tokens": 6270,
+   "segments": 1
+  },
+  {
+   "name": "in00519",
+   "ok": true,
+   "bytes": 39566,
+   "ratio": null,
+   "tokens": 13092,
+   "coded_tokens": 6292,
+   "segments": 1
+  },
+  {
+   "name": "in00520",
+   "ok": true,
+   "bytes": 55363,
+   "ratio": null,
+   "tokens": 18912,
+   "coded_tokens": 11578,
+   "segments": 1
+  },
+  {
+   "name": "in00521",
+   "ok": true,
+   "bytes": 23229,
+   "ratio": null,
+   "tokens": 6708,
+   "coded_tokens": 5734,
+   "segments": 1
+  },
+  {
+   "name": "in00522",
+   "ok": true,
+   "bytes": 46541,
+   "ratio": null,
+   "tokens": 14682,
+   "coded_tokens": 11282,
+   "segments": 1
+  },
+  {
+   "name": "in00523",
+   "ok": true,
+   "bytes": 86909,
+   "ratio": null,
+   "tokens": 26912,
+   "coded_tokens": 13913,
+   "segments": 1
+  },
+  {
+   "name": "in00524",
+   "ok": true,
+   "bytes": 17240,
+   "ratio": null,
+   "tokens": 5217,
+   "coded_tokens": 3555,
+   "segments": 1
+  },
+  {
+   "name": "in00525",
+   "ok": true,
+   "bytes": 15889,
+   "ratio": null,
+   "tokens": 4559,
+   "coded_tokens": 3545,
+   "segments": 1
+  },
+  {
+   "name": "in00526",
+   "ok": true,
+   "bytes": 44082,
+   "ratio": null,
+   "tokens": 11644,
+   "coded_tokens": 9126,
+   "segments": 1
+  },
+  {
+   "name": "in00527",
+   "ok": true,
+   "bytes": 43802,
+   "ratio": null,
+   "tokens": 13965,
+   "coded_tokens": 12988,
+   "segments": 1
+  },
+  {
+   "name": "in00528",
+   "ok": true,
+   "bytes": 11169,
+   "ratio": null,
+   "tokens": 3243,
+   "coded_tokens": 2336,
+   "segments": 1
+  },
+  {
+   "name": "in00529",
+   "ok": true,
+   "bytes": 18112,
+   "ratio": null,
+   "tokens": 5144,
+   "coded_tokens": 3422,
+   "segments": 1
+  },
+  {
+   "name": "in00530",
+   "ok": true,
+   "bytes": 36969,
+   "ratio": null,
+   "tokens": 11712,
+   "coded_tokens": 4350,
+   "segments": 1
+  },
+  {
+   "name": "in00531",
+   "ok": true,
+   "bytes": 16031,
+   "ratio": null,
+   "tokens": 4713,
+   "coded_tokens": 3769,
+   "segments": 1
+  },
+  {
+   "name": "in00532",
+   "ok": true,
+   "bytes": 77132,
+   "ratio": null,
+   "tokens": 24989,
+   "coded_tokens": 12433,
+   "segments": 1
+  },
+  {
+   "name": "in00533",
+   "ok": true,
+   "bytes": 8759,
+   "ratio": null,
+   "tokens": 2407,
+   "coded_tokens": 1575,
+   "segments": 1
+  },
+  {
+   "name": "in00534",
+   "ok": true,
+   "bytes": 15899,
+   "ratio": null,
+   "tokens": 4440,
+   "coded_tokens": 3530,
+   "segments": 1
+  },
+  {
+   "name": "in00535",
+   "ok": true,
+   "bytes": 47191,
+   "ratio": null,
+   "tokens": 13814,
+   "coded_tokens": 11256,
+   "segments": 1
+  },
+  {
+   "name": "in00536",
+   "ok": true,
+   "bytes": 34683,
+   "ratio": null,
+   "tokens": 10283,
+   "coded_tokens": 5465,
+   "segments": 1
+  },
+  {
+   "name": "in00537",
+   "ok": true,
+   "bytes": 17422,
+   "ratio": null,
+   "tokens": 5488,
+   "coded_tokens": 4071,
+   "segments": 1
+  },
+  {
+   "name": "in00538",
+   "ok": true,
+   "bytes": 23439,
+   "ratio": null,
+   "tokens": 6372,
+   "coded_tokens": 3230,
+   "segments": 1
+  },
+  {
+   "name": "in00539",
+   "ok": true,
+   "bytes": 12918,
+   "ratio": null,
+   "tokens": 3480,
+   "coded_tokens": 2186,
+   "segments": 1
+  },
+  {
+   "name": "in00540",
+   "ok": true,
+   "bytes": 9882,
+   "ratio": null,
+   "tokens": 2720,
+   "coded_tokens": 1878,
+   "segments": 1
+  },
+  {
+   "name": "in00541",
+   "ok": true,
+   "bytes": 11172,
+   "ratio": null,
+   "tokens": 3472,
+   "coded_tokens": 2546,
+   "segments": 1
+  },
+  {
+   "name": "in00542",
+   "ok": true,
+   "bytes": 10726,
+   "ratio": null,
+   "tokens": 3092,
+   "coded_tokens": 2077,
+   "segments": 1
+  },
+  {
+   "name": "in00543",
+   "ok": true,
+   "bytes": 11717,
+   "ratio": null,
+   "tokens": 3214,
+   "coded_tokens": 1947,
+   "segments": 1
+  },
+  {
+   "name": "in00544",
+   "ok": true,
+   "bytes": 9872,
+   "ratio": null,
+   "tokens": 2638,
+   "coded_tokens": 1646,
+   "segments": 1
+  },
+  {
+   "name": "in00545",
+   "ok": true,
+   "bytes": 10193,
+   "ratio": null,
+   "tokens": 2884,
+   "coded_tokens": 1848,
+   "segments": 1
+  },
+  {
+   "name": "in00546",
+   "ok": true,
+   "bytes": 12187,
+   "ratio": null,
+   "tokens": 3523,
+   "coded_tokens": 2709,
+   "segments": 1
+  },
+  {
+   "name": "in00547",
+   "ok": true,
+   "bytes": 44967,
+   "ratio": null,
+   "tokens": 13313,
+   "coded_tokens": 6311,
+   "segments": 1
+  },
+  {
+   "name": "in00548",
+   "ok": true,
+   "bytes": 9775,
+   "ratio": null,
+   "tokens": 2698,
+   "coded_tokens": 1858,
+   "segments": 1
+  },
+  {
+   "name": "in00549",
+   "ok": true,
+   "bytes": 9585,
+   "ratio": null,
+   "tokens": 2761,
+   "coded_tokens": 1920,
+   "segments": 1
+  },
+  {
+   "name": "in00550",
+   "ok": true,
+   "bytes": 20752,
+   "ratio": null,
+   "tokens": 6434,
+   "coded_tokens": 5047,
+   "segments": 1
+  },
+  {
+   "name": "in00551",
+   "ok": true,
+   "bytes": 15729,
+   "ratio": null,
+   "tokens": 4535,
+   "coded_tokens": 3317,
+   "segments": 1
+  },
+  {
+   "name": "in00552",
+   "ok": true,
+   "bytes": 13545,
+   "ratio": null,
+   "tokens": 4061,
+   "coded_tokens": 2543,
+   "segments": 1
+  },
+  {
+   "name": "in00553",
+   "ok": true,
+   "bytes": 7717,
+   "ratio": null,
+   "tokens": 2058,
+   "coded_tokens": 1282,
+   "segments": 1
+  },
+  {
+   "name": "in00554",
+   "ok": true,
+   "bytes": 9922,
+   "ratio": null,
+   "tokens": 2756,
+   "coded_tokens": 1940,
+   "segments": 1
+  },
+  {
+   "name": "in00555",
+   "ok": true,
+   "bytes": 11013,
+   "ratio": null,
+   "tokens": 3174,
+   "coded_tokens": 2353,
+   "segments": 1
+  },
+  {
+   "name": "in00556",
+   "ok": true,
+   "bytes": 14302,
+   "ratio": null,
+   "tokens": 4167,
+   "coded_tokens": 3335,
+   "segments": 1
+  },
+  {
+   "name": "in00557",
+   "ok": true,
+   "bytes": 11044,
+   "ratio": null,
+   "tokens": 3151,
+   "coded_tokens": 2341,
+   "segments": 1
+  },
+  {
+   "name": "in00558",
+   "ok": true,
+   "bytes": 31662,
+   "ratio": null,
+   "tokens": 8094,
+   "coded_tokens": 7130,
+   "segments": 1
+  },
+  {
+   "name": "in00559",
+   "ok": true,
+   "bytes": 30794,
+   "ratio": null,
+   "tokens": 9928,
+   "coded_tokens": 6914,
+   "segments": 1
+  },
+  {
+   "name": "in00560",
+   "ok": true,
+   "bytes": 17318,
+   "ratio": null,
+   "tokens": 5113,
+   "coded_tokens": 3741,
+   "segments": 1
+  },
+  {
+   "name": "in00561",
+   "ok": true,
+   "bytes": 15848,
+   "ratio": null,
+   "tokens": 4332,
+   "coded_tokens": 3428,
+   "segments": 1
+  },
+  {
+   "name": "in00562",
+   "ok": true,
+   "bytes": 13085,
+   "ratio": null,
+   "tokens": 3861,
+   "coded_tokens": 2608,
+   "segments": 1
+  },
+  {
+   "name": "in00563",
+   "ok": true,
+   "bytes": 55042,
+   "ratio": null,
+   "tokens": 20508,
+   "coded_tokens": 12103,
+   "segments": 1
+  },
+  {
+   "name": "in00564",
+   "ok": true,
+   "bytes": 31126,
+   "ratio": null,
+   "tokens": 9120,
+   "coded_tokens": 6706,
+   "segments": 1
+  },
+  {
+   "name": "in00565",
+   "ok": true,
+   "bytes": 38381,
+   "ratio": null,
+   "tokens": 11158,
+   "coded_tokens": 6009,
+   "segments": 1
+  },
+  {
+   "name": "in00566",
+   "ok": true,
+   "bytes": 15021,
+   "ratio": null,
+   "tokens": 4614,
+   "coded_tokens": 3738,
+   "segments": 1
+  },
+  {
+   "name": "in00567",
+   "ok": true,
+   "bytes": 16041,
+   "ratio": null,
+   "tokens": 4784,
+   "coded_tokens": 3403,
+   "segments": 1
+  },
+  {
+   "name": "in00568",
+   "ok": true,
+   "bytes": 9699,
+   "ratio": null,
+   "tokens": 2805,
+   "coded_tokens": 1924,
+   "segments": 1
+  },
+  {
+   "name": "in00569",
+   "ok": true,
+   "bytes": 11207,
+   "ratio": null,
+   "tokens": 3210,
+   "coded_tokens": 2023,
+   "segments": 1
+  },
+  {
+   "name": "in00570",
+   "ok": true,
+   "bytes": 45302,
+   "ratio": null,
+   "tokens": 17122,
+   "coded_tokens": 11237,
+   "segments": 1
+  },
+  {
+   "name": "in00571",
+   "ok": true,
+   "bytes": 20732,
+   "ratio": null,
+   "tokens": 6359,
+   "coded_tokens": 4421,
+   "segments": 1
+  },
+  {
+   "name": "in00572",
+   "ok": true,
+   "bytes": 15562,
+   "ratio": null,
+   "tokens": 4447,
+   "coded_tokens": 3000,
+   "segments": 1
+  },
+  {
+   "name": "in00573",
+   "ok": true,
+   "bytes": 20820,
+   "ratio": null,
+   "tokens": 5848,
+   "coded_tokens": 3685,
+   "segments": 1
+  },
+  {
+   "name": "in00574",
+   "ok": true,
+   "bytes": 9954,
+   "ratio": null,
+   "tokens": 2595,
+   "coded_tokens": 1530,
+   "segments": 1
+  },
+  {
+   "name": "in00575",
+   "ok": true,
+   "bytes": 16996,
+   "ratio": null,
+   "tokens": 4841,
+   "coded_tokens": 3972,
+   "segments": 1
+  },
+  {
+   "name": "in00576",
+   "ok": true,
+   "bytes": 37964,
+   "ratio": null,
+   "tokens": 11830,
+   "coded_tokens": 5310,
+   "segments": 1
+  },
+  {
+   "name": "in00577",
+   "ok": true,
+   "bytes": 13610,
+   "ratio": null,
+   "tokens": 3734,
+   "coded_tokens": 2747,
+   "segments": 1
+  },
+  {
+   "name": "in00578",
+   "ok": true,
+   "bytes": 14006,
+   "ratio": null,
+   "tokens": 4104,
+   "coded_tokens": 2838,
+   "segments": 1
+  },
+  {
+   "name": "in00579",
+   "ok": true,
+   "bytes": 21572,
+   "ratio": null,
+   "tokens": 6596,
+   "coded_tokens": 5734,
+   "segments": 1
+  },
+  {
+   "name": "in00580",
+   "ok": true,
+   "bytes": 56780,
+   "ratio": null,
+   "tokens": 15162,
+   "coded_tokens": 10588,
+   "segments": 1
+  },
+  {
+   "name": "in00581",
+   "ok": true,
+   "bytes": 37003,
+   "ratio": null,
+   "tokens": 8788,
+   "coded_tokens": 6856,
+   "segments": 1
+  },
+  {
+   "name": "in00582",
+   "ok": true,
+   "bytes": 15617,
+   "ratio": null,
+   "tokens": 4898,
+   "coded_tokens": 3937,
+   "segments": 1
+  },
+  {
+   "name": "in00583",
+   "ok": true,
+   "bytes": 9343,
+   "ratio": null,
+   "tokens": 2600,
+   "coded_tokens": 1745,
+   "segments": 1
+  },
+  {
+   "name": "in00584",
+   "ok": true,
+   "bytes": 22145,
+   "ratio": null,
+   "tokens": 7081,
+   "coded_tokens": 5569,
+   "segments": 1
+  },
+  {
+   "name": "in00585",
+   "ok": true,
+   "bytes": 49767,
+   "ratio": null,
+   "tokens": 16395,
+   "coded_tokens": 6816,
+   "segments": 1
+  },
+  {
+   "name": "in00586",
+   "ok": true,
+   "bytes": 19739,
+   "ratio": null,
+   "tokens": 6157,
+   "coded_tokens": 3336,
+   "segments": 1
+  },
+  {
+   "name": "in00587",
+   "ok": true,
+   "bytes": 7378,
+   "ratio": null,
+   "tokens": 1993,
+   "coded_tokens": 1139,
+   "segments": 1
+  },
+  {
+   "name": "in00588",
+   "ok": true,
+   "bytes": 49201,
+   "ratio": null,
+   "tokens": 14297,
+   "coded_tokens": 11940,
+   "segments": 1
+  },
+  {
+   "name": "in00589",
+   "ok": true,
+   "bytes": 14240,
+   "ratio": null,
+   "tokens": 4082,
+   "coded_tokens": 3059,
+   "segments": 1
+  },
+  {
+   "name": "in00590",
+   "ok": true,
+   "bytes": 14724,
+   "ratio": null,
+   "tokens": 3934,
+   "coded_tokens": 2964,
+   "segments": 1
+  },
+  {
+   "name": "in00591",
+   "ok": true,
+   "bytes": 42173,
+   "ratio": null,
+   "tokens": 12220,
+   "coded_tokens": 4409,
+   "segments": 1
+  },
+  {
+   "name": "in00592",
+   "ok": true,
+   "bytes": 40089,
+   "ratio": null,
+   "tokens": 10504,
+   "coded_tokens": 7394,
+   "segments": 1
+  },
+  {
+   "name": "in00593",
+   "ok": true,
+   "bytes": 109319,
+   "ratio": null,
+   "tokens": 32176,
+   "coded_tokens": 17327,
+   "segments": 1
+  },
+  {
+   "name": "in00594",
+   "ok": true,
+   "bytes": 10732,
+   "ratio": null,
+   "tokens": 2882,
+   "coded_tokens": 2062,
+   "segments": 1
+  },
+  {
+   "name": "in00595",
+   "ok": true,
+   "bytes": 11317,
+   "ratio": null,
+   "tokens": 3116,
+   "coded_tokens": 2294,
+   "segments": 1
+  },
+  {
+   "name": "in00596",
+   "ok": true,
+   "bytes": 19999,
+   "ratio": null,
+   "tokens": 5219,
+   "coded_tokens": 4047,
+   "segments": 1
+  },
+  {
+   "name": "in00597",
+   "ok": true,
+   "bytes": 20258,
+   "ratio": null,
+   "tokens": 5349,
+   "coded_tokens": 4289,
+   "segments": 1
+  },
+  {
+   "name": "in00598",
+   "ok": true,
+   "bytes": 13365,
+   "ratio": null,
+   "tokens": 3654,
+   "coded_tokens": 2254,
+   "segments": 1
+  },
+  {
+   "name": "in00599",
+   "ok": true,
+   "bytes": 10695,
+   "ratio": null,
+   "tokens": 2967,
+   "coded_tokens": 2139,
+   "segments": 1
+  },
+  {
+   "name": "in00600",
+   "ok": true,
+   "bytes": 23376,
+   "ratio": null,
+   "tokens": 6386,
+   "coded_tokens": 3732,
+   "segments": 1
+  },
+  {
+   "name": "in00601",
+   "ok": true,
+   "bytes": 30608,
+   "ratio": null,
+   "tokens": 9776,
+   "coded_tokens": 8376,
+   "segments": 1
+  },
+  {
+   "name": "in00602",
+   "ok": true,
+   "bytes": 60928,
+   "ratio": null,
+   "tokens": 19033,
+   "coded_tokens": 10098,
+   "segments": 1
+  },
+  {
+   "name": "in00603",
+   "ok": true,
+   "bytes": 96953,
+   "ratio": null,
+   "tokens": 29382,
+   "coded_tokens": 11933,
+   "segments": 1
+  },
+  {
+   "name": "in00604",
+   "ok": true,
+   "bytes": 18812,
+   "ratio": null,
+   "tokens": 5655,
+   "coded_tokens": 4447,
+   "segments": 1
+  },
+  {
+   "name": "in00605",
+   "ok": true,
+   "bytes": 15375,
+   "ratio": null,
+   "tokens": 4395,
+   "coded_tokens": 3494,
+   "segments": 1
+  },
+  {
+   "name": "in00606",
+   "ok": true,
+   "bytes": 35636,
+   "ratio": null,
+   "tokens": 10490,
+   "coded_tokens": 8718,
+   "segments": 1
+  },
+  {
+   "name": "in00607",
+   "ok": true,
+   "bytes": 37553,
+   "ratio": null,
+   "tokens": 10314,
+   "coded_tokens": 9239,
+   "segments": 1
+  },
+  {
+   "name": "in00608",
+   "ok": true,
+   "bytes": 12136,
+   "ratio": null,
+   "tokens": 3403,
+   "coded_tokens": 2531,
+   "segments": 1
+  },
+  {
+   "name": "in00609",
+   "ok": true,
+   "bytes": 71783,
+   "ratio": null,
+   "tokens": 22242,
+   "coded_tokens": 8642,
+   "segments": 1
+  },
+  {
+   "name": "in00610",
+   "ok": true,
+   "bytes": 47770,
+   "ratio": null,
+   "tokens": 12988,
+   "coded_tokens": 8665,
+   "segments": 1
+  },
+  {
+   "name": "in00611",
+   "ok": true,
+   "bytes": 15427,
+   "ratio": null,
+   "tokens": 4474,
+   "coded_tokens": 3474,
+   "segments": 1
+  },
+  {
+   "name": "in00612",
+   "ok": true,
+   "bytes": 16472,
+   "ratio": null,
+   "tokens": 5089,
+   "coded_tokens": 4187,
+   "segments": 1
+  },
+  {
+   "name": "in00613",
+   "ok": true,
+   "bytes": 11214,
+   "ratio": null,
+   "tokens": 2928,
+   "coded_tokens": 2121,
+   "segments": 1
+  },
+  {
+   "name": "in00614",
+   "ok": true,
+   "bytes": 50253,
+   "ratio": null,
+   "tokens": 15466,
+   "coded_tokens": 8459,
+   "segments": 1
+  },
+  {
+   "name": "in00615",
+   "ok": true,
+   "bytes": 13543,
+   "ratio": null,
+   "tokens": 3859,
+   "coded_tokens": 2926,
+   "segments": 1
+  },
+  {
+   "name": "in00616",
+   "ok": true,
+   "bytes": 13514,
+   "ratio": null,
+   "tokens": 4088,
+   "coded_tokens": 2923,
+   "segments": 1
+  },
+  {
+   "name": "in00617",
+   "ok": true,
+   "bytes": 18033,
+   "ratio": null,
+   "tokens": 5140,
+   "coded_tokens": 4128,
+   "segments": 1
+  },
+  {
+   "name": "in00618",
+   "ok": true,
+   "bytes": 8257,
+   "ratio": null,
+   "tokens": 2157,
+   "coded_tokens": 1338,
+   "segments": 1
+  },
+  {
+   "name": "in00619",
+   "ok": true,
+   "bytes": 17692,
+   "ratio": null,
+   "tokens": 5303,
+   "coded_tokens": 3538,
+   "segments": 1
+  },
+  {
+   "name": "in00620",
+   "ok": true,
+   "bytes": 7841,
+   "ratio": null,
+   "tokens": 2065,
+   "coded_tokens": 1049,
+   "segments": 1
+  },
+  {
+   "name": "in00621",
+   "ok": true,
+   "bytes": 14363,
+   "ratio": null,
+   "tokens": 4213,
+   "coded_tokens": 2751,
+   "segments": 1
+  },
+  {
+   "name": "in00622",
+   "ok": true,
+   "bytes": 31175,
+   "ratio": null,
+   "tokens": 9443,
+   "coded_tokens": 5886,
+   "segments": 1
+  },
+  {
+   "name": "in00623",
+   "ok": true,
+   "bytes": 18557,
+   "ratio": null,
+   "tokens": 6224,
+   "coded_tokens": 3742,
+   "segments": 1
+  },
+  {
+   "name": "in00624",
+   "ok": true,
+   "bytes": 10812,
+   "ratio": null,
+   "tokens": 2786,
+   "coded_tokens": 1923,
+   "segments": 1
+  },
+  {
+   "name": "in00625",
+   "ok": true,
+   "bytes": 86203,
+   "ratio": null,
+   "tokens": 24060,
+   "coded_tokens": 8217,
+   "segments": 1
+  }
+ ]
+}

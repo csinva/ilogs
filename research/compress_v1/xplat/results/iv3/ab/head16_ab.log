@@ -1,0 +1,33 @@
+== v3 final rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.4 s)
+== k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 46.4 s)
+== v2 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.6 s)
+== v2 lockstep
+IV2_METAL_OK
+== HEAD16=0 rep 1
+1 {'ms': 6.8, 'tok_s': 147.0}
+4 {'ms': 7.41, 'tok_s': 539.7}
+16 {'ms': 11.68, 'tok_s': 1369.5}
+64 {'ms': 21.09, 'tok_s': 3034.2}
+256 {'ms': 57.2, 'tok_s': 4475.4}
+== HEAD16=1 rep 1
+1 {'ms': 6.48, 'tok_s': 154.2}
+4 {'ms': 6.89, 'tok_s': 580.6}
+16 {'ms': 9.76, 'tok_s': 1638.8}
+64 {'ms': 18.81, 'tok_s': 3401.7}
+256 {'ms': 52.03, 'tok_s': 4920.3}
+== HEAD16=0 rep 2
+1 {'ms': 6.8, 'tok_s': 147.0}
+4 {'ms': 7.37, 'tok_s': 542.7}
+16 {'ms': 11.7, 'tok_s': 1368.0}
+64 {'ms': 21.03, 'tok_s': 3043.1}
+256 {'ms': 56.97, 'tok_s': 4493.3}
+== HEAD16=1 rep 2
+1 {'ms': 6.46, 'tok_s': 154.7}
+4 {'ms': 6.97, 'tok_s': 573.9}
+16 {'ms': 9.77, 'tok_s': 1637.5}
+64 {'ms': 18.85, 'tok_s': 3395.6}
+256 {'ms': 52.09, 'tok_s': 4915.0}
+T27_DONE

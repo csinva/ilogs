@@ -1,0 +1,107 @@
+{
+ "version": "ilogs-gpu-v19",
+ "segment": 8192,
+ "files_dir": "/Users/home/ilogs-xplat/macinputs/rate_pairlogs_64",
+ "inputs": 266,
+ "bytes": 67403803,
+ "archive_bytes": 4484827,
+ "ratio": 15.0293,
+ "flags": 203,
+ "archive_sha256": "e3cc297e7a97a5513868c6d4fd88c9575e1c4d71d682acfff9d9c17c3d775a51",
+ "gains_from": null,
+ "gains_blob_sha256": null,
+ "model_load_s": 0.9,
+ "zip_s_mac": 618.2,
+ "zip_gpu_s": 610.44,
+ "tokens": 17102339,
+ "residual": 11825321,
+ "events": 10097049,
+ "coded_tokens": 12654393,
+ "gpu_log": [
+  {
+   "segments": 1431,
+   "tokens": 10477738,
+   "steps": 8192,
+   "rows": 10477738,
+   "s": 474.46
+  },
+  {
+   "segments": 74,
+   "tokens": 314891,
+   "steps": 1789,
+   "rows": 314891,
+   "s": 19.84
+  },
+  {
+   "segments": 61,
+   "tokens": 340729,
+   "steps": 1778,
+   "rows": 340729,
+   "s": 21.84
+  },
+  {
+   "segments": 62,
+   "tokens": 351373,
+   "steps": 1837,
+   "rows": 351373,
+   "s": 22.22
+  },
+  {
+   "segments": 60,
+   "tokens": 361532,
+   "steps": 1899,
+   "rows": 361532,
+   "s": 22.21
+  },
+  {
+   "segments": 58,
+   "tokens": 367464,
+   "steps": 1903,
+   "rows": 367464,
+   "s": 22.83
+  },
+  {
+   "segments": 72,
+   "tokens": 440666,
+   "steps": 1899,
+   "rows": 440666,
+   "s": 27.01
+  }
+ ],
+ "tokens_per_s": 20730.0,
+ "stages": {
+  "hoist_s": 0.181,
+  "fields_s": 1.239,
+  "tokenize_s": 1.138,
+  "parse_s": 0.198,
+  "prep_s": 2.76,
+  "pair_s": 0.19,
+  "copies_s": 0.204,
+  "dp_pass1_s": 474.73,
+  "dp_pass1_gpu_s": 474.49,
+  "dp_prices_s": 0.05,
+  "dp_gate_s": 2.47,
+  "dp_s": 1.26,
+  "dp_select_s": 0.39,
+  "dp_pass2_s": 109.0,
+  "dp_pass2_gpu_s": 108.94,
+  "dp_pass3_s": 27.17,
+  "dp_pass3_gpu_s": 27.01,
+  "dp_cmp_s": 27.23,
+  "dp_total_s": 615.14,
+  "dp_zip_gpu_s": 610.44,
+  "zip_gpu_s": 610.439
+ },
+ "gains_tuned_on_mac": false,
+ "gains_info": null,
+ "gains_log": [],
+ "slots": 384,
+ "rows_per_step": 4,
+ "ilogs_path": "/Users/home/ilogs-xplat/snap_v19/ilogs",
+ "torch": "2.15.0",
+ "wall_s": 619.6,
+ "h100_dir": "/Users/home/ilogs-xplat/intv3/h100eval/v19_s8k_rate_pairlogs_64",
+ "h100_archive_sha256": "e3cc297e7a97a5513868c6d4fd88c9575e1c4d71d682acfff9d9c17c3d775a51",
+ "h100_archive_bytes": 4484827,
+ "zip_identical": true
+}
