@@ -2750,6 +2750,12 @@ kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long*
     const long SAT = 2147483647L;
     device const long* Pd = prm[6] ? (device const long*)acc + row * d : (device const long*)0;   // IV_FUSEDOWN: P by mpp_i8b
 #if defined(NORMI)
+    if (prm[3] == 2 && prm[6] == 2) {          // IV_FUSEDX: mpp_i8b already did x = sat(x + requant(P m, sh))
+        int xi[RI];
+        for (int k = 0; k < RI; k++) xi[k] = (int)xr[tid + 256 * k];
+        norm8s_int(xi, G, prm[4], prm[5], X, X16, rs, rs0, row, tid, sg, ln, red, r3, bc);
+        return;
+    }
     if (prm[3] == 2 && Pd) {
         int xi[RI];
         for (int k = 0; k < RI; k++) {
@@ -2838,11 +2844,25 @@ kernel void mpp_i8(device const int8_t* A [[buffer(0)]], device const int8_t* W 
         }
     }
 }
+inline long g_fshr(long x, long k) { return x >= 0 ? (x >> k) : -((-x + ((1L << k) - 1)) >> k); }
+inline long g_requant(long p, long s) { return s >= 0 ? g_fshr(p + (s > 0 ? (1L << (s - 1)) : 0L), s) : p * (1L << (-s)); }
+inline long g_lclamp(long v, long lo, long hi) { return v < lo ? lo : (v > hi ? hi : v); }
+inline long g_bitlen(long m) { const uint hi = (uint)((ulong)m >> 32), lo = (uint)(ulong)m; return hi ? 64 - (long)clz(hi) : 32 - (long)clz(lo); }
+inline long g_silu_mul1(long g, long u, device const long* sig) {      // = gu_silu's silu_mul (iv2_metal SRC silu_mul1)
+    const long ag = g < 0 ? -g : g;
+    const long idx = min(ag >> 6, 1024L);
+    const long fr = idx >= 1024 ? 0 : (ag & 63);
+    const long s0 = sig[idx];
+    long sgm = s0 + g_fshr((sig[idx + 1] - s0) * fr + 32, 6);
+    if (g < 0) sgm = 65536 - sgm;
+    return g_fshr(g_fshr(g * sgm + (1L << 15), 16) * u + (1L << 11), 12);
+}
 // mpp_i8b (IV_FUSEDOWN): the block-scaled down GEMM fused with its block sum. P[m, n] = sum_c (sum_{k in block c} A[m, k]
 // W[n, k]) << E[m, c] as int64 (blocks of DB = 128 channels, NB = K / DB <= 32 blocks; |P| < 2^21 2^23 NB < 2^49): the same
 // integer res_norm8b forms from the per-block fp32 partials. prm {M, N, K, DB}; grid (ceil(N / MPPTN) * 128, ceil(M / 64), 1)
 kernel void mpp_i8b(device const int8_t* A [[buffer(0)]], device const int8_t* W [[buffer(1)]], device long* P [[buffer(2)]],
-                    device const long* E [[buffer(3)]], device const long* p [[buffer(4)]],
+                    device const long* E [[buffer(3)]], device const long* p [[buffer(4)]], device long* xres [[buffer(5)]],
+                    device const long* mq [[buffer(6)]], device const long* shq [[buffer(7)]],
                     uint3 tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]]) {
     const int M = (int)p[0], N = (int)p[1], K = (int)p[2], DB = (int)p[3], NB = K / DB;
     const int m0 = tg.y * 64, n0 = tg.x * MPPTN, mr = min(64, M - m0), nr = min(MPPTN, N - n0);
@@ -2877,7 +2897,12 @@ kernel void mpp_i8b(device const int8_t* A [[buffer(0)]], device const int8_t* W
         if (cT.is_valid_element(i)) {
             auto ix = cT.get_multidimensional_index(i);
             const int n = n0 + ix[0], m = m0 + ix[1];
-            if (m < M && n < N) P[(long)m * N + n] = acc[i];
+            if (m < M && n < N) {
+                // p[4] (IV_FUSEDX): res_norm8b's residual step here, x = sat(x + requant(P m, sh)) (rs = 1, rs0 = 0; the same
+                // integers as its Pd branch), P not stored
+                if (p[4]) { device long* xp = xres + (long)m * N + n; *xp = g_lclamp(*xp + g_requant(acc[i] * mq[n], shq[n]), -2147483647L, 2147483647L); }
+                else P[(long)m * N + n] = acc[i];
+            }
         }
     }
 }
@@ -2889,19 +2914,6 @@ kernel void mpp_i8b(device const int8_t* A [[buffer(0)]], device const int8_t* W
 // +-127) -> int8 X (the first M F bytes) + fp16 X16 (only when p[5]: FUSEDOWN reads the int8 X alone), e -> E [M, F / DB].
 // No fp32 [R, 2F] partials, no gu_silub pass. Static norms (rs = 1, rs0 = 0) and |m| < 2^31: p m as one 32 x 32 -> 64 multiply
 // (mul + mulhi, the GO32 argument: |p| < K 127^2 < 2^31). prm {M, F, K, DB, ecap, write16}; grid (F / DB * 128, ceil(M / 64), 1), 128 threads
-inline long g_fshr(long x, long k) { return x >= 0 ? (x >> k) : -((-x + ((1L << k) - 1)) >> k); }
-inline long g_requant(long p, long s) { return s >= 0 ? g_fshr(p + (s > 0 ? (1L << (s - 1)) : 0L), s) : p * (1L << (-s)); }
-inline long g_lclamp(long v, long lo, long hi) { return v < lo ? lo : (v > hi ? hi : v); }
-inline long g_bitlen(long m) { const uint hi = (uint)((ulong)m >> 32), lo = (uint)(ulong)m; return hi ? 64 - (long)clz(hi) : 32 - (long)clz(lo); }
-inline long g_silu_mul1(long g, long u, device const long* sig) {      // = gu_silu's silu_mul (iv2_metal SRC silu_mul1)
-    const long ag = g < 0 ? -g : g;
-    const long idx = min(ag >> 6, 1024L);
-    const long fr = idx >= 1024 ? 0 : (ag & 63);
-    const long s0 = sig[idx];
-    long sgm = s0 + g_fshr((sig[idx + 1] - s0) * fr + 32, 6);
-    if (g < 0) sgm = 65536 - sgm;
-    return g_fshr(g_fshr(g * sgm + (1L << 15), 16) * u + (1L << 11), 12);
-}
 kernel void mpp_i8gu(device const int8_t* A [[buffer(0)]], device const int8_t* W [[buffer(1)]], device char* X [[buffer(2)]],
                      device half* X16 [[buffer(3)]], device long* E [[buffer(4)]], device const long* rs_i [[buffer(5)]],
                      device const long* rs0_i [[buffer(6)]], device const long* mq [[buffer(7)]], device const long* shq [[buffer(8)]],
@@ -3111,6 +3123,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+FUSEDX = int(os.environ.get("IV_FUSEDX", "0"))         # FUSEDOWN + NORMI static norm: the residual add in mpp_i8b's epilogue (no int64 P); res_norm8b norm-only
 FUSEO = int(os.environ.get("IV_FUSEO", "0"))           # MPP8 + NORMI static norm: o GEMM (one int32 run) + residual add fused (mpp_i8o); res_norm8 norm-only
 FUSEGU = int(os.environ.get("IV_FUSEGU", "0"))         # MPP8 + block-scaled D8: gate / up GEMM fused with gu_silub (mpp_i8gu: no fp32 [R, 2F] partials)
 FUSEDOWN = int(os.environ.get("IV_FUSEDOWN", "1"))     # MPP8 + block-scaled D8: down GEMM and block sum fused (mpp_i8b -> int64 P)
@@ -3738,8 +3751,11 @@ class IV2Metal:
             if fd:             # IV_FUSEDOWN: one int64 P [R, N] (block sums done in the GEMM), no fp32 partials
                 lin = p["down"]
                 acc = self._buf("Pdown", (R, lin.N), torch.int64)
-                self._mppk.mpp_i8b(D.view(-1).view(torch.int8)[:R * lin.K], self._w8(lin), acc, Eb, prm((R, lin.N, lin.K, self.dblk), dev),
-                                   threads=_mgrid(lin.N, R, 1), group_size=[128, 1, 1])
+                # IV_FUSEDX: the next norm is the int-v3 static norm (res_norm8b mode 2, NORMI): x += requant(P m, sh) in the GEMM
+                fx = bool(FUSEDX and NORMI and not REGN and l < self.L - 1 and st(m.layers[l + 1])[0] and x.is_contiguous())
+                self._mppk.mpp_i8b(D.view(-1).view(torch.int8)[:R * lin.K], self._w8(lin), acc, Eb, prm((R, lin.N, lin.K, self.dblk, int(fx)), dev),
+                                   x, lin.m, lin.sh, threads=_mgrid(lin.N, R, 1), group_size=[128, 1, 1])
+                fd = 2 if fx else 1
                 kc = lin.K // self.dblk
             else:
                 acc, kc = self._gemm(p["down"], D, R, "adown", self.dblk)
