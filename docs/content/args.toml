@@ -153,6 +153,6 @@ note = "The internal name of the default model. You never need it: pass `\"defau
 [env.ILOGS_HOME]
 note = "Directory of a model bundle (default `~/.cache/ilogs`). If set, ilogs loads weights from it and never downloads. Write a bundle on a machine that has the weights with `python -m ilogs.bundle`. Archives are byte-identical either way."
 [env.ILOGS_GPU_GB]
-note = "Cap, in GB, on one process's KV cache on the GPU. Lower it to run several ilogs processes on one GPU (each needs about 8 GB). Archives are byte-identical; smaller values are slower."
+note = "Cap, in GB, on one process's KV cache on the GPU. Default 40. Lower it to run several ilogs processes on one GPU. Archives are byte-identical; smaller values are slower."
 [env.ILOGS_RESEARCH]
 note = "Set to `1` to allow research coders and research flags (`ILOGS_*` variables that change archive bytes). Without it, ilogs refuses them, so normal installs never write archives other installs cannot read."

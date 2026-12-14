@@ -72,8 +72,8 @@ for f in glob.glob("logs/*.log"):
 Use the `spawn` start method (or import and call ilogs only inside the workers): CUDA cannot be shared across `fork`, and
 ilogs raises an error if a model loaded in the parent is used in a forked child.
 
-Each process needs about 8 GB of GPU memory. Cap each one with `ILOGS_GPU_GB` before importing ilogs; the archives do not
-change:
+Each process needs 12 GB of free GPU memory when it starts, then takes part of the free memory for its KV cache. To fit
+more processes, cap each one with `ILOGS_GPU_GB` before importing ilogs; the archives do not change:
 
 ```python
 import os

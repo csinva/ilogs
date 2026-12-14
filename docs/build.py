@@ -286,12 +286,12 @@ TEMPLATE = """<!doctype html>
 <img src="assets/logo.svg" alt="ilogs"></picture><span>docs</span></a><nav>{nav}</nav>
 <span class="ver">ilogs {version} · <a href="https://github.com/voyage-ai/ilogs">GitHub</a></span></header>
 <div class="layout"><aside class="side"><ul>{toc}</ul></aside><main>{body}</main></div>
-<footer>Generated from the ilogs source by <code>docs/build.py</code>.</footer>
+<footer>ilogs {version} · Apache 2.0 · <a href="https://github.com/voyage-ai/ilogs">github.com/voyage-ai/ilogs</a></footer>
 <script>
 document.querySelectorAll("pre").forEach(function (pre) {{
   if (pre.closest(".sig") || pre.closest("details.doc")) return;
   var b = document.createElement("button"); b.className = "copy"; b.textContent = "copy";
-  b.onclick = function () {{ navigator.clipboard.writeText(pre.innerText.replace(/\\s+$/, "")); b.textContent = "copied";
+  b.onclick = function () {{ navigator.clipboard.writeText((pre.querySelector("code") || pre).innerText.replace(/\\s+$/, "")); b.textContent = "copied";
     setTimeout(function () {{ b.textContent = "copy"; }}, 1200); }};
   pre.style.position = "relative"; pre.appendChild(b);
 }});

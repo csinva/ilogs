@@ -72,12 +72,12 @@ ilogs<span class="w"> </span>--doctor<span class="w">                    </span>
 Drawn on stderr only when it is a terminal and a job runs for more than a second. It shows the share done, the bytes
 and the estimated time left, measured from the first coded byte (model loading excluded). `-q` turns it off.
 </details></main></div>
-<footer>Generated from the ilogs source by <code>docs/build.py</code>.</footer>
+<footer>ilogs 0.1.0rc1 · Apache 2.0 · <a href="https://github.com/voyage-ai/ilogs">github.com/voyage-ai/ilogs</a></footer>
 <script>
 document.querySelectorAll("pre").forEach(function (pre) {
   if (pre.closest(".sig") || pre.closest("details.doc")) return;
   var b = document.createElement("button"); b.className = "copy"; b.textContent = "copy";
-  b.onclick = function () { navigator.clipboard.writeText(pre.innerText.replace(/\s+$/, "")); b.textContent = "copied";
+  b.onclick = function () { navigator.clipboard.writeText((pre.querySelector("code") || pre).innerText.replace(/\s+$/, "")); b.textContent = "copied";
     setTimeout(function () { b.textContent = "copy"; }, 1200); };
   pre.style.position = "relative"; pre.appendChild(b);
 });
