@@ -572,7 +572,7 @@ def _read_v2(coder, blob):
     if blob[:4] != AMAGIC or blob[4] not in (VERSION, VERSION + 1, VERSION + 2) or blob[5:13] != coder.fp:
         raise ValueError("not a GB archive of this coder")
     pos = 13
-    present, marker = None, None
+    marker = None
     fl = blob[pos]; pos += 1
     if fl & ~255:
         raise ValueError(f"unknown GB archive flags {fl}")

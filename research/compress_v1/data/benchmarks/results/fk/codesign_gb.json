@@ -1,0 +1,121 @@
+{
+  "job": "2676788",
+  "version": "ilogs-gpu-v18.5-short-window-model",
+  "input": {
+    "split": "gb",
+    "sources": {
+      "hermes_traces": {
+        "bytes": 250000000,
+        "documents": 3094
+      },
+      "bcp_search": {
+        "bytes": 250000000,
+        "documents": 779
+      },
+      "swe_chat": {
+        "bytes": 250000000,
+        "documents": 636
+      },
+      "fineweb_edu": {
+        "bytes": 250000000,
+        "documents": 53314
+      }
+    },
+    "bytes": 1000000000,
+    "documents": 57823,
+    "sha": "3addb17cf7ec648328006dd3ce34e2a7d558c0a8052ac1c35631cfdabebecec8"
+  },
+  "ranks": {
+    "512": [
+      5,
+      7,
+      3,
+      6,
+      2,
+      1,
+      0,
+      4
+    ],
+    "1024": [
+      4,
+      6,
+      7,
+      5,
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  "arms": {
+    "native": {
+      "zip_s": 558.0069915539934,
+      "load_s": 1.9131376070145052,
+      "bytes": 59749740,
+      "ratio": 16.73647450181373,
+      "sha256": "43205e87948e041e767b2afb1c1d62edf9afb4da7de595420fff0372eb167711",
+      "body": {
+        "hermes_traces": 2461108,
+        "bcp_search": 11475993,
+        "swe_chat": 13296952,
+        "fineweb_edu": 28904605
+      },
+      "zip_stats": {
+        "zip_gpu_s": 345.87191438674927,
+        "gains_s": 88.89378929138184,
+        "gains_bytes": 38021,
+        "events": 104579744,
+        "hdr_bytes": 3611082,
+        "prep_s": 187.76
+      },
+      "unzip_s": 589.212281287997,
+      "exact": true,
+      "decode": {
+        "unzip_steps": 39552,
+        "slot_steps": 90320602,
+        "steady_s": 562.795,
+        "steady_tokens": 103180757,
+        "accepted_per_step": 0.1579,
+        "unzip_gpu_s": 578.2715013027191,
+        "drain_s": 15.21,
+        "capture_s": 0.51,
+        "cap_slots": 2449
+      }
+    },
+    "learned4": {
+      "zip_s": 523.8514486850181,
+      "load_s": 1.9920591219852213,
+      "bytes": 60036287,
+      "ratio": 16.65659303680789,
+      "sha256": "9e79d2f97d0ff14950a59af9e8e3057bf53f288852687be6bf7efdfd7c02622b",
+      "body": {
+        "hermes_traces": 2489936,
+        "bcp_search": 11559408,
+        "swe_chat": 13367218,
+        "fineweb_edu": 29008396
+      },
+      "zip_stats": {
+        "zip_gpu_s": 339.73153424263,
+        "gains_s": 87.78574347496033,
+        "gains_bytes": 38268,
+        "events": 104579744,
+        "hdr_bytes": 3611329,
+        "prep_s": 163.67
+      },
+      "unzip_s": 529.2389930889767,
+      "exact": true,
+      "decode": {
+        "unzip_steps": 39552,
+        "slot_steps": 90332677,
+        "steady_s": 503.534,
+        "steady_tokens": 103168440,
+        "accepted_per_step": 0.1578,
+        "unzip_gpu_s": 518.3243281841278,
+        "drain_s": 14.45,
+        "capture_s": 0.57,
+        "cap_slots": 2449
+      }
+    }
+  },
+  "complete": true
+}

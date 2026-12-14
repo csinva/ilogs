@@ -1,0 +1,148 @@
+{
+  "split": "dev",
+  "manifest_sha": "277b3dd453c73f042b2b00672d602059ee714d282644ac2754609e62ff283778",
+  "frozen_sha": "7337ba17c1f4dae13c3ddcee5a6826356d0e5b64d3a3842a477942d72a746c17",
+  "job": "2675818",
+  "hardware": "NVIDIA H100 80GB HBM3",
+  "original_bytes": 9689200,
+  "documents": 793,
+  "events": 1420668,
+  "segments": 983,
+  "base_bytes": 708315,
+  "base_zip_s": 81.82566648500506,
+  "discover_s": 0.7673440939979628,
+  "threshold": 16,
+  "trials": [
+    {
+      "omit": 1,
+      "threshold": 0,
+      "commands": 7046,
+      "side_bytes": 7462,
+      "old_payload_bytes_removed": 537,
+      "bytes": 715240,
+      "finish_s": 0.06456563499523327
+    },
+    {
+      "omit": 4,
+      "threshold": 0,
+      "commands": 7046,
+      "side_bytes": 7462,
+      "old_payload_bytes_removed": 913,
+      "bytes": 714864,
+      "finish_s": 0.06259030499495566
+    },
+    {
+      "omit": 1,
+      "threshold": 4,
+      "commands": 586,
+      "side_bytes": 1122,
+      "old_payload_bytes_removed": 282,
+      "bytes": 709155,
+      "finish_s": 0.056032599008176476
+    },
+    {
+      "omit": 4,
+      "threshold": 4,
+      "commands": 586,
+      "side_bytes": 1122,
+      "old_payload_bytes_removed": 467,
+      "bytes": 708970,
+      "finish_s": 0.05577939801150933
+    },
+    {
+      "omit": 1,
+      "threshold": 8,
+      "commands": 117,
+      "side_bytes": 287,
+      "old_payload_bytes_removed": 89,
+      "bytes": 708513,
+      "finish_s": 0.055327867972664535
+    },
+    {
+      "omit": 4,
+      "threshold": 8,
+      "commands": 117,
+      "side_bytes": 287,
+      "old_payload_bytes_removed": 159,
+      "bytes": 708443,
+      "finish_s": 0.055389346031006426
+    },
+    {
+      "omit": 1,
+      "threshold": 12,
+      "commands": 30,
+      "side_bytes": 101,
+      "old_payload_bytes_removed": 32,
+      "bytes": 708384,
+      "finish_s": 0.055111612018663436
+    },
+    {
+      "omit": 4,
+      "threshold": 12,
+      "commands": 30,
+      "side_bytes": 101,
+      "old_payload_bytes_removed": 61,
+      "bytes": 708355,
+      "finish_s": 0.05548156797885895
+    },
+    {
+      "omit": 1,
+      "threshold": 16,
+      "commands": 7,
+      "side_bytes": 42,
+      "old_payload_bytes_removed": 10,
+      "bytes": 708347,
+      "finish_s": 0.05489067896269262
+    },
+    {
+      "omit": 4,
+      "threshold": 16,
+      "commands": 7,
+      "side_bytes": 42,
+      "old_payload_bytes_removed": 20,
+      "bytes": 708337,
+      "finish_s": 0.05513562302803621
+    }
+  ],
+  "decode": [
+    {
+      "omit": 0,
+      "unzip_s": 14.481663283018861,
+      "ratio": 13.679224638755356,
+      "exact": true,
+      "sha": "bbecf5dcf042a1ea3e4bfe4b62c8091b64d5e228277f321f4505b48e74891654",
+      "steps": 3968,
+      "steady_s": 0.0,
+      "steady_events": 0,
+      "drain_s": 13.41,
+      "accepted": 0.3845,
+      "slots": 2007
+    },
+    {
+      "omit": 1,
+      "unzip_s": 20.295656461967155,
+      "ratio": 13.678606671588925,
+      "exact": true,
+      "sha": "33c9e69c126e7980ee8617daef866e1a816221016244bfe591bbbf963e7c22ce",
+      "steps": 3968,
+      "steady_s": 0.0,
+      "steady_events": 0,
+      "drain_s": 19.2,
+      "accepted": 0.3842,
+      "slots": 2007
+    },
+    {
+      "omit": 4,
+      "unzip_s": 16.835106656013522,
+      "ratio": 13.678799780330548,
+      "exact": true,
+      "sha": "f72850d312c794ea10864212b30f6a90713c75b83c7f002c5010bb4ddc8fc959",
+      "steps": 3968,
+      "steady_s": 0.0,
+      "steady_events": 0,
+      "drain_s": 15.74,
+      "accepted": 0.3845,
+      "slots": 2007
+    }
+  ]
+}

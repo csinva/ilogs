@@ -59,15 +59,9 @@ Conventions that engine_int.py / engine_int_attn.py did not fix and that this fi
   - Shifts of negative numbers are arithmetic (floor), divisions are of non-negative by positive only.
   - The head and the CDF are those of ilogs-int-v1 (12-bit normalized hidden state, int16 head rows, table CDF).
 """
-import argparse
 import hashlib
 import json
-import math
-import os
-import time
-from pathlib import Path
 
-import numpy as np
 import torch
 
 I64, F64 = torch.int64, torch.float64

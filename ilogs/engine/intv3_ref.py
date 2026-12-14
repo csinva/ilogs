@@ -127,18 +127,15 @@ The source side, model_int8.safetensors written by qwen3.merge_and_save under a 
    and says so in meta["embedding"].
 """
 from ilogs import _research  # research options only (ilogs/_research.py)
-import argparse
-import hashlib
 import json
-import math
 import os
-import time
 from pathlib import Path
 
 import numpy as np
 import torch
 
-from ilogs.engine.intv2_ref import DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, HD, HK, I64, OSH, POLY, QMAX, SAT, TOTAL, TQ, WINDOW_RULE, IntV2, Lin, bitlen, file_sha256, isqrt, l2n, mm, req8, requant, rowscale, sha
+from ilogs.engine.intv2_ref import F64, FRES, H, HD, HK, I64, OSH, POLY, QMAX, SAT, TQ, WINDOW_RULE, IntV2, Lin, bitlen, isqrt, l2n, req8, requant, rowscale, sha
+from ilogs.engine.intv2_ref import file_sha256  # noqa: F401  (re-exported: research scripts call intv3_ref.file_sha256)
 
 FORMAT = "ilogs-int-v3"
 MAXPOS = 131072  # RoPE table rows (v2: 32,768): segments up to 128K tokens need no format change

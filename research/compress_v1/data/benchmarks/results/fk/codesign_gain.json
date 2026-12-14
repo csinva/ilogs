@@ -1,0 +1,54 @@
+{
+  "input": {
+    "bytes": 96000000,
+    "sources": {
+      "hermes_traces": 279,
+      "bcp_search": 69,
+      "swe_chat": 54,
+      "fineweb_edu": 5483
+    },
+    "sha256": "9e5dd4c7244b000f5b0de6f316b9074349263a521eb9d7a1b0d332d779578953"
+  },
+  "train_sha": "c5bcd298ace2889e88e8623c23b0fdf967ba006a62127885da77eaf64b069d4f",
+  "train_bytes": 8000000,
+  "job": "2676738",
+  "arms": {
+    "native": {
+      "fit_s": 65.34326293799677,
+      "segments": 297,
+      "gains_bytes": 32623,
+      "gains_sha256": "cd38776cc55bcf37f135968c79349f730524ff955eda15d9a9dfe00b5bf31022",
+      "training_bits": [
+        2.688
+      ],
+      "zip_s": 61.481537262996426,
+      "unzip_s": 71.41682096099248,
+      "bytes": 7734739,
+      "ratio": 12.411537092589679,
+      "exact": true,
+      "sha256": "dae1fa04b6ea37a2d28805fc16f6b8ae07f07b3a51e82818722fb8698dee08ca",
+      "steps": 6960,
+      "steady_tokens": 11403409,
+      "steady_s": 59.602
+    },
+    "locals": {
+      "fit_s": 48.38328692500363,
+      "segments": 297,
+      "gains_bytes": 32826,
+      "gains_sha256": "b61236378e0a2e1222609382b6e84f8829deaa5447b4ce12424c64b0c43a8064",
+      "training_bits": [
+        2.6984
+      ],
+      "zip_s": 58.52397879800992,
+      "unzip_s": 68.77199355800985,
+      "bytes": 7747323,
+      "ratio": 12.391376995640947,
+      "exact": true,
+      "sha256": "0bcc719831880028e0b867eda18a497fb8958168d31587f875ebb21006503701",
+      "steps": 6960,
+      "steady_tokens": 11406935,
+      "steady_s": 57.159
+    }
+  },
+  "complete": true
+}

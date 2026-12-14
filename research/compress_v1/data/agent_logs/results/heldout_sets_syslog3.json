@@ -1,0 +1,277 @@
+{
+ "params": {
+  "seed": 0,
+  "min_tokens": 2000,
+  "max_bytes": 256000,
+  "boilerplate_sessions": 20,
+  "window": 32,
+  "sample": 16,
+  "budget_minified_tokens": {
+   "heldout_agent": 1800000,
+   "heldout_syslog": 1600000,
+   "fineweb_val": 1000000
+  },
+  "pipeline": "corpus minify, hoist 64, dedup 48/192, S 8192, uniform cuts",
+  "overlap_rule": "dropped: text sha1 in training; any 32-token window shared with a report 01 eval file (file sets: other than the held-out files themselves); or >= 1% (and >= 2) of the doc's sampled windows are rare training windows (in <= 20 training sessions)"
+ },
+ "split": {
+  "agent_heldout": [
+   "openhands_feedback",
+   "ranga_codex",
+   "yasha_cc",
+   "swe_smith",
+   "toucan",
+   "tau2_results",
+   "betterwright",
+   "harvey_glm",
+   "swarmworld",
+   "distdebug",
+   "tales_cc",
+   "researcharena"
+  ],
+  "agent_train": [],
+  "syslog_heldout": [
+   "cowrie_honeypot",
+   "ctu_honey_llm",
+   "otrf_security",
+   "attackmate_robotdog",
+   "elastic_examples_logs",
+   "logdx_ci",
+   "nezha_rca",
+   "clp_postgresql",
+   "clp_hive"
+  ],
+  "syslog_train": [
+   "clp_elasticsearch",
+   "clp_cockroachdb",
+   "clp_spark_events",
+   "anomod",
+   "rcaeval",
+   "trainticket_anomalies",
+   "lo2v2_logs",
+   "otel_demo",
+   "logchunks",
+   "edr_telemetry",
+   "webserver_logs_id",
+   "azure_sentinel_samples",
+   "freellms_honeypot"
+  ],
+  "eval_only_files": {
+   "heldout_code": "/data20/chandan.singh/data/heldout/code_*.py.txt",
+   "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl",
+   "heldout_code2": "/data20/chandan.singh/data/heldout/code2_*.txt"
+  },
+  "note": "split by source; the train lists are the only tokenizer-only sources a training mix may use"
+ },
+ "sets": {
+  "syslog_cowrie_honeypot": {
+   "root": "tokens/qwen3_min_tokonly",
+   "sources": [
+    "cowrie_honeypot"
+   ],
+   "docs": [
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 2,
+     "sha1": -37872901687095059,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 915,
+     "sha1": 6026775840876223725,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 1234,
+     "sha1": -4831112930675164215,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 892,
+     "sha1": 3319629308861414736,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 728,
+     "sha1": -1502280121406256692,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 1221,
+     "sha1": 9105020245759719338,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 4,
+     "sha1": -422410964607358883,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 86,
+     "sha1": -6456078150392329074,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 894,
+     "sha1": -1931281773209347402,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 802,
+     "sha1": -5212124327750751951,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 212,
+     "sha1": -451218386756216338,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 1876,
+     "sha1": -4011739171778331618,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 395,
+     "sha1": 5799954361481953473,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 2003,
+     "sha1": -3793508383733239050,
+     "max_bytes": 256000
+    },
+    {
+     "source": "cowrie_honeypot",
+     "shard": "part-00000",
+     "row": 3,
+     "sha1": -4272919054357502792,
+     "max_bytes": 256000
+    }
+   ],
+   "note": "subset of heldout_syslog: template overlap with new training sources (pkgforge_logs, witfoo_syslog)"
+  },
+  "syslog_otrf_security": {
+   "root": "tokens/qwen3_min_tokonly",
+   "sources": [
+    "otrf_security"
+   ],
+   "docs": [
+    {
+     "source": "otrf_security",
+     "shard": "part-00008",
+     "row": 7,
+     "sha1": -4667983395457245720,
+     "max_bytes": 256000
+    },
+    {
+     "source": "otrf_security",
+     "shard": "part-00004",
+     "row": 72,
+     "sha1": 3691767784957899158,
+     "max_bytes": 256000
+    },
+    {
+     "source": "otrf_security",
+     "shard": "part-00008",
+     "row": 4,
+     "sha1": 190820467463461793,
+     "max_bytes": 256000
+    },
+    {
+     "source": "otrf_security",
+     "shard": "part-00002",
+     "row": 10,
+     "sha1": 5351836253582407430,
+     "max_bytes": 256000
+    },
+    {
+     "source": "otrf_security",
+     "shard": "part-00004",
+     "row": 69,
+     "sha1": -3454445373030482171,
+     "max_bytes": 256000
+    },
+    {
+     "source": "otrf_security",
+     "shard": "part-00001",
+     "row": 12,
+     "sha1": -1726986016793860895,
+     "max_bytes": 256000
+    }
+   ],
+   "note": "subset of heldout_syslog: template overlap with new training sources (pkgforge_logs, witfoo_syslog)"
+  },
+  "syslog_logdx_ci": {
+   "root": "tokens/qwen3_min_tokonly",
+   "sources": [
+    "logdx_ci"
+   ],
+   "docs": [
+    {
+     "source": "logdx_ci",
+     "shard": "part-00000",
+     "row": 181,
+     "sha1": -8173000425582899539,
+     "max_bytes": 256000
+    },
+    {
+     "source": "logdx_ci",
+     "shard": "part-00000",
+     "row": 64,
+     "sha1": -596295439616280149,
+     "max_bytes": 256000
+    },
+    {
+     "source": "logdx_ci",
+     "shard": "part-00000",
+     "row": 40,
+     "sha1": 6710336662163651564,
+     "max_bytes": 256000
+    },
+    {
+     "source": "logdx_ci",
+     "shard": "part-00000",
+     "row": 35,
+     "sha1": -775448495727322180,
+     "max_bytes": 256000
+    },
+    {
+     "source": "logdx_ci",
+     "shard": "part-00000",
+     "row": 128,
+     "sha1": -3719129235561044262,
+     "max_bytes": 256000
+    }
+   ],
+   "note": "subset of heldout_syslog: template overlap with new training sources (pkgforge_logs, witfoo_syslog)"
+  }
+ }
+}

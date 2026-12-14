@@ -1,0 +1,13 @@
+{
+  "chosen_threshold": 16,
+  "thresholds_considered": [
+    0,
+    4,
+    8,
+    12,
+    16
+  ],
+  "rule": "runner-up followed by three known events; min distance 16; local window 256; space commands by 16",
+  "dev_manifest_sha": "277b3dd453c73f042b2b00672d602059ee714d282644ac2754609e62ff283778",
+  "selection": "most commands at no archive growth, else smallest"
+}

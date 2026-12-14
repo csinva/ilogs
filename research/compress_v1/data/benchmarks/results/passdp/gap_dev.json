@@ -1,0 +1,56 @@
+{
+  "input_sha": "c5bcd298ace2889e88e8623c23b0fdf967ba006a62127885da77eaf64b069d4f",
+  "bytes": 24000000,
+  "tokens": 6535081,
+  "residual": 3769443,
+  "eligible": 7736,
+  "eligible_tokens": 381064,
+  "copies": 15734,
+  "arms": {
+    "exact": {
+      "selected": 361,
+      "tokens": 5483,
+      "edited_spans": 0,
+      "bytes": 522,
+      "exact": true,
+      "modes": [
+        7375,
+        99,
+        32,
+        0,
+        33,
+        144,
+        53,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "one_edit": {
+      "selected": 596,
+      "tokens": 10316,
+      "edited_spans": 235,
+      "bytes": 1279,
+      "exact": true,
+      "modes": [
+        7140,
+        99,
+        32,
+        0,
+        33,
+        144,
+        53,
+        45,
+        9,
+        23,
+        48,
+        107,
+        3
+      ]
+    }
+  },
+  "cpu_wall_s": 14.774969961988972
+}

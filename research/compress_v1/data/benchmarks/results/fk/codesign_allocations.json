@@ -1,0 +1,122 @@
+{
+  "jobs": [
+    {
+      "job": "2676725",
+      "study": "window comparison and profile",
+      "seconds": 817,
+      "state": "COMPLETED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-11"
+    },
+    {
+      "job": "2676727",
+      "study": "memory selector, failed first attempt",
+      "seconds": 64,
+      "state": "FAILED",
+      "cpus": 12,
+      "resources": "billing=12,cpu=12,node=1",
+      "host": "voyage-gpu-11"
+    },
+    {
+      "job": "2676730",
+      "study": "memory selector",
+      "seconds": 82,
+      "state": "COMPLETED",
+      "cpus": 12,
+      "resources": "billing=12,cpu=12,node=1",
+      "host": "voyage-gpu-21"
+    },
+    {
+      "job": "2676738",
+      "study": "matched gain fit",
+      "seconds": 392,
+      "state": "COMPLETED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-21"
+    },
+    {
+      "job": "2676747",
+      "study": "head ranking and block routing",
+      "seconds": 102,
+      "state": "COMPLETED",
+      "cpus": 12,
+      "resources": "billing=12,cpu=12,node=1",
+      "host": "voyage-gpu-24"
+    },
+    {
+      "job": "2676755",
+      "study": "7-bit attention",
+      "seconds": 439,
+      "state": "COMPLETED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-6"
+    },
+    {
+      "job": "2676758",
+      "study": "integer head split",
+      "seconds": 429,
+      "state": "COMPLETED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-24"
+    },
+    {
+      "job": "2676763",
+      "study": "single-launch zip",
+      "seconds": 378,
+      "state": "COMPLETED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-11"
+    },
+    {
+      "job": "2676767",
+      "study": "first GB run, candidate complete and native initialization exhausted GPU memory",
+      "seconds": 1102,
+      "state": "FAILED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-6"
+    },
+    {
+      "job": "2676774",
+      "study": "integer output-projection fit",
+      "seconds": 273,
+      "state": "COMPLETED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-6"
+    },
+    {
+      "job": "2676788",
+      "study": "head split and v18.5 on 1 GB, separate processes",
+      "seconds": 2232,
+      "state": "COMPLETED",
+      "cpus": 16,
+      "resources": "billing=16,cpu=16,node=1",
+      "host": "voyage-gpu-6"
+    }
+  ],
+  "checkout_at_report_build": "2a6d3e076252e992508df3b753c82a2f24eec687",
+  "sha256_at_report_build": {
+    "data/benchmarks/codesign_gain.py": "6e5f828cfe6959292748113d550d0ce1bb4a928fa015b3ef9a2b500c0e1ec13f",
+    "data/benchmarks/codesign_gb.py": "5da65888e05bb046e87be3e4b24fd25454289d4ca5a38693c559ab9138e89565",
+    "data/benchmarks/codesign_head_zip.py": "a0cbadf39a15114bd07f35dcc6d167d9ea7ee1f65771bfcaa3968b045d1c217f",
+    "data/benchmarks/codesign_heads.py": "70d90ed6e4605b6600c548034e3efe43220e9ff002b1ae6fec247afe4cd02d65",
+    "data/benchmarks/codesign_memory.py": "60dfe86ce90a39f4fae8fa9c1621510e26b4e62838b80525bb01b1d4af05811c",
+    "data/benchmarks/codesign_p7.patch": "2a1a119acb0b7d990ba10dd07e1b6aea8dcdef8e7632fdf671b26cae51236271",
+    "data/benchmarks/codesign_p7.py": "47901cec0f1aefaffebd1e0a9fd57d5133db299254f4abd163c630d43d640b8b",
+    "data/benchmarks/codesign_refit.py": "278d637fa87eaf214cfdc4678d2770e8750afa6e91c79cf897db60e3e3004ebb",
+    "data/benchmarks/codesign_routes.py": "e359079ddbbf29329bfa7a206cd38f461cba27ab157af574bea8a95e0919e050",
+    "data/benchmarks/codesign_tiles.py": "702e72bef29b1aa099e25fc076e0b3f8deec5237936241d25905570fe5abfbb6",
+    "data/benchmarks/fk_kernel_bench.py": "b2faf44140ad515332830a6860dc7b61dd1ad05c01f60823506ae016ad7d2886",
+    "data/benchmarks/fk_step_prof.py": "ecce2fa4f27ab0249a3bd1ee01a7dc4f9df2e83a38cf580f8aa5ec79ce6fb0a6",
+    "ilogs/engine_int_attn.py": "06181584af91edfbcd4d8d3cf9ddb0b95abaa3650ff952d2e1b853ff231f977a",
+    "ilogs/engine_intv3.py": "fafe8c1bef4c9b3ef96dce2dacdd3ad79b20875da0ac64a4c6f053ef82dfaec1",
+    "ilogs/gb_archive.py": "3471858fbc9f12b72e057d58fae14ac8d0c9295aa5f2e73afde55065f345a25a",
+    "ilogs/versions.py": "80ea1961c03159113b76d2f1dabad7e73de220527c2d656f378037a5adc4df07"
+  }
+}

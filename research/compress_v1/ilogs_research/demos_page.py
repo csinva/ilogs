@@ -1,0 +1,209 @@
+"""The demo page research/compress_v1/demos.html from data/benchmarks/results/demos/demos.json (ilogs_research.demos run).
+Fig. 1 a dot plot of compression ratio per text (classical in gray, ilogs in blue), Tables 1-2 ratios and times, Fig. 2 the
+bits-per-token heatmaps (one blue ramp, light = cheap). Run from research/compress_v1: .venv/bin/python -m ilogs_research.demos page
+"""
+import html
+import json
+import math
+from pathlib import Path
+
+from ilogs_research.demos import BLOG_URL, OUT, RES
+
+E = html.escape
+GRAY, GRAY_D = "#a3a9b0", "#6e7781"  # classical: gzip / xz / zstd ticks, paq8px -8 dot
+BLUE, BLUE_D = "#1c7ed6", "#0f4a96"  # ilogs (the post's blue), ilogs --long
+CLASS = ("gzip -9", "xz -9e", "zstd -19")
+ORDER = CLASS + ("paq8px -8", "ilogs", "ilogs --long")
+# Fig. 2's sequential ramp (the dataviz reference blue, steps 100 to 700), by bits per token; below 0.5 bits: no fill
+BINS = ((0.5, "#cce3fd"), (1, "#9dc8f7"), (2, "#6aabf1"), (4, "#338ced"), (6, "#2370cd"), (9, "#1757ac"), (13, "#0e3d7e"))
+
+
+def ratio(t, r):
+    return t["bytes"] / r["bytes"]
+
+
+def gmean(xs):
+    return math.exp(sum(math.log(x) for x in xs) / len(xs))
+
+
+def dd(d, nd=1):
+    if abs(d) < 0.5 * 10 ** -nd:
+        return ""
+    return f' <span class="dd {"pos" if d > 0 else "neg"}">({d:+.{nd}f})</span>'
+
+
+def fig_ratio(T, R):
+    """Dot plot: one row per text; gzip / xz / zstd as gray ticks, paq8px -8 a gray dot, ilogs and ilogs --long blue dots, a
+    thin line from paq8px to ilogs --long (the gain over the best classical compressor). Native <title> tooltips."""
+    W, L, Rm, top, rh = 760, 250, 24, 28, 40
+    H = top + rh * len(T) + 34
+    xmax = math.ceil(max(ratio(t, R[t["key"]][n]) for t in T for n in ORDER) + 0.5)
+    X = lambda v: L + (W - L - Rm) * v / xmax  # noqa: E731
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Compression ratio per text and compressor" '
+         f'style="max-width:{W}px;font:13px Lato,system-ui,sans-serif">']
+    for v in range(0, xmax + 1, 2 if xmax <= 24 else 5):
+        o.append(f'<line x1="{X(v):.1f}" y1="{top - 8}" x2="{X(v):.1f}" y2="{H - 30}" stroke="#eceef0"/>'
+                 f'<text x="{X(v):.1f}" y="{H - 14}" text-anchor="middle" fill="#6e7781">{v}x</text>')
+    o.append(f'<text x="{(L + W - Rm) / 2}" y="{H - 0}" text-anchor="middle" fill="#3d444d" font-size="14">'
+             f'<tspan font-weight="700">Compression ratio</tspan> (original size / compressed size, higher is better)</text>')
+    for i, t in enumerate(T):
+        y = top + rh * i + rh / 2
+        r = R[t["key"]]
+        o.append(f'<text x="{L - 14}" y="{y - 2}" text-anchor="end" fill="#1f2328" font-weight="600">{E(t["title"])}</text>'
+                 f'<text x="{L - 14}" y="{y + 13}" text-anchor="end" fill="#6e7781" font-size="11.5">{t["bytes"] / 1000:,.0f} KB · {E(t["note"])}</text>')
+        o.append(f'<line x1="{X(ratio(t, r["paq8px -8"])):.1f}" y1="{y}" x2="{X(ratio(t, r["ilogs --long"])):.1f}" y2="{y}" stroke="{BLUE}" stroke-opacity=".35" stroke-width="2"/>')
+        for n in ORDER:
+            v, m = ratio(t, r[n]), r[n]
+            tip = (f'{t["title"]} · {n}: ratio {v:.2f}x ({m["bytes"]:,} bytes) · zip {m["zip_s"]:.2f} s · unzip {m["unzip_s"]:.2f} s'
+                   + ("" if m["exact"] else " · ROUND TRIP FAILED"))
+            if n in CLASS:
+                o.append(f'<g><title>{E(tip)}</title><line x1="{X(v):.1f}" y1="{y - 8}" x2="{X(v):.1f}" y2="{y + 8}" stroke="{GRAY}" stroke-width="3" stroke-linecap="round"/>'
+                         f'<rect x="{X(v) - 6:.1f}" y="{y - 12}" width="12" height="24" fill="transparent"/></g>')
+            else:
+                c = {"paq8px -8": GRAY_D, "ilogs": BLUE, "ilogs --long": BLUE_D}[n]
+                o.append(f'<g class="dot"><title>{E(tip)}</title><circle cx="{X(v):.1f}" cy="{y}" r="6.5" fill="{c}" stroke="#fff" stroke-width="2"/>'
+                         f'<circle cx="{X(v):.1f}" cy="{y}" r="12" fill="transparent"/></g>')
+    o.append("</svg>")
+    leg = "".join(f'<span><i style="background:{c}{";border-radius:2px;width:4px" if n == "classical" else ""}"></i>{E(n)}</span>'
+                  for n, c in (("gzip -9, xz -9e, zstd -19", GRAY), ("paq8px -8", GRAY_D), ("ilogs", BLUE), ("ilogs --long", BLUE_D)))
+    return f'<div class="legend">{leg}</div>' + "".join(o)
+
+
+def table_ratio(T, R):
+    rows = []
+    for t in T:
+        r = R[t["key"]]
+        ref = ratio(t, r["paq8px -8"])
+        cells = "".join(f'<td{" class=refc" if n == "paq8px -8" else ""}>{ratio(t, r[n]):.2f}{dd(ratio(t, r[n]) - ref, 2) if n not in CLASS + ("paq8px -8",) else ""}</td>' for n in ORDER)
+        rows.append(f'<tr><td>{E(t["title"])}</td>{cells}</tr>')
+    gm = {n: gmean([ratio(t, R[t["key"]][n]) for t in T]) for n in ORDER}
+    cells = "".join(f'<td>{gm[n]:.2f}{dd(gm[n] - gm["paq8px -8"], 2) if n in ("ilogs", "ilogs --long") else ""}</td>' for n in ORDER)
+    rows.append(f'<tr class="mean"><td>Geometric mean</td>{cells}</tr>')
+    head = "".join(f"<th>{E(n)}</th>" for n in ORDER)
+    return f'<table id="tab-1"><caption><b>Table 1.</b> Compression ratio (original bytes / compressed bytes, higher is better) of each text with each compressor. In parentheses: the change from paq8px -8, the strongest classical compressor (blue higher, red lower). Every round trip restored its input exactly{"" if all(m["exact"] for r in R.values() for m in r.values()) else " EXCEPT where noted"}. Hover over Fig. <a href="#fig-1">1</a> for byte counts.</caption><thead><tr><th>Text</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+
+
+def table_time(T, R, meta):
+    rows = []
+    for t in T:
+        r = R[t["key"]]
+        rows.append(f'<tr><td>{E(t["title"])}</td>' + "".join(f'<td>{r[n]["zip_s"]:.2f}</td><td>{r[n]["unzip_s"]:.2f}</td>' for n in ORDER) + "</tr>")
+    head1 = "".join(f'<th colspan=2 class="cg">{E(n)}</th>' for n in ORDER)
+    head2 = "<th>zip</th><th>unzip</th>" * len(ORDER)
+    hw = f'{meta.get("gpu") or "GPU"} for ilogs; {meta.get("cpu") or "CPU"} for the others (one process each)'
+    return (f'<table id="tab-2" class="time"><caption><b>Table 2.</b> Zip & unzip wall time in seconds, measured separately, one run each, on one machine in one job ({E(hw)}). '
+            f'ilogs is timed through its Python API with the model already loaded (a warm-up call first), so the times include tokenizing, coding & the CRC check but not the one-time load of a few seconds; the classical tools are timed as processes.</caption>'
+            f'<thead><tr><th rowspan=2>Text</th>{head1}</tr><tr>{head2}</tr></thead><tbody>{"".join(rows)}</tbody></table>')
+
+
+def color(b):
+    c = None
+    for lo, col in BINS:
+        if b >= lo:
+            c = col
+    return c
+
+
+def heat(H):
+    """One panel per passage: every token on its bits-per-token color, hover for the token and its bits."""
+    out = []
+    for key, title, toks in H:
+        bs = [b for _, b in toks if b is not None]
+        mean = sum(bs) / len(bs)
+        spans = []
+        for piece, b in toks:
+            if b is None:
+                spans.append(f'<span class="t first" title="first token: no context, not scored">{E(piece)}</span>')
+                continue
+            c = color(b)
+            style = f' style="background:{c}{";color:#fff" if c in ("#2370cd", "#1757ac", "#0e3d7e") else ""}"' if c else ""
+            spans.append(f'<span class="t"{style} title="{E(repr(piece))}: {b:.2f} bits">{E(piece)}</span>')
+        cls = "mono" if key == "agent" else "prose"
+        out.append(f'<div class="hm"><div class="hmh"><b>{E(title)}</b><span>{len(toks)} tokens · <b>{mean:.2f}</b> bits per token on average</span></div>'
+                   f'<div class="hmt {cls}">{"".join(spans)}</div></div>')
+    lab = ["&lt; 0.5"] + [f"{lo:g}+" for lo, _ in BINS]
+    sw = ['<span class="sw" style="background:#fff;border:1px solid #d0d7de"></span>'] + [f'<span class="sw" style="background:{c}"></span>' for _, c in BINS]
+    legend = '<div class="hleg"><span class="hl">Bits per token</span>' + "".join(f"<span class=\"li\">{s}{l}</span>" for s, l in zip(sw, lab)) + "</div>"
+    return legend + "".join(out)
+
+
+CSS = """
+body{font-family:Lato,system-ui,sans-serif}
+.legend{display:flex;gap:1.2rem;flex-wrap:wrap;font-size:.85rem;color:#3d444d;margin:.4rem 0 .2rem}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:.35rem;vertical-align:-1px}
+svg .dot:hover circle:first-of-type{r:8.5}
+table{margin:1rem 0;font-size:.85rem} table caption{caption-side:top;text-align:left;color:var(--text-2);padding-bottom:.4rem}
+table td,table th{padding:.25rem .55rem;text-align:right;white-space:nowrap} table td:first-child,table th:first-child{text-align:left}
+td.refc{background:rgba(110,119,129,.09)} tr.mean td{font-weight:600;border-top:1px solid var(--border)}
+table.time th.cg{text-align:center;border-bottom:1px solid var(--border)}
+table.time td:nth-child(2n+2),table.time th.cg{border-left:1px solid var(--border)}
+.dd{font-size:.9em} .dd.pos{color:#1c7ed6} .dd.neg{color:#e03131}
+.hleg{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;font-size:.82rem;color:#3d444d;margin:.6rem 0}
+.hleg .hl{font-weight:700;margin-right:.2rem} .hleg .sw{display:inline-block;width:18px;height:12px;border-radius:2px;margin-right:.3rem;vertical-align:-2px}
+.hm{border:1px solid var(--border);border-radius:8px;margin:.9rem 0;overflow:hidden}
+.hmh{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.45rem .8rem;background:#f6f8fa;border-bottom:1px solid var(--border);font-size:.88rem}
+.hmh span{color:#57606a}
+.hmt{padding:.7rem .8rem;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+.hmt.prose{font-size:.95rem} .hmt.mono{font:12.5px/1.75 ui-monospace,Menlo,monospace}
+.hmt .t{border-radius:2px;padding:1px 0} .hmt .t:hover{outline:2px solid #1f2328;outline-offset:0}
+.hmt .first{outline:1px dashed #a3a9b0}
+"""
+
+
+def page():
+    d = json.loads(RES.read_text())
+    T, R = d["texts"], d["results"]
+    by = {t["key"]: t for t in T}
+    gm = {n: gmean([ratio(t, R[t["key"]][n]) for t in T]) for n in ORDER}
+    a = R["alice"]
+    al = ratio(by["alice"], a["ilogs"]), ratio(by["alice"], a["paq8px -8"]), ratio(by["alice"], a["gzip -9"])
+    post = ratio(by["post"], R["post"]["ilogs"]), ratio(by["post"], R["post"]["paq8px -8"])
+    ag = ratio(by["agent"], R["agent"]["ilogs"]), ratio(by["agent"], R["agent"]["paq8px -8"])
+    hm = {k: sum(b for _, b in t if b is not None) / sum(1 for _, b in t if b is not None) for k, _, t in d["heatmap"]}
+    books = [t for t in T if t["key"] not in ("post", "agent")]
+    bk = gmean([ratio(t, R[t["key"]]["ilogs"]) / ratio(t, R[t["key"]]["paq8px -8"]) for t in books])
+    body = f"""<nav class=topnav><a href="{BLOG_URL}">&larr; Blog post</a></nav>
+<h1>ilogs demos: books, a new text & an agent log</h1>
+<p class=box><b>Summary.</b> We compressed four short Project Gutenberg books, the text of our blog post & one coding-agent session with
+gzip, xz, zstd, paq8px & ilogs. ilogs compresses <i>Alice's Adventures in Wonderland</i> {al[0]:.1f}x ({al[1]:.1f}x for paq8px -8, {al[2]:.1f}x for gzip),
+& the four books {bk:.2f}x better than paq8px -8 on average. The books are famous, so the model has likely seen them; on our blog post, written
+after the model was trained, ilogs reaches {post[0]:.1f}x ({post[1]:.1f}x for paq8px -8), & on the agent session {ag[0]:.1f}x ({ag[1]:.1f}x). Fig. <a href="#fig-2">2</a>
+shows why: the model spends {hm["alice"]:.1f} bits per token on Alice, {hm["post"]:.1f} on the new text & {hm["agent"]:.1f} on the agent log, whose structure
+it predicts almost for free. Generated {d["date"]} ET.</p>
+<ul class=lead>
+<li><b>Texts.</b> The books as downloaded from <a href="https://www.gutenberg.org/">Project Gutenberg</a> (plain text, licence header included);
+the reader-visible text of the <a href="{BLOG_URL}">blog post</a>; one session of the <a href="https://huggingface.co/datasets/zanwenfu/PairLogs">PairLogs</a> benchmark sample (JSONL), which the model never trained on.</li>
+<li><b>Compressors.</b> gzip -9, xz -9e, zstd -19, paq8px -8 (the strongest classical compressor in the blog post) & ilogs through its Python API with the
+default model (<a href="https://huggingface.co/imodels/ilogs-lm">ilogs-lm</a>) & the long-window model (<a href="https://huggingface.co/imodels/ilogs-lm-long">ilogs-lm-long</a>, <code>--long</code>).</li>
+</ul>
+
+<h2 id=sec-1>1. Compression ratio of each text</h2>
+<figure id=fig-1>{fig_ratio(T, R)}<figcaption><b>Fig. 1.</b> Compression ratio of each text with each compressor (higher is better). Gray: classical compressors,
+with ticks for gzip, xz & zstd & a dot for paq8px -8; blue: ilogs & its long-window model. The thin line runs from paq8px -8 to the long-window model.
+Hover over a mark for its ratio, byte count & times.</figcaption></figure>
+{table_ratio(T, R)}
+<details class=more><summary>Zip & unzip times (Table <a href="#tab-2">2</a>)</summary>{table_time(T, R, d)}</details>
+
+<h2 id=sec-2>2. Where the bits go</h2>
+<p>An arithmetic coder spends about -log<sub>2</sub>&nbsp;p bits on a token the model gives probability p. Fig. <a href="#fig-2">2</a> colors each token by those
+bits, as the released model computes them in its exact integer form, so light tokens cost almost nothing & dark ones carry the information.
+On Alice, whole phrases are nearly free, a sign that the model has seen the book. The blog post is new to it, so its ideas cost more, while the agent
+log's JSON keys, quotes & repeated paths cost almost nothing & only its new content (file names, arguments, model output) is dark.</p>
+<figure id=fig-2>{heat(d["heatmap"])}<figcaption><b>Fig. 2.</b> Bits the coder spends on each token of three passages (first 1,400 characters of each), from the
+released default model in integer arithmetic, each passage coded from its first token (outlined, not scored) with only the passage as context. Darker
+is more bits; hover over a token for its exact cost. The archive also packs common token pairs & moves repeats & IDs to side streams, which this view leaves out.</figcaption></figure>
+
+<details class=more><summary>Computational cost</summary><p>One job on one H100 (job {d.get("job")}, {E(str(d.get("host")))}): the classical compressors on the CPU
+& both ilogs models on the GPU over {sum(t["bytes"] for t in T) / 1e6:.1f} MB, plus the three heatmap passages; a few minutes in all.</p></details>
+<details class=more><summary>Reproducibility</summary><pre class=prompt>In /data/chandan.singh/misc/ilogs/research/compress_v1, rebuild the ilogs demo page (demos.html).
+Inputs: Project Gutenberg books 11, 5200, 1342 & 2701 (https://www.gutenberg.org/cache/epub/N/pgN.txt) saved as
+/data20/chandan.singh/data/gutenberg/{{alice,metamorphosis,pride_and_prejudice,moby_dick}}.txt; the blog post's text (index.html, prose only);
+data/pairlogs/sample/entire-16081664a17650a2.jsonl. Run slurm_scripts/il00_demos.sh (one H100: ilogs_research/demos.py run, which times
+gzip -9, xz -9e, zstd -19, paq8px -8 and ilogs.compress / ilogs.decompress with both released coders, zip and unzip separately, checks every
+round trip, and scores three 1,400-character passages with ilogs.engine.intv3_ref.IntV3 to get per-token bits), then
+.venv/bin/python -m ilogs_research.demos page (ilogs_research/demos_page.py) to write demos.html from
+data/benchmarks/results/demos/demos.json. Render it with Playwright and check the figures.</pre></details>"""
+    html_ = f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>ilogs demos</title><link rel=stylesheet href="reports/theme.css"><style>{CSS}</style></head><body><main>{body}</main></body></html>"""
+    OUT.write_text(html_)
+    print("wrote", OUT)

@@ -434,7 +434,7 @@ def _jkeys_extract(texts):
 
 def _jkeys_restore(texts, raw):
     L, p = _ruv(raw, 0)
-    cp, tp, end = p, p + L, p + L
+    cp, tp = p, p + L
     mtf, out = [], []
     for t in texts:
         lines = t.split("\n")

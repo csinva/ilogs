@@ -1,0 +1,218 @@
+{
+  "version": "ilogs-gpu-v18.2-short-window-model",
+  "input": {
+    "split": "dev",
+    "sources": {
+      "ccbench": {
+        "bytes": 12000000,
+        "documents": 54
+      },
+      "agent_waste": {
+        "bytes": 12000000,
+        "documents": 279
+      }
+    },
+    "bytes": 24000000,
+    "documents": 333,
+    "sha": "c5bcd298ace2889e88e8623c23b0fdf967ba006a62127885da77eaf64b069d4f"
+  },
+  "job": "2676038",
+  "host": "voyage-gpu-5.eu-iceland1-a.compute.internal",
+  "load_s": 3.1758137209690176,
+  "jit_s": 6.4584360549924895,
+  "arms": {
+    "baseline": {
+      "bytes": 1112478,
+      "ratio": 21.57346032910314,
+      "sha": "aab8d72cb9b57343cf50abc992a19638f341a39031ca9f33723849fcef031f32",
+      "zip_stage_s": 93.38310707797064,
+      "parse": {},
+      "zip_stats": {
+        "events": 2975936,
+        "tokens": 6535081,
+        "residual": 3769443,
+        "markers": 12940,
+        "copies": 15734,
+        "copy_bytes": 63900,
+        "zip_gpu_s": 8.907657861709595,
+        "parse_s": 0.428729772567749,
+        "copies_s": 0.41652989387512207,
+        "gains_s": 78.059157371521,
+        "hdr_bytes": 181876,
+        "mask_bytes": 13268
+      },
+      "decode": [
+        {
+          "s": 23.856021469982807,
+          "exact": true,
+          "unzip_steps": 3936,
+          "slot_steps": 2142451,
+          "steady_tokens": 0,
+          "steady_s": 0.0,
+          "capture_s": 0.29,
+          "drain_s": 21.78,
+          "accepted_per_step": 0.3891,
+          "n_jobs": 894,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 21.776981115341187
+        },
+        {
+          "s": 23.697630668000784,
+          "exact": true,
+          "unzip_steps": 3920,
+          "slot_steps": 2143989,
+          "steady_tokens": 0,
+          "steady_s": 0.0,
+          "capture_s": 0.13,
+          "drain_s": 21.59,
+          "accepted_per_step": 0.3882,
+          "n_jobs": 894,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 21.587045192718506
+        }
+      ]
+    },
+    "rate": {
+      "bytes": 1120480,
+      "ratio": 21.419391689276026,
+      "sha": "32bcfcb7de7b6f5cf5384c0af49546d86a3a4bae17ff384459cdcb48059248b1",
+      "zip_stage_s": 15.122524190985132,
+      "parse": {
+        "extra_tokens": 179184,
+        "small_commands": 2640,
+        "gap_commands": 2829,
+        "plan_s": 0.5590176759869792
+      },
+      "zip_stats": {
+        "events": 2838118,
+        "tokens": 6535081,
+        "residual": 3590259,
+        "markers": 13335,
+        "copies": 27866,
+        "copy_bytes": 99257,
+        "zip_gpu_s": 8.354297637939453,
+        "parse_s": 0.7453703880310059,
+        "copies_s": 0.37633371353149414,
+        "gains_s": 2.5033950805664062e-05,
+        "hdr_bytes": 217765,
+        "mask_bytes": 13269
+      },
+      "decode": [
+        {
+          "s": 23.70926246099407,
+          "exact": true,
+          "unzip_steps": 3920,
+          "slot_steps": 2048591,
+          "steady_tokens": 0,
+          "steady_s": 0.0,
+          "capture_s": 0.68,
+          "drain_s": 21.62,
+          "accepted_per_step": 0.3855,
+          "n_jobs": 859,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 21.61689066886902
+        },
+        {
+          "s": 23.16654250700958,
+          "exact": true,
+          "unzip_steps": 3920,
+          "slot_steps": 2049761,
+          "steady_tokens": 0,
+          "steady_s": 0.0,
+          "capture_s": 0.12,
+          "drain_s": 21.12,
+          "accepted_per_step": 0.3847,
+          "n_jobs": 859,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 21.124366998672485
+        }
+      ]
+    },
+    "work": {
+      "bytes": 1151965,
+      "ratio": 20.833966309740312,
+      "sha": "8a349958235a715a9eb224b2ee058c3d5e5715daaf5b042f3273bc8e2b1de55b",
+      "zip_stage_s": 14.441742736031301,
+      "parse": {
+        "extra_tokens": 483505,
+        "small_commands": 2330,
+        "gap_commands": 2475,
+        "plan_s": 0.5873735049972311
+      },
+      "zip_stats": {
+        "events": 2620683,
+        "tokens": 6535081,
+        "residual": 3285938,
+        "markers": 18805,
+        "copies": 41085,
+        "copy_bytes": 140190,
+        "zip_gpu_s": 7.768446922302246,
+        "parse_s": 0.7628965377807617,
+        "copies_s": 0.36439990997314453,
+        "gains_s": 2.5987625122070312e-05,
+        "hdr_bytes": 261594,
+        "mask_bytes": 13269
+      },
+      "decode": [
+        {
+          "s": 22.96531135198893,
+          "exact": true,
+          "unzip_steps": 3904,
+          "slot_steps": 1928749,
+          "steady_tokens": 0,
+          "steady_s": 0.0,
+          "capture_s": 0.13,
+          "drain_s": 20.8,
+          "accepted_per_step": 0.3588,
+          "n_jobs": 810,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 20.800430059432983
+        }
+      ]
+    },
+    "reach": {
+      "bytes": 1242506,
+      "ratio": 19.315802096730316,
+      "sha": "aeae16ad65b58fec99cd7e71f309d64761bd9d9522722d0f02c108414353d8a9",
+      "zip_stage_s": 14.371842499997001,
+      "parse": {
+        "extra_tokens": 1030319,
+        "small_commands": 2303,
+        "gap_commands": 2338,
+        "plan_s": 0.7658289520186372
+      },
+      "zip_stats": {
+        "events": 2230927,
+        "tokens": 6535081,
+        "residual": 2739124,
+        "markers": 34714,
+        "copies": 71930,
+        "copy_bytes": 234163,
+        "zip_gpu_s": 6.740052223205566,
+        "parse_s": 0.9598033428192139,
+        "copies_s": 0.34546971321105957,
+        "gains_s": 3.647804260253906e-05,
+        "hdr_bytes": 362322,
+        "mask_bytes": 13270
+      },
+      "decode": [
+        {
+          "s": 21.550143959000707,
+          "exact": true,
+          "unzip_steps": 3904,
+          "slot_steps": 1742321,
+          "steady_tokens": 0,
+          "steady_s": 0.0,
+          "capture_s": 0.15,
+          "drain_s": 19.39,
+          "accepted_per_step": 0.2805,
+          "n_jobs": 724,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 19.39353036880493
+        }
+      ]
+    }
+  },
+  "chosen": "rate",
+  "complete": true
+}

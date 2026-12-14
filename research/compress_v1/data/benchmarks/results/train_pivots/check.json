@@ -1,0 +1,115 @@
+{
+  "split": "check",
+  "manifest_sha": "ef6457cb147b21112732d29dbaec0d9e8fc3c0648d13b5875e1b2aa5fbf28321",
+  "frozen_sha": "7337ba17c1f4dae13c3ddcee5a6826356d0e5b64d3a3842a477942d72a746c17",
+  "job": "2675844",
+  "hardware": "NVIDIA H100 80GB HBM3",
+  "original_bytes": 37756887,
+  "documents": 21082,
+  "events": 4758327,
+  "segments": 21904,
+  "base_bytes": 3991529,
+  "base_zip_s": 138.01970117597375,
+  "discover_s": 1.5146922819549218,
+  "threshold": 16,
+  "trials": [
+    {
+      "omit": 1,
+      "threshold": 16,
+      "commands": 60,
+      "side_bytes": 181,
+      "old_payload_bytes_removed": 41,
+      "bytes": 3991669,
+      "finish_s": 0.27752950304420665
+    },
+    {
+      "omit": 4,
+      "threshold": 16,
+      "commands": 60,
+      "side_bytes": 181,
+      "old_payload_bytes_removed": 147,
+      "bytes": 3991563,
+      "finish_s": 0.2747052460326813
+    }
+  ],
+  "decode": [
+    {
+      "omit": 0,
+      "unzip_s": 35.48621217900654,
+      "ratio": 9.459254085339227,
+      "exact": true,
+      "sha": "a4a39683b5ebccfa61f354667905c2e294417dd6561cef492c1c02d71afd08ee",
+      "steps": 3968,
+      "steady_s": 11.163,
+      "steady_events": 2176163,
+      "drain_s": 19.62,
+      "accepted": 0.4869,
+      "slots": 2007
+    },
+    {
+      "omit": 4,
+      "unzip_s": 36.00874619901879,
+      "ratio": 9.459173511729615,
+      "exact": true,
+      "sha": "1ee598c678408ef3e85370e73ed3db014e833e8a65d850d46b173be13689559e",
+      "steps": 3968,
+      "steady_s": 11.181,
+      "steady_events": 2175659,
+      "drain_s": 19.79,
+      "accepted": 0.487,
+      "slots": 2007
+    },
+    {
+      "omit": 1,
+      "unzip_s": 35.76419174700277,
+      "ratio": 9.458922320462944,
+      "exact": true,
+      "sha": "217ed681f3afaf75de46864daacc9e13dbc3e40284d2bf2b238b233b88086a09",
+      "steps": 3968,
+      "steady_s": 11.191,
+      "steady_events": 2175716,
+      "drain_s": 19.67,
+      "accepted": 0.4871,
+      "slots": 2007
+    },
+    {
+      "omit": 1,
+      "unzip_s": 35.251281124015804,
+      "ratio": 9.458922320462944,
+      "exact": true,
+      "sha": "217ed681f3afaf75de46864daacc9e13dbc3e40284d2bf2b238b233b88086a09",
+      "steps": 3968,
+      "steady_s": 11.208,
+      "steady_events": 2177199,
+      "drain_s": 19.6,
+      "accepted": 0.4872,
+      "slots": 2007
+    },
+    {
+      "omit": 4,
+      "unzip_s": 35.73251267999876,
+      "ratio": 9.459173511729615,
+      "exact": true,
+      "sha": "1ee598c678408ef3e85370e73ed3db014e833e8a65d850d46b173be13689559e",
+      "steps": 3968,
+      "steady_s": 11.205,
+      "steady_events": 2176164,
+      "drain_s": 19.56,
+      "accepted": 0.4869,
+      "slots": 2007
+    },
+    {
+      "omit": 0,
+      "unzip_s": 35.74540979799349,
+      "ratio": 9.459254085339227,
+      "exact": true,
+      "sha": "a4a39683b5ebccfa61f354667905c2e294417dd6561cef492c1c02d71afd08ee",
+      "steps": 3968,
+      "steady_s": 11.185,
+      "steady_events": 2177232,
+      "drain_s": 19.54,
+      "accepted": 0.4871,
+      "slots": 2007
+    }
+  ]
+}

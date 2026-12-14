@@ -8,11 +8,11 @@
     ilogs.info("large_text.txt.ilog")      # coder, sizes, ratio, writer environment (reads headers only, no model)
     ilogs.doctor()                         # can this machine run ilogs? (versions, compiler, GPU, weights, self-test)
 
-Format 4 (ilogs 1.0): MAGIC | u8 format (4) | u8 coder id | [u8 len(coder) | coder name, id 255 only] | frame*
-  coder id: CODER_IDS below, 1 = ilogs-gpu-v21.1 (Hugging Face imodels/ilogs-lm), 2 = ilogs-gpu-v21-long-window
+Format 4 (the first released format): MAGIC | u8 format (4) | u8 coder id | [u8 len(coder) | coder name, id 255 only] | frame*
+  coder id: CODER_IDS below, 1 = the default model (Hugging Face imodels/ilogs-lm), 2 = the long-window model
   (imodels/ilogs-lm-long); 0 = no coder (the input is one frame and it is not a model frame, so tiny and binary inputs carry
-  no coder name); 255 = a research coder (ILOGS_RESEARCH=1), its name follows. Archives of ilogs before 1.0 (formats 2 and
-  3) are not read: decompress them with `pip install "ilogs<1.0"`.
+  no coder name); 255 = a research coder (ILOGS_RESEARCH=1), its name follows. Archives of unreleased research builds (formats 2
+  and 3) are not read.
   frame = u8 mode | varint raw bytes | u32 crc32(raw) | varint payload bytes | payload
   mode 0 (model): 8-byte sha256 prefix of the integer weights | 8-byte sha256 prefix of tokenizer.json | varint len, writer
          environment (ascii: ilogs, torch, triton versions, GPU) | varint 0 (reserved) | ilogs GB archive
@@ -60,7 +60,7 @@ from pathlib import Path
 from ilogs import __version__
 
 MAGIC = b"ILGZ"
-FORMAT = 4  # the only format read and written (ilogs 1.0)
+FORMAT = 4  # the only format read and written
 # the released coders (append-only: an id is never reused or renumbered); others run only with ILOGS_RESEARCH=1
 CODER_IDS = {1: "ilogs-gpu-v21.1", 2: "ilogs-gpu-v21-long-window"}
 CODERS = tuple(CODER_IDS.values())
@@ -72,7 +72,22 @@ DEFAULT_CODER = "ilogs-gpu-v21.1"
 HUB = {"ilogs-gpu-v21.1": ("imodels/ilogs-lm", "99b2285d538279cedc980d7236bd9801c9afc66b", "034f5cc8c83be1b2c9042ca94592b327ad9120c16722a1d963bcc3b032070d3d"),
        "ilogs-gpu-v21-long-window": ("imodels/ilogs-lm-long", "4a90ead24baaa06dd012c31ffad6ea5c0b7ef3ab",
                                      "cd1a215bdb54b344139565221c614de83f1c803f386b36b39199604510b86a09")}
-LONG_CODER = "ilogs-gpu-v21-long-window"  # `ilogs --long`: higher ratio, about 6x slower
+LONG_CODER = "ilogs-gpu-v21-long-window"  # `ilogs --long`: higher ratio, about 7x slower
+# what users type and see: "default" / "long" or the Hugging Face repo name. They map to the internal ids above only at the
+# API boundary; archives, identities, HUB pins and the self-test keep the internal ids, so archive bytes do not change
+NAMES = {DEFAULT_CODER: "default", LONG_CODER: "long"}
+ALIASES = {**{n: c for c, n in NAMES.items()}, **{HUB[c][0]: c for c in NAMES}, **{c: c for c in NAMES}}
+
+
+def coder_id(name):
+    """the internal coder id of a user-facing name ("default", "long", "imodels/ilogs-lm", ...); other names unchanged"""
+    return ALIASES.get(name, name)
+
+
+def coder_label(name):
+    """the user-facing label of a coder, e.g. "default (imodels/ilogs-lm)"; research coders keep their names"""
+    c = coder_id(name)
+    return f"{NAMES[c]} ({HUB[c][0]})" if c in NAMES else name
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PUA = 0.05  # a frame with more non-UTF-8 bytes than this fraction goes to xz (binaries, legacy CJK encodings, UTF-16)
@@ -180,12 +195,13 @@ def _versions():
 def _paths(name):
     """(model dir, int model file, pairs dir or None) of a coder version."""
     VERSIONS = _versions()
+    name = coder_id(name)
     if name not in CODERS and (name not in VERSIONS or os.environ.get("ILOGS_RESEARCH") != "1"):
-        raise ValueError(f"unknown ilogs coder {name!r}: ilogs {__version__} ships {', '.join(CODERS)} (default "
-                         f"{DEFAULT_CODER}; `ilogs --long` picks {LONG_CODER})")
+        raise ValueError(f"unknown ilogs coder {name!r}: ilogs {__version__} ships {coder_label(DEFAULT_CODER)} and "
+                         f"{coder_label(LONG_CODER)} (`ilogs --long`)")
     v = VERSIONS[name]
     if v.get("kind") != "engine" or not v["coder"].get("int_model"):
-        raise ValueError(f"{name} is a research coder; the API runs integer-engine coders (default {DEFAULT_CODER})")
+        raise ValueError(f"{name} is a research coder; the API runs integer-engine coders (default {coder_label(DEFAULT_CODER)})")
     model, imodel = Path(v["model"]), Path(v["coder"]["int_model"])
     b = _home() / imodel.parent.name
     bm, bi = b / model.name, b / imodel.parent.name / imodel.name
@@ -196,8 +212,8 @@ def _paths(name):
             return m, i, p
     if name in HUB and HUB[name][1] is not None:
         return _from_hub(name, model, imodel, b)
-    raise FileNotFoundError(f"weights of {name} not found: expected a model bundle at {b} (set ILOGS_HOME, or write one "
-                            f"with `python -m ilogs.bundle {name} DEST` on a machine that has the weights)")
+    raise FileNotFoundError(f"weights of {coder_label(name)} not found: expected a model bundle at {b} (set ILOGS_HOME, or "
+                            f"write one with `python -m ilogs.bundle {NAMES.get(name, name)} DIR` on a machine that has the weights)")
 
 
 FLAT = ("model.safetensors", "config.json", "tokenizer.json", "tokenizer_config.json")  # the Hub repo's files (plus pairs/)
@@ -225,7 +241,7 @@ def _from_hub(name, model, imodel, b):
         if isinstance(e, PermissionError):
             hint += (f"; the Hugging Face cache is not writable (HF_HOME={os.environ.get('HF_HOME', '~/.cache/huggingface')}): "
                      f"set HF_HOME to a writable directory")
-        raise FileNotFoundError(f"weights of {name} not found locally and the download from huggingface.co/{HUB[name][0]} "
+        raise FileNotFoundError(f"weights of {coder_label(name)} not found locally and the download from huggingface.co/{HUB[name][0]} "
                                 f"failed ({type(e).__name__}: {e}){hint}") from None
     return _link_flat(snap, sha, model.name, imodel, b)
 
@@ -351,7 +367,7 @@ def _selftest(name, coder, opts):
     want = entry[1] if entry and entry[0] == _identity(name) else None
     if got is None or (want is not None and tuple(got) != tuple(want)):
         why = "round trip differs" if got is None else f"archives {got} != expected {list(want)}"
-        raise RuntimeError(f"ilogs self-test failed for {name} on this machine ({_env_text()}): {why}; archives written "
+        raise RuntimeError(f"ilogs self-test failed for {coder_label(name)} on this machine ({_env_text()}): {why}; archives written "
                            "here may not decode on other machines, so ilogs will not run (please report this setup)")
     _cache("selftest.json", {key: "ok"})
 
@@ -686,8 +702,8 @@ def _decode(mode, payload, name, n):
     w, t, env = _meta(f)
     hw, ht = _ids(name)
     if (w, t) != (hw, ht):
-        raise CoderMismatch(f"this archive was written by {name} with weights {w.hex()} / tokenizer {t.hex()} ({env}); "
-                            f"the installed {name} has {hw.hex()} / {ht.hex()}, so it cannot decode it")
+        raise CoderMismatch(f"this archive was written by {coder_label(name)} with weights {w.hex()} / tokenizer {t.hex()} ({env}); "
+                            f"the installed {coder_label(name)} has {hw.hex()} / {ht.hex()}, so it cannot decode it")
     if _read_varint(f) != 0:
         raise FormatError("corrupted ilogs archive (reserved field)")
     from ilogs.archive import gb as gb_archive
@@ -724,8 +740,7 @@ def _read_header(f):
         raise FormatError("not an ilogs archive")
     if h[4] != FORMAT:
         raise FormatError(f"ilogs archive format {h[4]}; this ilogs ({__version__}) reads format {FORMAT}"
-                          + (" (upgrade ilogs)" if h[4] > FORMAT else ' (written by ilogs before 1.0: decompress it with '
-                             '`pip install "ilogs<1.0"`)'))
+                          + (" (upgrade ilogs)" if h[4] > FORMAT else " (written by an unreleased research build of ilogs)"))
     k = h[5]
     if k == NO_CODER:
         return None
@@ -853,10 +868,12 @@ def _header(name):
 
 
 # --------------------------------------------------------------------------- public API
-def compress(data, *, coder=DEFAULT_CODER, verify=False, progress=None):
+def compress(data, *, coder="default", verify=False, progress=None):
     """Compress bytes (or a str, taken as UTF-8) losslessly; returns the archive. verify=True decodes each frame before
     returning (it costs a decode), so a faulty engine raises instead of handing out an unreadable archive. progress: an
-    optional callable(done_bytes, total_bytes), called as the input is coded (the CLI draws its progress bar with it)."""
+    optional callable(done_bytes, total_bytes), called as the input is coded (the CLI draws its progress bar with it).
+    coder: "default" (Hugging Face imodels/ilogs-lm) or "long" (imodels/ilogs-lm-long: higher ratio, about 7x slower)."""
+    coder = coder_id(coder)
     data = data.encode("utf-8") if isinstance(data, str) else bytes(data)
     w = io.BytesIO()
     with _progress_on(progress, len(data)) as p:
@@ -894,9 +911,10 @@ def _out(src, dst, force, default):
     return dst
 
 
-def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=False, progress=None):
-    """Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst. verify and progress as in
-    compress()."""
+def compress_file(src, dst=None, *, coder="default", force=False, verify=False, progress=None):
+    """Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst. coder, verify and progress as
+    in compress()."""
+    coder = coder_id(coder)
     src = Path(src)
     dst = _out(src, dst, force, Path(str(src) + SUFFIX))
     tmp = dst.with_name(dst.name + ".part")
@@ -951,9 +969,10 @@ def _compiler():
     return shutil.which(cc) if cc else (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang"))
 
 
-def doctor(coder=DEFAULT_CODER, selftest=True):
+def doctor(coder="default", selftest=True):
     """[(check, ok, detail)]: whether this machine can run ilogs (versions against the tested set, C compiler, native
     extensions, research flags, weights, GPU and free memory, and the coder self-test)."""
+    coder = coder_id(coder)
     out = []
 
     def add(name, fn):

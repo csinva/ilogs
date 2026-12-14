@@ -1,0 +1,18 @@
+{
+  "dataset": "rate_pairlogs",
+  "live": 705649,
+  "reached_distinct": 118405,
+  "pivot_correct": 17498,
+  "suffix_at_least": {
+    "1": 9368,
+    "2": 6374,
+    "3": 4654,
+    "4": 3401
+  },
+  "suffix_with_existing_rows": {
+    "1": 5334,
+    "2": 2521,
+    "3": 1221,
+    "4": 501
+  }
+}

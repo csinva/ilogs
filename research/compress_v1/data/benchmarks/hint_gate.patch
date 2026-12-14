@@ -1,0 +1,37 @@
+--- gate_fused.py
++++ gate_fused.py
+@@ -385,6 +385,7 @@
+     cand, sco = torch.zeros(R, Dm, **i64), torch.zeros(R, Dm, **i64)
+     x, dn, dnc = torch.zeros(Rt, **i64), torch.zeros(Rt, **i64), torch.zeros(Rt, **i64)
+     rpos, rslot, hd = torch.zeros(Rt, **i32), torch.zeros(Rt, **i32), torch.zeros(Rt, **i32)
++    probe = getattr(c, "_run_map", None)
+     ct, ixm = c._ct, c._ix
+     mkf, mkp = mkt if mkt is not None else (s, s)
+     jd = torch.arange(Dm, device=dev)
+@@ -434,6 +435,8 @@
+             pr.copy_(torch.cumprod(pix, 1))
+         _cand[(nb_,)](full, pr, ok, sc, s, nb, mkf, mkp, mkp.numel(), cand, sco, mkl, lim, mk, R, c.marker if mkt is not None else 0,
+                       HAS_MK=mkt is not None, DM=Dm, DMP=DMP, BR=BR)
++        if probe is not None:
++            probe.prioritize(g, sc, nb, ok, full, cand, sco, mkl, lim, usec, R, Dm)
+         idx = torch.topk(sco.view(-1), K, sorted=False).indices
+         _count[(triton.cdiv(K, 1024),)](idx, d, K, DM=Dm, BK=1024)
+         if mkt is not None:  # a marker slot without its marker row (K < marker slots this step) waits a step (engine_coder._graph_gate)
+@@ -448,6 +451,8 @@
+         else:
+             blo, bhi = vc.bounds_rows_block(lg, dnc)
+             blo, bhi = blo.contiguous(), bhi.contiguous()
++        if probe is not None:
++            probe.bounds(g, sc, nb, ok, d, mkl, lim, st0, dn, blo, bhi, R, Dm)
+         gpu_range._accept[(R,)](st0, sc, ok, hd, blo, bhi, acc, g.bits, g.pos, g.end, g.trail, g.low, g.high, g.code, g.n,
+                                 g.count, g.err)
+         _mid[(nb_,)](ok, sc, acc, st0, g.n, g.count, g.low, g.high, g.code, ok2, w, p, sel, cnt, R, BR=BR)
+@@ -455,6 +460,8 @@
+             tokens, lo, hi = cdf.decode(lg, sel, w, p)
+         else:
+             tokens, lo, hi = sel_(lg, sel, w, p) if sel_ is not None else vc.decode_rows_block(lg[sel], w, p)
++        if probe is not None:
++            probe.literal(g, sc, ok2, tokens, lo, hi, R)
+         reach = took = dummy_f
+         if ixm is not None:  # the index path's calibration masks (torch, as the torch step)
+             okb, ok2b, accb = ok.bool(), ok2.bool(), acc

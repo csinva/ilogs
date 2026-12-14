@@ -1,0 +1,16 @@
+{
+  "split": "dev",
+  "sources": {
+    "ccbench": {
+      "bytes": 12000000,
+      "documents": 54
+    },
+    "agent_waste": {
+      "bytes": 12000000,
+      "documents": 279
+    }
+  },
+  "bytes": 24000000,
+  "documents": 333,
+  "sha": "c5bcd298ace2889e88e8623c23b0fdf967ba006a62127885da77eaf64b069d4f"
+}

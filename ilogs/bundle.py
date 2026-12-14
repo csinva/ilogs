@@ -1,7 +1,7 @@
-"""Write a coder version's model bundle, the files ilogs.api needs on machines without the original paths.
+"""Write a model bundle, the files ilogs.api needs on machines without internet access or the original paths.
 
-    python -m ilogs.bundle ilogs-gpu-v21.1 DEST       # then ILOGS_HOME=DEST (e.g. for machines without internet)
-    python -m ilogs.bundle --hf ilogs-gpu-v21.1 DEST  # the flat layout of the version's Hugging Face Hub repo
+    python -m ilogs.bundle default DIR       # then ILOGS_HOME=DIR ("long" for the long-window model)
+    python -m ilogs.bundle --hf default DIR  # the flat layout of the model's Hugging Face Hub repo
 
 Copies the tokenizer and config files (not the float weights), the integer model file and the token-pair dictionary,
 keeping the directory names: they are part of the archive fingerprint, so archives come out byte-identical. The --hf layout
@@ -16,6 +16,11 @@ from pathlib import Path
 from safetensors import safe_open
 
 from ilogs.versions import VERSIONS
+
+
+def _api_id(name):
+    from ilogs.api import coder_id
+    return coder_id(name)
 
 
 def _dict_dir(pd):
@@ -37,6 +42,7 @@ def _locate(version):
 
 
 def write(version, dest):
+    version = _api_id(version)
     v = VERSIONS[version]
     model, imodel, pd = _locate(version)
     root = Path(dest) / Path(v["coder"]["int_model"]).parent.name  # the names in versions.py: part of the fingerprint
@@ -55,6 +61,7 @@ def write(version, dest):
 
 def write_hf(version, dest):
     """the flat Hub layout of a released version (api.HUB): the files the API needs, plus ilogs.json describing them"""
+    version = _api_id(version)
     from ilogs import __version__, api
     model, imodel, pd = _locate(version)
     root = Path(dest)
@@ -81,5 +88,5 @@ if __name__ == "__main__":
     hf = args[:1] == ["--hf"]
     args = args[1:] if hf else args
     if len(args) != 2:
-        sys.exit("usage: python -m ilogs.bundle [--hf] VERSION DEST")
+        sys.exit("usage: python -m ilogs.bundle [--hf] {default,long} DIR")
     print((write_hf if hf else write)(*args))

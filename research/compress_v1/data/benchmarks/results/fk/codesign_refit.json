@@ -1,0 +1,55 @@
+{
+  "job": "2676774",
+  "input": {
+    "bytes": 96000000,
+    "sources": {
+      "hermes_traces": 279,
+      "bcp_search": 69,
+      "swe_chat": 54,
+      "fineweb_edu": 5483
+    },
+    "sha256": "9e5dd4c7244b000f5b0de6f316b9074349263a521eb9d7a1b0d332d779578953"
+  },
+  "train_bytes": 8000000,
+  "training_schedule": "981c9fef14e1582bd3e6cded7f8b207546c4159e57beb65ab9bbbdd65bb3c5eb",
+  "fit": {
+    "3": {
+      "rows": 66406,
+      "ridge": 391741.1251464844,
+      "changed": 0.7978677749633789
+    },
+    "10": {
+      "rows": 66406,
+      "ridge": 792704.0376464844,
+      "changed": 0.8816871643066406
+    }
+  },
+  "arms": {
+    "refit": {
+      "ratio": 12.381013303398795,
+      "zip_s": 56.126092304999474,
+      "unzip_s": 64.19303323398344,
+      "bytes": 7753808,
+      "sha256": "4f1c442351f733eabf2448f4f2345c046cf8f397a525f656fe8b86426d79263a",
+      "exact": true,
+      "steps": 6960,
+      "steady_s": 53.272,
+      "steady_tokens": 11406266
+    },
+    "unfitted": {
+      "ratio": 12.378751100064795,
+      "zip_s": 57.56180364097236,
+      "unzip_s": 64.32565734101809,
+      "bytes": 7755225,
+      "sha256": "0e4b654da2313d360e1437a5b5ff08a447d85744b7d0c1328c8221d0e3a1d23c",
+      "exact": true,
+      "steps": 6960,
+      "steady_s": 53.449,
+      "steady_tokens": 11404129
+    }
+  },
+  "fit_s": 16.62116253800923,
+  "weight_hash": "91ed7340e7dca4d0a82e3cb4a22fa1bfe0be4fed9661f37e9aaddd2a0ef92397",
+  "asset_bytes": 4196189,
+  "complete": true
+}

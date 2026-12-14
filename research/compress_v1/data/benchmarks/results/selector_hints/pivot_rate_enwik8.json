@@ -1,0 +1,18 @@
+{
+  "dataset": "rate_enwik8",
+  "live": 897381,
+  "reached_distinct": 315847,
+  "pivot_correct": 22983,
+  "suffix_at_least": {
+    "1": 7352,
+    "2": 4028,
+    "3": 2541,
+    "4": 1715
+  },
+  "suffix_with_existing_rows": {
+    "1": 3302,
+    "2": 1326,
+    "3": 523,
+    "4": 201
+  }
+}

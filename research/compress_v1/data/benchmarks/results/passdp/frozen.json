@@ -1,0 +1,9 @@
+{
+  "arm": "conservative",
+  "params": [
+    0.0,
+    36.0
+  ],
+  "strict_winners": [],
+  "dev_sha": "c5bcd298ace2889e88e8623c23b0fdf967ba006a62127885da77eaf64b069d4f"
+}

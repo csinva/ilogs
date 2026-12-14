@@ -599,7 +599,6 @@ if HAVE_GPU:
             return self.dr[ix], self.ll[ix]
 
         def close(self):
-            import time as _t
             self.ex.shutdown(wait=True)
             self.keep = []
             st = self.c.stats.setdefault("nmix", dict(zip_draft_s=0.0, rows=0, drafts=0))

@@ -1,0 +1,86 @@
+{
+  "job": "2676767",
+  "version": "ilogs-gpu-v18.5-short-window-model",
+  "input": {
+    "split": "gb",
+    "sources": {
+      "hermes_traces": {
+        "bytes": 250000000,
+        "documents": 3094
+      },
+      "bcp_search": {
+        "bytes": 250000000,
+        "documents": 779
+      },
+      "swe_chat": {
+        "bytes": 250000000,
+        "documents": 636
+      },
+      "fineweb_edu": {
+        "bytes": 250000000,
+        "documents": 53314
+      }
+    },
+    "bytes": 1000000000,
+    "documents": 57823,
+    "sha": "3addb17cf7ec648328006dd3ce34e2a7d558c0a8052ac1c35631cfdabebecec8"
+  },
+  "ranks": {
+    "512": [
+      5,
+      7,
+      3,
+      6,
+      2,
+      1,
+      0,
+      4
+    ],
+    "1024": [
+      4,
+      6,
+      7,
+      5,
+      2,
+      0,
+      1,
+      3
+    ]
+  },
+  "arms": {
+    "learned4": {
+      "zip_s": 555.8502459970186,
+      "load_s": 1.789304070000071,
+      "bytes": 60035309,
+      "ratio": 16.65686437959368,
+      "sha256": "9faf40b503d5c0d45febd12856568e78b3a07f9a19863f47d9745a1bff0f524b",
+      "body": {
+        "hermes_traces": 2489737,
+        "bcp_search": 11557603,
+        "swe_chat": 13367849,
+        "fineweb_edu": 29008935
+      },
+      "zip_stats": {
+        "zip_gpu_s": 344.5547363758087,
+        "gains_s": 111.15401411056519,
+        "gains_bytes": 38124,
+        "events": 104579744,
+        "hdr_bytes": 3611185,
+        "prep_s": 186.56
+      },
+      "unzip_s": 531.0710859760002,
+      "exact": true,
+      "decode": {
+        "unzip_steps": 39552,
+        "slot_steps": 90316419,
+        "steady_s": 503.288,
+        "steady_tokens": 103146428,
+        "accepted_per_step": 0.158,
+        "unzip_gpu_s": 517.9577062129974,
+        "drain_s": 14.4,
+        "capture_s": 0.5,
+        "cap_slots": 2449
+      }
+    }
+  }
+}

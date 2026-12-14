@@ -1,0 +1,24 @@
+{
+  "split": "gb",
+  "sources": {
+    "hermes_traces": {
+      "bytes": 250000000,
+      "documents": 3094
+    },
+    "bcp_search": {
+      "bytes": 250000000,
+      "documents": 779
+    },
+    "swe_chat": {
+      "bytes": 250000000,
+      "documents": 636
+    },
+    "fineweb_edu": {
+      "bytes": 250000000,
+      "documents": 53314
+    }
+  },
+  "bytes": 1000000000,
+  "documents": 57823,
+  "sha": "3addb17cf7ec648328006dd3ce34e2a7d558c0a8052ac1c35631cfdabebecec8"
+}

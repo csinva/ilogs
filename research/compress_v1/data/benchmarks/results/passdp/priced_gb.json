@@ -1,0 +1,128 @@
+{
+  "version": "ilogs-gpu-v18.2-short-window-model",
+  "input": {
+    "split": "gb",
+    "sources": {
+      "hermes_traces": {
+        "bytes": 250000000,
+        "documents": 3094
+      },
+      "bcp_search": {
+        "bytes": 250000000,
+        "documents": 779
+      },
+      "swe_chat": {
+        "bytes": 250000000,
+        "documents": 636
+      },
+      "fineweb_edu": {
+        "bytes": 250000000,
+        "documents": 53314
+      }
+    },
+    "bytes": 1000000000,
+    "documents": 57823,
+    "sha": "3addb17cf7ec648328006dd3ce34e2a7d558c0a8052ac1c35631cfdabebecec8"
+  },
+  "job": "2676047",
+  "host": "voyage-gpu-5.eu-iceland1-a.compute.internal",
+  "load_s": 3.183316307957284,
+  "jit_s": 6.014544302015565,
+  "arms": {
+    "baseline": {
+      "bytes": 59496028,
+      "ratio": 16.807844718642393,
+      "sha": "d58b66a6a2e42ec43351411b4003487cc00c30288dcf40e305ef9634a669907b",
+      "zip_stage_s": 711.1477282139822,
+      "parse": {},
+      "zip_stats": {
+        "events": 104579744,
+        "tokens": 272588187,
+        "residual": 126537223,
+        "markers": 263360,
+        "copies": 329678,
+        "copy_bytes": 1394668,
+        "zip_gpu_s": 365.8238697052002,
+        "parse_s": 24.812052011489868,
+        "copies_s": 27.668944597244263,
+        "gains_s": 81.51615571975708,
+        "hdr_bytes": 3610792,
+        "mask_bytes": 12416
+      },
+      "decode": [
+        {
+          "s": 745.6399174610269,
+          "exact": true,
+          "unzip_steps": 45520,
+          "slot_steps": 90744119,
+          "steady_tokens": 104533447,
+          "steady_s": 664.794,
+          "capture_s": 0.36,
+          "drain_s": 2.35,
+          "accepted_per_step": 0.1525,
+          "n_jobs": 72251,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 667.420982837677
+        }
+      ]
+    },
+    "rate": {
+      "bytes": 59166002,
+      "ratio": 16.901598319927043,
+      "sha": "a98fa8208ac7f7690a9d0abb105b8fab20e1f2fa45a1c9917a198f3b80aed067",
+      "zip_stage_s": 643.184496960952,
+      "parse": {
+        "extra_tokens": 5797057,
+        "small_commands": 70753,
+        "gap_commands": 72852,
+        "plan_s": 30.91562627296662,
+        "native_copy_bytes": 2622502,
+        "rank_copy_bytes": 2562930,
+        "source_modes": [
+          37819,
+          35379,
+          10357,
+          3324,
+          1601,
+          42338,
+          4133,
+          615813
+        ],
+        "ranked_wire": true
+      },
+      "zip_stats": {
+        "events": 100035970,
+        "tokens": 272588187,
+        "residual": 120740166,
+        "markers": 329833,
+        "copies": 750764,
+        "copy_bytes": 2562930,
+        "zip_gpu_s": 347.3352265357971,
+        "parse_s": 39.723342418670654,
+        "copies_s": 34.09140491485596,
+        "gains_s": 2.2649765014648438e-05,
+        "hdr_bytes": 4825683,
+        "mask_bytes": 12416
+      },
+      "decode": [
+        {
+          "s": 729.7596895800089,
+          "exact": true,
+          "unzip_steps": 44048,
+          "slot_steps": 87782494,
+          "steady_tokens": 99972412,
+          "steady_s": 642.625,
+          "capture_s": 0.14,
+          "drain_s": 2.38,
+          "accepted_per_step": 0.1397,
+          "n_jobs": 71213,
+          "cap_slots": 2007,
+          "unzip_gpu_s": 645.0822143554688
+        }
+      ]
+    }
+  },
+  "zero_growth": "rate",
+  "chosen": "rate",
+  "complete": true
+}

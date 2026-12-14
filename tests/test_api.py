@@ -74,13 +74,13 @@ def test_small_header(fake, monkeypatch):
 
 
 def test_old_formats_refused(fake):
-    """archives of ilogs before 1.0 (formats 2 and 3) get a clear error naming the release that reads them"""
+    """archives of unreleased research builds (formats 2 and 3) get a clear error"""
     import struct
     import zlib
     d = b"old archive text\n"
     for old in (api.MAGIC + bytes([3, 0]) + b"\x02" + api._varint(len(d)) + struct.pack("<I", zlib.crc32(d)) + api._varint(len(d)) + d,
                 api.MAGIC + bytes([2, 4]) + b"name"):
-        with pytest.raises(ilogs.FormatError, match="before 1.0"):
+        with pytest.raises(ilogs.FormatError, match="unreleased research build"):
             ilogs.decompress(old)
 
 
@@ -452,6 +452,19 @@ def test_dangling_bundle_and_unwritable_hub_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(huggingface_hub, "snapshot_download", denied)
     with pytest.raises(FileNotFoundError, match=r"links to deleted files.*HF_HOME"):
         api._paths(name)
+
+
+def test_friendly_coder_names():
+    """users pass and see "default" / "long" or the Hugging Face names; the internal ids still work and stay in archives"""
+    for name in ("default", "imodels/ilogs-lm", api.DEFAULT_CODER):
+        assert api.coder_id(name) == api.DEFAULT_CODER
+    for name in ("long", "imodels/ilogs-lm-long", api.LONG_CODER):
+        assert api.coder_id(name) == api.LONG_CODER
+    assert api.coder_label(api.DEFAULT_CODER) == "default (imodels/ilogs-lm)"
+    assert api.coder_label("long") == "long (imodels/ilogs-lm-long)"
+    assert api.CODER_IDS == {1: api.DEFAULT_CODER, 2: api.LONG_CODER}  # archive ids unchanged
+    with pytest.raises(ValueError, match="default \\(imodels/ilogs-lm\\)"):
+        api._paths("nope")
 
 
 def test_hub_pins():

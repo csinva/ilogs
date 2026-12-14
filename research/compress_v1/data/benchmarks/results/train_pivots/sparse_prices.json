@@ -1,0 +1,22 @@
+[
+  {
+    "split": "dev",
+    "positions": 1421652,
+    "commands": 7,
+    "frame_bytes": 8,
+    "rank_bytes": 17,
+    "archive_bytes": 708320,
+    "net_saved": -5,
+    "placement_checks": 32
+  },
+  {
+    "split": "check",
+    "positions": 4780232,
+    "commands": 60,
+    "frame_bytes": 9,
+    "rank_bytes": 133,
+    "archive_bytes": 3991524,
+    "net_saved": 5,
+    "placement_checks": 32
+  }
+]

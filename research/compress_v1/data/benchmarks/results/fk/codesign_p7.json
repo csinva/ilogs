@@ -1,0 +1,89 @@
+{
+  "job": "2676755",
+  "input": {
+    "bytes": 96000000,
+    "sources": {
+      "hermes_traces": 279,
+      "bcp_search": 69,
+      "swe_chat": 54,
+      "fineweb_edu": 5483
+    },
+    "sha256": "9e5dd4c7244b000f5b0de6f316b9074349263a521eb9d7a1b0d332d779578953"
+  },
+  "version": "ilogs-gpu-v18.5-short-window-model",
+  "arms": {
+    "native": {
+      "zip_s": 55.641000400006305,
+      "zip_gpu_s": 38.00150418281555,
+      "body": {
+        "hermes_traces": 289153,
+        "bcp_search": 1210368,
+        "swe_chat": 2958300,
+        "fineweb_edu": 2838509
+      },
+      "events": 12305186,
+      "bytes": 7722578,
+      "ratio": 12.43108195216675,
+      "sha": "6ca89cd578bc633e691568917b3650c5240f94045617e0313e51c512fe23a58b",
+      "decode": [
+        {
+          "s": 72.1811342209985,
+          "exact": true,
+          "unzip_steps": 6960,
+          "steady_s": 60.161,
+          "steady_tokens": 11405334,
+          "accepted_per_step": 0.1525,
+          "unzip_gpu_s": 70.58129096031189,
+          "drain_s": 10.12
+        },
+        {
+          "s": 72.03191848599818,
+          "exact": true,
+          "unzip_steps": 6960,
+          "steady_s": 60.319,
+          "steady_tokens": 11404269,
+          "accepted_per_step": 0.1524,
+          "unzip_gpu_s": 70.38296604156494,
+          "drain_s": 10.03
+        }
+      ]
+    },
+    "p7": {
+      "zip_s": 59.02192630499485,
+      "zip_gpu_s": 39.836761713027954,
+      "body": {
+        "hermes_traces": 289336,
+        "bcp_search": 1210608,
+        "swe_chat": 2958464,
+        "fineweb_edu": 2839871
+      },
+      "events": 12305186,
+      "bytes": 7724527,
+      "ratio": 12.427945426302477,
+      "sha": "bf8a51ecafc83a6a7828d72fbe782aea41630839942d9cc2c59f97d8d33cd8f2",
+      "decode": [
+        {
+          "s": 71.92861276699114,
+          "exact": true,
+          "unzip_steps": 6960,
+          "steady_s": 57.589,
+          "steady_tokens": 11404724,
+          "accepted_per_step": 0.1525,
+          "unzip_gpu_s": 70.3543164730072,
+          "drain_s": 9.85
+        },
+        {
+          "s": 69.23033789999317,
+          "exact": true,
+          "unzip_steps": 6960,
+          "steady_s": 57.742,
+          "steady_tokens": 11403943,
+          "accepted_per_step": 0.1523,
+          "unzip_gpu_s": 67.5873486995697,
+          "drain_s": 9.8
+        }
+      ]
+    }
+  },
+  "complete": true
+}

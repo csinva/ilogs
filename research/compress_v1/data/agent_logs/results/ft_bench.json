@@ -2552,8 +2552,8 @@
  },
  "general": {
   "rows_raw": 2916000,
-  "rows_kept": 2884912,
-  "tokens": 2904486031
+  "rows_kept": 2869539,
+  "tokens": 2869527095
  },
  "prev_pilot": {
   "bench_swe_chat": 0.28190398030365205,

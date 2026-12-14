@@ -23,7 +23,7 @@ from ilogs.engine import gpu_range
 from ilogs.procs import can_fork
 from ilogs.engine import vllm_coder as vc
 from ilogs.engine.qwen3 import BN_ATT, Qwen3Engine, layer_windows, ring_sizes, tiles_for, QPT
-from ilogs.engine.vllm_coder import MAGIC, _varint, _read_varint
+from ilogs.engine.vllm_coder import MAGIC, _varint
 import triton
 import triton.language as tl
 from ilogs.engine.gpu_draft import _hash as _ghash, _slot as _gslot
@@ -463,7 +463,6 @@ class EngineCoder(vc.VllmCoder):
         if os.environ.get("ILOGS_HEAD_WINDOWS"):  # probe: "layer,kv_head,window,sinks;..." over the version's head_windows
             head_windows = [[int(v) for v in e.split(",")] for e in os.environ["ILOGS_HEAD_WINDOWS"].split(";") if e]
         self.max_len = segment + 2 + self.spec  # draft rows past a segment's end write scratch positions
-        per_tok = None
         import json as _j
         cfg = _j.load(open(os.path.join(model, "config.json")))
         # fp8: k and v rounded to e4m3 in the cache; fp8v4: k e4m3, v 4-bit with fp16 scales per 32 (format)
@@ -840,7 +839,7 @@ class EngineCoder(vc.VllmCoder):
         are views of a reused pinned buffer, valid only during the call); returns None after the last call."""
         dev = "cuda"
         S = self.slots
-        flat_in, flat_tg, pieces = [], [], []  # pieces: (segment index, first position, rows)
+        flat_in, flat_tg = [], []
         tin = None
         if self._zip_up32 and ZIP_NP:  # ILOGS_ZIP_UP32: one int32 upload; the input rows built on the GPU (same values)
             ln = np.array([len(x) for x in segs], dtype=np.int64)

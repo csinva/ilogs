@@ -1,0 +1,89 @@
+{
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v23w_mix/model.safetensors",
+ "int_sha256": "dbd30fb9ef7ce4b639cf10d28c7892c1d40ba9ba37e5679f70ae35a49e36c25e",
+ "float_model": "/data20/chandan.singh/runs/lp03_ft/v23w_mix_heal/merged",
+ "float_qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "docs_per_set": 3,
+ "segs_per_doc": 2,
+ "note": "float = the checkpoint's fa4 forward under set_qat(float_qat) (float softmax in the attention, float CE over the vocab tokens)",
+ "sets": {
+  "heldout_agent": {
+   "tokens": 32587,
+   "segments": 5,
+   "int_bits_per_token": 1.04257,
+   "qat_bits_per_token": 1.04028,
+   "float_bits_per_token": 1.03143,
+   "int_vs_qat_pct": 0.2207,
+   "int_vs_float_pct": 1.0802,
+   "seconds": 23,
+   "d_exp_max": 18,
+   "d_saturated": 0,
+   "d_values": 1401501696
+  },
+  "heldout_syslog": {
+   "tokens": 20998,
+   "segments": 4,
+   "int_bits_per_token": 1.93203,
+   "qat_bits_per_token": 1.93066,
+   "float_bits_per_token": 1.92853,
+   "int_vs_qat_pct": 0.0712,
+   "int_vs_float_pct": 0.1815,
+   "seconds": 5,
+   "d_exp_max": 19,
+   "d_saturated": 0,
+   "d_values": 2304583680
+  },
+  "heldout_code": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 2.2434,
+   "qat_bits_per_token": 2.24441,
+   "float_bits_per_token": 2.22676,
+   "int_vs_qat_pct": -0.0448,
+   "int_vs_float_pct": 0.7474,
+   "seconds": 14,
+   "d_exp_max": 19,
+   "d_saturated": 0,
+   "d_values": 4418512896
+  },
+  "heldout_json": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.33014,
+   "qat_bits_per_token": 1.3302,
+   "float_bits_per_token": 1.32413,
+   "int_vs_qat_pct": -0.0051,
+   "int_vs_float_pct": 0.4533,
+   "seconds": 14,
+   "d_exp_max": 19,
+   "d_saturated": 0,
+   "d_values": 6532442112
+  },
+  "fineweb_val": {
+   "tokens": 2523,
+   "segments": 3,
+   "int_bits_per_token": 4.5439,
+   "qat_bits_per_token": 4.54622,
+   "float_bits_per_token": 4.53661,
+   "int_vs_qat_pct": -0.0511,
+   "int_vs_float_pct": 0.1607,
+   "seconds": 1,
+   "d_exp_max": 19,
+   "d_saturated": 0,
+   "d_values": 6640951296
+  },
+  "heldout_code2": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.94169,
+   "qat_bits_per_token": 1.93894,
+   "float_bits_per_token": 1.92548,
+   "int_vs_qat_pct": 0.1422,
+   "int_vs_float_pct": 0.8422,
+   "seconds": 14,
+   "d_exp_max": 19,
+   "d_saturated": 0,
+   "d_values": 8754880512
+  }
+ }
+}

@@ -31,7 +31,6 @@ import hashlib
 import itertools
 import math
 import os
-import struct
 import time
 
 import numpy as np

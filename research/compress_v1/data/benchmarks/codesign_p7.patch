@@ -1,0 +1,68 @@
+--- engine_int_attn.py
++++ engine_int_attn.py
+@@ -200,7 +200,6 @@
+             else:
+                 tl.store(sbase + (j * BN + tl.arange(0, BN))[None, :], s, mask=valid[:, None])  # only rows with a query
+     l = tl.zeros([R], tl.int32)
+-    ah = tl.zeros([R, D], tl.int32)
+     al = tl.zeros([R, D], tl.int32)
+     for j in range(0, nblk - first + 1):  # pass 2: table exp, P.V
+         blk = tl.where(j == 0, 0, first + j - 1)
+@@ -269,23 +268,19 @@
+                 p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
+             else:
+                 p = tl.load(TAB + tl.minimum(dd, NT - 1))
+-            p = tl.where(hid, 0, p)
++            p = tl.where(hid, 0, tl.minimum((p + 16) >> 5, 127))
+             l += tl.sum(p, 1)
+             if SKIP == 1:
+                 if tl.max(tl.max(p, 1), 0) > 0:
+                     v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=kin[:, None], other=0)
+-                    ah = tl.dot((p >> 6).to(tl.int8), v, ah, out_dtype=tl.int32)
+-                    al = tl.dot((p & 63).to(tl.int8), v, al, out_dtype=tl.int32)
++                    al = tl.dot(p.to(tl.int8), v, al, out_dtype=tl.int32)
+             else:
+                 vin = kin
+                 if VKEY:
+                     vin = kin & (tl.max(p, 0) > 0)
+                 v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=vin[:, None], other=0)
+-                ph = (p >> 6).to(tl.int8)
+-                pl = (p & 63).to(tl.int8)
+-                ah = tl.dot(ph, v, ah, out_dtype=tl.int32)
+-                al = tl.dot(pl, v, al, out_dtype=tl.int32)
+-    acc = (ah.to(tl.int64) * 64 + al.to(tl.int64)) << OSH
++                al = tl.dot(p.to(tl.int8), v, al, out_dtype=tl.int32)
++    acc = al.to(tl.int64) << OSH
+     l64 = tl.maximum(l, 1).to(tl.int64)[:, None]
+     mag = tl.where(acc < 0, -acc, acc)
+     if DIVM == 3:
+@@ -409,7 +404,7 @@
+         f = dd & 63
+         y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+         p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
+-        p = tl.where(hid, 0, p)
++        p = tl.where(hid, 0, tl.minimum((p + 16) >> 5, 127))
+         # sink P
+         hid0 = s0 == -2147483647
+         xd0 = m[:, None] - tl.where(hid0, m[:, None], s0)
+@@ -418,16 +413,14 @@
+         f0 = dd0 & 63
+         y0 = 32768 - ((f0 * (C1 - ((f0 * (C2 - ((f0 * C3) >> 6))) >> 6))) >> 6)
+         ps = tl.minimum(y0 >> 3, 4095) >> tl.minimum(e0, 31)
+-        ps = tl.where(hid0, 0, ps)
++        ps = tl.where(hid0, 0, tl.minimum((ps + 16) >> 5, 127))
+         l = tl.sum(p, 1) + tl.sum(ps, 1)
+         if VKEY:  # V only for keys with a nonzero P on some row (the others add exactly 0)
+             v = tl.load(vb + ci[:, None] * sv_p + d[None, :], mask=(kin & (tl.max(p, 0) > 0))[:, None], other=0)
+             v0 = tl.load(vb + cs[:, None] * sv_p + d[None, :], mask=(sin & (tl.max(ps, 0) > 0))[:, None], other=0)
+-        ah = tl.dot((p >> 6).to(tl.int8), v, out_dtype=tl.int32)
+-        ah = tl.dot((ps >> 6).to(tl.int8), v0, ah, out_dtype=tl.int32)
+-        al = tl.dot((p & 63).to(tl.int8), v, out_dtype=tl.int32)
+-        al = tl.dot((ps & 63).to(tl.int8), v0, al, out_dtype=tl.int32)
+-        acc = (ah.to(tl.int64) * 64 + al.to(tl.int64)) << OSH
++        al = tl.dot(p.to(tl.int8), v, out_dtype=tl.int32)
++        al = tl.dot(ps.to(tl.int8), v0, al, out_dtype=tl.int32)
++        acc = al.to(tl.int64) << OSH
+         l64 = tl.maximum(l, 1).to(tl.int64)[:, None]
+         mag = tl.where(acc < 0, -acc, acc)
+         num = mag + l64 // 2

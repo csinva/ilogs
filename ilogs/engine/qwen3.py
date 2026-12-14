@@ -668,7 +668,7 @@ class Qwen3Engine:
     def forward(self, tokens, slots, pos, tiles, qt=QPT):
         """tiles: int32 [4, T] (slot, first row, n, first position); qt: the most positions per tile (QPT or QZIP)."""
         M = tokens.shape[0]
-        H, NH, NKV, D = self.H, self.NH, self.NKV, self.D
+        H, NH, D = self.H, self.NH, self.D
         x = self.embed[tokens]  # residual stream [M, H] bf16
         hn = torch.empty_like(x)
         q = torch.empty(M, NH, D, dtype=torch.bfloat16, device=x.device)
@@ -691,7 +691,7 @@ class Qwen3Engine:
         return out
 
     def _forward_fused(self, x, hn, q, ao, slots, pos, tiles, M, T, qt=QPT):
-        H, NH, NKV, D = self.H, self.NH, self.NKV, self.D
+        H = self.H
         x = x.clone()  # residual stream, updated in place by the norms
         m = None
         act = torch.empty(M, self.I, dtype=torch.bfloat16, device=x.device)

@@ -28,7 +28,7 @@ LLMs are excellent at compressing text data, but doing so has been prohibitively
 To remedy this, we design `ilogs`, a solution that co-optimizes an LM and a compression engine for lossless text compression, enabling diverse improvements, e.g. better model pruning and speculative unzipping.
 
 - ilogs achieves a {{speed_hi:.0f}}× speedup with a {{1+gain_lo/100:.1f}}× higher compression ratio against the best baseline (paq8px -8) on coding-agent logs and Wikipedia
-- Works across devices (tested on Linux and Mac) with checksum verifications
+- Works across devices (tested on Linux & Mac) with checksum verifications
 
 ::: figure fig-1 hero
 **Fig. 1.** Compression ratio versus compression time on agent logs and Wikipedia.
@@ -68,7 +68,7 @@ The [evaluation data page](https://github.com/voyage-ai/ilogs/blob/main/research
 classical compressors & with 17 neural compressors.
 Most pair a pretrained model with an arithmetic coder ([gptzip], [FineZip], [Nacrith], [ts_zip], [LLMZip], [llama-zip], [AlphaZip],
 [Hybrid-LLM] & [LMIC]), while others train their model as they compress ([tufazip v2][tufazip], [NNCP], [TRACE], [StateSMix], [lstm-compress] & [cmix]). 
-Two research works ([Adams et al.][Adams] & [Yan et al.][Yan]) further optimize coding speed and improve batching. Hover over a point in Fig. [2](#fig-2) for more details on a method & how we ran it. Each baseline uses the best settings its authors give for 1 MB inputs, & every compressor restored its inputs exactly (for LMIC we checked a sample). We find that `ilogs` achieves pareto-optimal performance against all baselines:
+Two research works ([Adams et al.][Adams] & [Yan et al.][Yan]) further optimize coding speed and improve batching. Hover over a point in Fig. [2](#fig-2) for more details on a method & how we ran it. Each baseline uses the best settings its authors give for 1 MB inputs, & every compressor restored its inputs exactly (for LMIC we checked a sample). `ilogs` achieves pareto improvements over the baselines:
 
 ::: figure fig-2 toggle
 **Fig. 2.** Compression ratio against estimated time for every compressor; the buttons below the plot switch between views. Hover over any point for details.
@@ -95,7 +95,7 @@ appear in an agent-trace source in training (4% to 12% of their 32-token windows
 gptzip, FineZip, Nacrith & tufazip v2 were not run on it, & LLMZip, llama-zip & AlphaZip only on 2 systems; ratios are pooled over the 14 systems. The log compressors are shown in brown. Times are estimates on 8 CPU cores (16 threads), plus one H100 GPU for the language-model methods.
 :::
 
-**ilogs moves LM compression from days to minutes.** Before ilogs, an LM beat the best
+**ilogs makes LM compression way faster.** Before ilogs, an LM beat the best
 classical compressor only at more than a day of compute per GB. ilogs beats it in minutes on one GPU.
 To achieve a 10x compression ratio, ilogs achieves a {{yan10_x:.0f}}× speedup over the next-fastest baseline (Yan et al.).
 Only llama-zip achieves a better compression ratio, but it does so by using a 35B model tha takes weeks per GB.
@@ -136,8 +136,8 @@ Fig. [2](#fig-2). Every round trip restored its input exactly. One H100 per job.
 ::: details Granular breakdown of individual changes
 ::: table tab-ablate ablate21
 **Table 1.** The changes in ilogs, by group. Where a change can be taken out of the final version, the row gives the
-effect of taking it out at 8K segments, measured against ilogs in the same job on 64 MB of each dataset: the change in
-compression ratio (on the mix, & on Wikipedia & agent logs alone), zip & unzip time as multiples of ilogs', & zip +
+effect of taking it out at 8K segments, measured against ilogs in the same job on 64 MB of each dataset: the compression
+ratio (on the mix, & on Wikipedia & agent logs alone; the change from ilogs in parentheses, blue higher, red lower), zip & unzip time as multiples of ilogs', & zip +
 unzip minutes for 1 GB. Times use the same 1 GB estimate as ilogs' own points (each side's GPU speed from a 4K run that
 keeps every slot busy) where both sides have one; the whole engine, the last fine-tune & our kernels use the 8K runs'
 times. Without drafts the engine decodes only with copies & the n-gram mixture off, so speculative unzip is measured with
@@ -147,86 +147,54 @@ when the change was added.
 :::
 ### 3.1. An optimized LM {#sec-3-1}
 
-We cut [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) from 28 to 13 layers & fine-tune it on
-agent logs, system logs & general text, using the full model as a teacher. Eleven layers attend only to the last 53 or
-117 tokens & two to the last 512 or 1,024, so the cache for each stream stays the same size at any input length; in
-two layers, half of the heads use a 245-token window. A dictionary of 4,096 common token pairs lets one model step
-code two tokens, & weights, activations & the cache are all integers. Each archive's header lists the token ids that
-occur in its text, so the output layer scores only those ids rather than all 151,669 in Qwen3's vocabulary: this saves
-time & gives no probability to tokens that never appear. A second, 20-layer model with longer windows
-(256 to 2,048 tokens, & two layers that see the whole segment) trades speed for ratio: it is the upper part of each
-ilogs line.
+LM inference takes almost all of the time in zip/unzip, so it's critical that the LM is fast.
+We found that [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) was the best existing model for the task,
+and then further optimized it by cutting it from 28 to 13 layers & finetuning it on
+agent logs, system logs & general text.
+We release two models on Huggingface accompanying the package: [ilogs-lm](https://huggingface.co/imodels/ilogs-lm), the 13-layer
+default, & [ilogs-lm-long](https://huggingface.co/imodels/ilogs-lm-long), a 20-layer model with longer windows that trades
+speed for ratio (the upper part of each ilogs line).
+They were both finetuned on 5.9 billion tokens of public text from 65 sources emphasizing agent logs (and non-overlapping with our evals); see the model cards at those links for details.
+They include several optimizations beyond for speed:
+(i) most layers only attend to the last 53 tokens,
+(ii) a dictionary of 4,096 common token pairs lets one model step code two tokens,
+(iii) weights, activations & the cache are integers,
+& (iv) each archive's header lists the token ids its text uses, so the model prunes the vocab before running at test-time.
 
-We collected 5.9 billion tokens of public training text from 65 sources (Table [A1](#tab-data)). Half of it is agent
-logs from 40 datasets: coding sessions, terminal & research agents, & runs of many agents working together. A fifth
-is system logs from 17 sources, such as server, database, cloud & security logs. The rest is general text, code,
-structured files & other languages, so the model keeps what the base model knew about ordinary text. Our benchmark
-stays out of training: we leave out PairLogs & Wikipedia entirely & drop any training document that shares a rare
-32-token window with an evaluation file.
 
-::: details Training data
-::: table tab-data md
-**Table A1.** Training data of the ilogs model, by group: number of sources, tokens (Qwen3 tokenizer) & share of
-the mix. Each agent log source is capped at about 95M tokens & each system log source at about 78M.
-
-| Group | Examples | Sources | Tokens | Share |
-|---|:--|--:|--:|--:|
-| Agent logs | [SWE-chat](https://huggingface.co/datasets/SALT-NLP/SWE-chat), [agentlogs](https://huggingface.co/datasets/risenlab/agentlogs), [Nemotron agentic](https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v2) | 40 | 2.94B | 49.9% |
-| System logs | server, database, cloud & security logs (not Loghub) | 17 | 1.18B | 20.0% |
-| Web text | [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu), Wikipedia removed | 1 | 0.64B | 10.9% |
-| Code | [Stack v2](https://huggingface.co/datasets/common-pile/stackv2), openly licensed files, about 40 languages | 2 | 0.48B | 8.2% |
-| Structured files | JSON, YAML, XML & CSV from Stack v2 | 4 | 0.32B | 5.5% |
-| Other languages | [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2), 15 languages | 1 | 0.32B | 5.5% |
-| **All** | | **65** | **5.89B** | **100%** |
-:::
-
-Before training we removed 12.7M duplicate documents, 194,092 documents that contained secrets, & 1,404 documents
-that overlapped an evaluation file. The final fine-tuning run took 2,500 steps of about 400,000 tokens each, about a
-billion tokens; earlier runs in the model's history used similar mixes.
-:::
-
-We fine-tune once & use the same weights for every archive. In [tufazip v2][tufazip], the model learns during
-compression & the decoder repeats those updates, which costs time at both ends.
 
 ### 3.2. Compression engine: copies, drafts & segments {#sec-3-2}
 
-Before the model sees the input, ilogs rewrites JSON lines in compact form & stores each long exact repeat (at least
-48 tokens, or 128 when it is close by) as a reference to earlier text, with an uncoded marker where text was cut out.
-Timestamps, hex strings, UUIDs, line numbers, number columns & base64 go to side streams compressed with LZMA, &
-long repeated JSON values move after the structure. All inputs of up to a GB share one archive, so a copy can point
-anywhere in it. A quick probe per archive decides whether to mix the model's probabilities with an n-gram model, &
-any frame that LZMA codes smaller is stored that way.
+Even a fast LM pays for every token it codes, so the  compression engine minimizes the number of LM forward passes needed, while parallelizing compute. Before the model sees the input, ilogs moves text that a simpler method codes more cheaply out of its way:
+(i) JSON lines are compacted & long repeated JSON values move after the structure,
+(ii) each long exact repeat (at least 48 tokens, or 128 when close by) becomes a reference to earlier text anywhere in
+the archive,
+(iii) timestamps, hex strings, UUIDs, line numbers, number columns & base64 go to side streams coded with [LZMA](https://en.wikipedia.org/wiki/LZMA),
+& (iv) a quick probe decides whether to mix the model's probabilities with an n-gram model, & any frame that LZMA codes
+smaller is stored that way.
 
-Shorter repeats help unzip. When a command repeats, the decoder drafts the tokens that followed it last time, up to
-eight, from tables on the GPU & the CPU, & the GPU scores the whole draft in one pass. Each correct token is recovered without a model step of its own.
-At the first mismatch, the decoder reads the correct token from the archive & drafts again. A gate spends each step’s
-spare rows on the drafts most likely to be accepted. Drafting does not change the archive: unzip produces the same bits
-with or without it.
+Unzip is slower than zip, since it recovers one token at a time. Agent logs repeat commands & their output, so when
+a command repeats, the decoder drafts the tokens that followed it last time (up to 8) & the GPU checks the whole
+draft in one pass (like [speculative decoding](https://en.wikipedia.org/wiki/Speculative_decoding)).
 
-We split each input into segments of up to 16,384 events (an event is a token or a token pair) & decode thousands
-of segments at once as independent streams. Longer segments give the model more context but leave fewer streams to
-batch. The points along each ilogs line in Fig. [2](#fig-2) are segment lengths; the release uses 16,384 events for
-inputs over 4 MiB & shorter segments for smaller ones.
+To fill the GPU, we split each input into segments of up to $2^{14}$ tokens & decode thousands
+of segments at once. Longer segments give the model more context but leave fewer streams to
+batch: the points along each ilogs line in Fig. [2](#fig-2) are segment lengths.
+The package defaults to $2^{14}$ tokens for inputs over 4 MiB & shorter segments for smaller ones.
 
 ### 3.3. Kernel work {#sec-3-3}
 
-To improve speed, and ensure exact unzipping, we built our own inference engine using [Triton](https://openai.com/index/triton/) (and found it improved significantly over vLLM).
+To improve speed while ensuring lossless unzipping, we built our own inference engine using [Triton](https://openai.com/index/triton/) (& found it improved significantly over vLLM).
 This allows us to do arithmetic coding work on the GPU rather than passing GPU probabilites to a CPU coder.
+We also:
+(i) run each unzip step as one CUDA graph, with fused kernels for attention, normalization & cache writes,
+(ii) keep the drafter & the probability tables on GPU too, while the CPU cores tokenize, parse fields & build
+draft tables,
+(iii) pipeline zip's chunks so the GPU does not wait,
+& (iv) use fixed tile shapes & integer arithmetic for every operation to ensure lossless zipping/unzipping.
+Note that all the code here works on CPU as well as GPU, it's just much slower.
 
-With the coder on the GPU, no step waits for the host: the coder, the drafter & the probability tables all stay
-there, one CUDA graph runs each unzip step, & fused kernels handle attention, normalization & cache writes. Meanwhile
-the CPU cores tokenize the input, parse fields & build draft tables, & zip pipelines its chunks so the GPU does not
-wait.
-
-Exact unzip also needs the same arithmetic at both ends. Arithmetic coding splits an interval among the possible next
-tokens, & unzip must compute exactly the split that zip did. In floating point, even on one GPU, a different batch
-shape can change the order of a sum & so its rounding; if that moves an interval boundary past the encoded value, the
-decoder reads the wrong token & every later prediction is made from the wrong history. Our kernels therefore use fixed
-tile shapes, so zip & unzip add in the same order, & every operation in the model, the probability table included,
-uses integer arithmetic. A laptop reproduces the GPU's probabilities bit for bit & can unzip an archive written on an
-H100.
-
-::: details More details on related work
+::: details More details on related methods
 
 **Language modeling as compression.** [Shannon (1948)](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x) showed that
 a source's entropy bounds how short a lossless code can be, & [later estimated](https://doi.org/10.1002/j.1538-7305.1951.tb01366.x)
@@ -236,43 +204,6 @@ apart. [Delétang et al. (2023)](https://arxiv.org/abs/2309.10668) showed that l
 general compressors, & [Huang et al. (2024)](https://arxiv.org/abs/2404.09937) found that how well an LLM compresses
 text tracks its benchmark scores almost linearly.
 
-**LLM & neural compressors.** [DeepZip](https://arxiv.org/abs/1811.08162) paired an RNN with arithmetic coding &
-[TRACE](https://arxiv.org/abs/2203.16114) a single transformer layer. [cmix](https://www.byronknoll.com/cmix.html) &
-[NNCP](https://bellard.org/nncp/) mix or train models as they read & reach some of the best enwik9 results, at days
-per GB. [ts_zip](https://bellard.org/ts_zip/) runs a small RWKV model on a GPU and, like ilogs, keeps its arithmetic
-exact so that a file decodes on another machine. In our runs cmix reaches {{base['cmix'][0]:.1f}}× ({{base['cmix'][3]:.1f}}× on the agent logs) at
-about {{base['cmix'][1]:.0f}} h to zip & {{base['cmix'][2]:.0f}} h to unzip per GB with 24 processes on the CPU, the highest ratio of the CPU baselines;
-NNCP with its LSTM settings reaches {{base['nncp'][0]:.1f}}× at about {{base['nncp'][1]:.0f}} h per GB each way; ts_zip reaches
-{{base['ts_zip'][0]:.1f}}× at about {{base['ts_zip'][1]:.0f}} h on the CPU; TRACE {{base['trace'][0]:.1f}}× at {{base['trace'][1]:.1f}} h to zip & {{base['trace'][2]:.0f}} h to unzip; & two CPU compressors that train as they
-read, [StateSMix (Tacconelli, 2026)](https://arxiv.org/abs/2605.02904) & lstm-compress, {{base['statesmix'][0]:.1f}}× & {{base['lstmcompress'][0]:.1f}}× at about
-{{base['statesmix'][1]+base['statesmix'][2]:.0f}} h & {{base['lstmcompress'][1]+base['lstmcompress'][2]:.0f}} h per GB for zip + unzip. [LLMZip](https://arxiv.org/abs/2306.04050),
-[FineZip](https://arxiv.org/abs/2409.17141), [AlphaZip](https://arxiv.org/abs/2409.15046),
-[LMCompress](https://arxiv.org/abs/2407.07723), [Hybrid-LLM (Armstrong et al., 2026)](https://arxiv.org/abs/2603.25526)
-& [llama-zip](https://github.com/AlexBuz/llama-zip) apply pretrained LLMs, with fine-tuning in FineZip & LMCompress,
-& reach high ratios. In our runs llama-zip (Qwen3.5-35B-A3B) reaches {{base['llamazip'][0]:.1f}}×, LLMZip (Llama-2-7B)
-{{base['llmzip'][0]:.1f}}×, Hybrid-LLM (Llama-3.1-8B) {{base['hybridllm'][0]:.1f}}× & AlphaZip (GPT-2 XL) {{base['alphazip'][0]:.1f}}×, at {{base['llamazip'][1]/24:.0f}} to {{base['alphazip'][1]/24:.0f}} days per GB
-each way, & LMIC, the small byte model of Delétang et al., {{base['lmic'][0]:.1f}}×. In our runs FineZip on Qwen3-0.6B-Base, with one adapter trained per GB as in its paper, reaches
-{{finezip[512][0]:.1f}}× at about {{finezip[512][1]:.0f}} h per GB each way ({{finezip[2048][0]:.1f}}× with 2,048-token chunks, at {{finezip[2048][1]:.0f}} h), below gptzip with
-the same model ({{gptzipb['Qwen3-0.6B-Base'][0]:.1f}}×): coding token ranks with bzip2 keeps much less than arithmetic coding does.
-[Nacrith (Tacconelli, 2026)](https://arxiv.org/abs/2602.19626) mixes SmolLM2-135M with online n-gram predictors &
-reaches {{base['nacrith'][0]:.1f}}× in our runs, at about {{base['nacrith'][1]/24:.0f}} days per GB each way with 4 processes on one H100. Speed is what holds
-these methods back, as FineZip reports 9.5 days to compress 10 MB with LLMZip & about
-4 h with its own method. Two 2026 studies target speed directly: [Adams et al.](https://arxiv.org/abs/2610.17586)
-compare inference engines & reach 181 KB/s on one A100, about 1.5 h per GB, &
-[Yan et al.](https://arxiv.org/abs/2611.05871) batch & parallelize the coder for up to 5.8× faster zip & 3.0×
-faster unzip at the same ratio. In our runs Adams et al.'s method reaches {{base['adams'][0]:.1f}}× at {{base['adams'][1]:.0f}} h to zip & {{base['adams'][2]:.0f}} h to
-unzip per GB, & Yan et al.'s fastest setting {{yan['batch 1,024'][0]:.1f}}× at {{yan['batch 1,024'][1]:.1f}} h & {{yan['batch 1,024'][2]:.1f}} h; with a 7B model it reaches
-{{yan['Qwen2.5-7B, batch 256'][0]:.1f}}× at {{yan['Qwen2.5-7B, batch 256'][1]:.0f}} h & {{yan['Qwen2.5-7B, batch 256'][2]:.0f}} h. ilogs adds a smaller model, copies & drafts on top of batching, which brings both
-directions to minutes per GB. [Adler & Tang](https://arxiv.org/abs/2601.10678) &
-[Hu & Tang](https://arxiv.org/abs/2601.17684) change the coder so it tolerates small differences between the
-probabilities seen at zip & at unzip; we remove the differences instead, with integer kernels that give the same
-result on every machine. [Mao et al. (2025)](https://arxiv.org/abs/2505.06297) find that text written by LLMs
-compresses especially well with an LLM (over 20×, against about 3× for gzip), in line with what we see on agent logs.
-Among our baselines, [gptzip](https://github.com/jxmorris12/gptzip) is a minimal LLM coding loop, &
-[tufazip](https://github.com/Tufalabs/tufazip) a transformer trained online & tuned to enwik9, which its authors report
-takes about a week per GB on two B200 GPUs. [Heurtel-Depeiges et al. (2024)](https://arxiv.org/abs/2410.05078) carry the idea to
-images & audio.
-
 **Classical compressors.** [PPM](https://doi.org/10.1109/TCOM.1984.1096090) predicts each symbol from the longest
 matching context, & [PAQ](https://mattmahoney.net/dc/) mixes the predictions of many such models with a small neural
 network; [paq8px](https://github.com/hxim/paq8px), our strongest classical baseline, descends from it. The LZ family,
@@ -280,17 +211,39 @@ network; [paq8px](https://github.com/hxim/paq8px), our strongest classical basel
 [brotli](https://www.rfc-editor.org/rfc/rfc7932), replaces repeats with references to earlier text & runs at hundreds
 of MB per second, which is why it remains the default for logs.
 
+**LLM & neural compressors.** [DeepZip](https://arxiv.org/abs/1811.08162) paired an RNN with arithmetic coding &
+[TRACE](https://arxiv.org/abs/2203.16114) a single transformer layer. [cmix](https://www.byronknoll.com/cmix.html) &
+[NNCP](https://bellard.org/nncp/) mix or train models as they read & reach some of the best enwik9 results, at days
+per GB; [StateSMix (Tacconelli, 2026)](https://arxiv.org/abs/2605.02904) & lstm-compress also train as they read, on the
+CPU. [ts_zip](https://bellard.org/ts_zip/) runs a small RWKV model on a GPU and, like ilogs, keeps its arithmetic
+exact so that a file decodes on another machine. [LLMZip](https://arxiv.org/abs/2306.04050),
+[FineZip](https://arxiv.org/abs/2409.17141), [AlphaZip](https://arxiv.org/abs/2409.15046),
+[LMCompress](https://arxiv.org/abs/2407.07723), [Hybrid-LLM (Armstrong et al., 2026)](https://arxiv.org/abs/2603.25526)
+& [llama-zip](https://github.com/AlexBuz/llama-zip) apply pretrained LLMs, with fine-tuning in FineZip & LMCompress,
+& reach high ratios; FineZip codes token ranks with bzip2, which keeps much less than arithmetic coding does.
+[Nacrith (Tacconelli, 2026)](https://arxiv.org/abs/2602.19626) mixes SmolLM2-135M with online n-gram predictors, & LMIC
+is the small byte model of Delétang et al. Speed is what holds these methods back: FineZip reports 9.5 days to compress
+10 MB with LLMZip. Two 2026 studies target speed directly: [Adams et al.](https://arxiv.org/abs/2610.17586) compare
+inference engines, & [Yan et al.](https://arxiv.org/abs/2611.05871) batch & parallelize the coder. ilogs adds a smaller
+model, copies & drafts on top of batching, which brings both directions to minutes per GB.
+[Adler & Tang](https://arxiv.org/abs/2601.10678) & [Hu & Tang](https://arxiv.org/abs/2601.17684) change the coder so it
+tolerates small differences between the probabilities seen at zip & at unzip; we remove the differences instead, with
+integer kernels that give the same result on every machine. [Mao et al. (2025)](https://arxiv.org/abs/2505.06297) find
+that text written by LLMs compresses especially well with an LLM, in line with what we see on agent logs. Among our
+baselines, [gptzip](https://github.com/jxmorris12/gptzip) is a minimal LLM coding loop, &
+[tufazip](https://github.com/Tufalabs/tufazip) a transformer trained online & tuned to enwik9.
+[Heurtel-Depeiges et al. (2024)](https://arxiv.org/abs/2410.05078) carry the idea to images & audio.
+
 **Log compression.** [Loghub](https://arxiv.org/abs/2008.06448) collects the system logs used across log research.
 [Logzip](https://arxiv.org/abs/1910.00409), [LogReducer](https://www.usenix.org/conference/fast21/presentation/wei),
 [LogShrink](https://arxiv.org/abs/2309.09479), [Denum](https://arxiv.org/abs/2408.05760) &
 [LogLite](https://arxiv.org/abs/2507.10337) split log lines into templates & variables, store timestamps & numbers
 apart (for example as deltas), & pass the pieces to classical coders. Our side streams for timestamps, hex values
 & IDs follow the same idea, but find the structure automatically rather than with rules for each log format, & the
-remaining text goes to a learned model. We ran all five with their published code & their papers' best settings, fixing bugs in LogReducer's &
-LogShrink's own code that lost bytes. On Loghub they reach ratios of 15× to 27× (ilogs {{lh['ilogs'][0]:.0f}}×, paq8px {{lh['paq'][0]:.0f}}×, xz 21×);
-LogReducer, LogShrink & LogLite restore every file exactly, Denum does not, & Logzip has no decompressor. On agent
-sessions, which are not built from fixed templates, LogReducer (3.0×), LogShrink (3.1×) & LogLite (6.1×) all fall
-below xz (6.3×). We found no LLM-based compressor built for logs.
+remaining text goes to a learned model. We ran all five with their published code & their papers' best settings, fixing
+bugs in LogReducer's & LogShrink's own code that lost bytes (Fig. [2](#fig-2), Loghub view). LogReducer, LogShrink &
+LogLite restore every file exactly, Denum does not, & Logzip has no decompressor. On agent sessions, which are not built
+from fixed templates, they all fall below xz. We found no LLM-based compressor built for logs.
 
 **Inference techniques we build on.** [Speculative decoding](https://arxiv.org/abs/2211.17192) lets a cheap draft
 propose tokens that the model checks in one step ([Chen et al., 2023](https://arxiv.org/abs/2302.01318)); unzip uses it
@@ -304,30 +257,18 @@ as in [Sheared LLaMA](https://arxiv.org/abs/2310.06694) & [Minitron](https://arx
 
 ## 4. Conclusion {#sec-4}
 
-Language models compress agent logs far better than classical tools, but until now a round trip through one took hours to
-days per GB. By co-designing the model & the engine (a small fixed model, copies for long repeats, drafts for short ones
-& our own integer GPU kernels), ilogs zips a GB in about {{zip_time}} & unzips it in about
-{{unzip_time}} on one H100, at a {{ratio:.1f}}× compression ratio. Because the arithmetic is exact, an archive
-written on a GPU server can be read back on a laptop. Each archive also carries a small checksum, the length & a CRC32
-of the original bytes, so unzip confirms that the decoded text is exactly what went in & reports an error otherwise; it
-also checks that the model weights & tokenizer match the ones used to zip.
-
-ilogs has clear limits. It is slow next to classical compressors: unzipping a GB takes {{unzip_time}} on an H100{{mac_clause}},
-where zstd takes under a second, & every read needs the model and, in practice, a GPU. It
-suits archives that are written once & read now & then, such as agent traces kept for later review, not data read
-often. Our ratios also leave out the model itself: the integer weights & the token-pair table (about 400 MB) are not
-counted in any compressed size. They are a fixed cost, needed once on each machine that zips or unzips, not stored in
-each archive, so they matter less the more data they serve. ilogs is also built for text only: we trained the model on
-logs & prose & tested it only on text, so images, audio, Loghub-style logs or files that are already compressed are better left to
-other tools. The same approach, a small model & engine trained & built for one kind of data, could be extended to
-other domains, such as biological images; small pretrained transformers already compress images & audio better than
-standard codecs, even with their own size counted ([Heurtel-Depeiges et al., 2024](https://arxiv.org/abs/2410.05078)).
-Another way to shrink agent logs is to produce fewer tokens in the first place: looped models, which repeat their
-layers to reason in hidden states rather than in written text, may reduce the huge number of tokens that frontier
-models produce (although this is probably quite a bad thing for monitorability, since much of the reasoning would no
-longer be readable).
-Check out the code today on
+ilogs has pushed LM-based compression to a way faster & more practical regime. We release it in a python/command-line package that is easy to use, and ensures correct results (e.g. checksums for exactness, writing versions into the file header so that unzipping never breaks with version updates, works on both GPU/CPU). Check out the code today on
 [GitHub](https://github.com/voyage-ai/ilogs)!
+
+While effective, ilogs has clear limits. First, it is slower than classical compressors, espeically without a GPU.
+This makes it suitable for data that is written once but not read often (e.g. agent traces kept for security reference down the line).
+Second, our ratios leave out the 400 MB model itself: the integer weights & the token-pair table. They are a fixed cost, so they matter less the more data they serve.
+Third, ilogs is also built for text only: we trained the model on
+logs/prose, so images, audio, or numerical logs are better left to
+other tools. ilogs could be extended to
+these and other domains (e.g. biological image) by simplying training a better model for those domains (e.g. [Heurtel-Depeiges et al., 2024](https://arxiv.org/abs/2410.05078). 
+Finally, ilogs could be adapted to modern trends in LLMs, like storing more compressed intermediate info from looped models to improve monitorability...
+
 
 ## Citation {#cite}
 

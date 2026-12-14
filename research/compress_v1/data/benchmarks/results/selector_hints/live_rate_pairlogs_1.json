@@ -1,0 +1,99 @@
+{
+  "version": "ilogs-gpu-v18",
+  "dataset": "rate_pairlogs",
+  "mb": 1,
+  "job": "2675686",
+  "input_bytes": 1598175,
+  "events": 270393,
+  "baseline_zip_s": 38.62953271501465,
+  "screen_extra_zip_s": 1.1152422550367191,
+  "discovery_s": 1.0618604170158505,
+  "chosen_min_bits": 32,
+  "base_bytes": 120688,
+  "trials": [
+    {
+      "min_original_bits": 0,
+      "bytes": 125935,
+      "ratio": 12.690475245166157,
+      "covered": 30373,
+      "map_bytes": 5855,
+      "finish_s": 0.014200172037817538
+    },
+    {
+      "min_original_bits": 12,
+      "bytes": 120813,
+      "ratio": 13.228501899630007,
+      "covered": 637,
+      "map_bytes": 254,
+      "finish_s": 0.01003442401997745
+    },
+    {
+      "min_original_bits": 20,
+      "bytes": 120731,
+      "ratio": 13.237486643861146,
+      "covered": 199,
+      "map_bytes": 117,
+      "finish_s": 0.009790518030058593
+    },
+    {
+      "min_original_bits": 32,
+      "bytes": 120716,
+      "ratio": 13.23913151529209,
+      "covered": 99,
+      "map_bytes": 83,
+      "finish_s": 0.009697406028863043
+    }
+  ],
+  "decode": [
+    {
+      "arm": "v18",
+      "unzip_s": 6.477742969000246,
+      "ratio": 13.24220303592735,
+      "roundtrip": true,
+      "steady_s": 0.0,
+      "steady_events": 0,
+      "steps": 3488,
+      "drain_s": 5.98,
+      "accepted": 0.562,
+      "sha": "1393d8ce200aba8faa7c7c60549574dbb4984756ce0bbfe714e2f279ad75e36b"
+    },
+    {
+      "arm": "hint",
+      "unzip_s": 8.976429856964387,
+      "ratio": 13.23913151529209,
+      "roundtrip": true,
+      "steady_s": 0.0,
+      "steady_events": 0,
+      "steps": 3488,
+      "drain_s": 8.5,
+      "accepted": 0.5619,
+      "sha": "c0dc8ecf35fb2d26c0708fa48da46593b3e4c99c6cba42bfb02158fa77e080ab"
+    },
+    {
+      "arm": "hint",
+      "unzip_s": 6.368755007977597,
+      "ratio": 13.23913151529209,
+      "roundtrip": true,
+      "steady_s": 0.0,
+      "steady_events": 0,
+      "steps": 3504,
+      "drain_s": 5.87,
+      "accepted": 0.5611,
+      "sha": "c0dc8ecf35fb2d26c0708fa48da46593b3e4c99c6cba42bfb02158fa77e080ab"
+    },
+    {
+      "arm": "v18",
+      "unzip_s": 6.289509564987384,
+      "ratio": 13.24220303592735,
+      "roundtrip": true,
+      "steady_s": 0.0,
+      "steady_events": 0,
+      "steps": 3504,
+      "drain_s": 5.84,
+      "accepted": 0.5613,
+      "sha": "1393d8ce200aba8faa7c7c60549574dbb4984756ce0bbfe714e2f279ad75e36b"
+    }
+  ],
+  "hardware": "NVIDIA H100 80GB HBM3",
+  "threads": 16
+}

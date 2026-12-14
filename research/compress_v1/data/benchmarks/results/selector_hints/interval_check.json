@@ -1,0 +1,10 @@
+{
+  "events": 32768,
+  "segments": 128,
+  "vocab": 32,
+  "baseline_payload_bytes": 16296,
+  "reordered_payload_bytes": 16295,
+  "segments_with_different_bit_lengths": 50,
+  "exact": true,
+  "source": "synthetic integer CDF rows, seed 491"
+}

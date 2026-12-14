@@ -1,0 +1,127 @@
+{
+  "dataset": "rate_pairlogs",
+  "job": 2675077,
+  "file": "rate_pairlogs_log_2675077_0.npz",
+  "steps": 352,
+  "slots": 2007,
+  "events": 11235720,
+  "archive_bytes": 4718821,
+  "input_bytes": 67403803,
+  "archived_ratio": 14.284034719689515,
+  "map_match_s": 5.92953296698397,
+  "cpu_wall_s": 47.188250153005356,
+  "policies": {
+    "control": {
+      "gain_pct": 0.0,
+      "ratio": 14.284034719689515,
+      "ratio_loss_pct": 0.0,
+      "side_bytes": 0,
+      "commits": 980790
+    },
+    "region32": {
+      "gain_pct": -1.5244853638393563,
+      "ratio": 14.152170713420224,
+      "ratio_loss_pct": 0.9231565790548402,
+      "side_bytes": 43968,
+      "commits": 965838,
+      "blocks": 351704
+    },
+    "previous32": {
+      "gain_pct": -3.3249727260677653,
+      "ratio": 14.284034719689515,
+      "ratio_loss_pct": 0.0,
+      "side_bytes": 0,
+      "commits": 948179
+    },
+    "region128": {
+      "gain_pct": -1.870023144607913,
+      "ratio": 14.250763556806808,
+      "ratio_loss_pct": 0.23292552514483367,
+      "side_bytes": 11017,
+      "commits": 962449,
+      "blocks": 88093
+    },
+    "previous128": {
+      "gain_pct": -3.482498801986156,
+      "ratio": 14.284034719689515,
+      "ratio_loss_pct": 0.0,
+      "side_bytes": 0,
+      "commits": 946634
+    },
+    "sample_truth128": {
+      "gain_pct": 3.624935001376439,
+      "ratio": 14.250763556806808,
+      "ratio_loss_pct": 0.23292552514483367,
+      "side_bytes": 11017,
+      "commits": 1016343,
+      "seen_groups": 50395,
+      "groups": 88093
+    },
+    "copy4": {
+      "gain_pct": 23.758296883124828,
+      "ratio": 13.190756541140411,
+      "ratio_loss_pct": 7.653847109753231,
+      "side_bytes": 391106,
+      "commits": 1213809,
+      "commands": 273128,
+      "alternate": 70204,
+      "covered": 2443381,
+      "alternate_covered": 622053
+    },
+    "copy8": {
+      "gain_pct": 14.194985674813164,
+      "ratio": 13.768252731638803,
+      "ratio_loss_pct": 3.610898448319677,
+      "side_bytes": 176775,
+      "commits": 1120013,
+      "commands": 111115,
+      "alternate": 27447,
+      "covered": 1631265,
+      "alternate_covered": 406653
+    },
+    "copy8_first": {
+      "gain_pct": 12.971788048409948,
+      "ratio": 13.80381967412536,
+      "ratio_loss_pct": 3.3619005763281473,
+      "side_bytes": 164161,
+      "commits": 1108016,
+      "commands": 106716,
+      "alternate": 0,
+      "covered": 1573578,
+      "alternate_covered": 0
+    },
+    "copy12": {
+      "gain_pct": 8.541583825283695,
+      "ratio": 13.978756599612515,
+      "ratio_loss_pct": 2.1371981101123816,
+      "side_bytes": 103053,
+      "commits": 1064565,
+      "commands": 62045,
+      "alternate": 15241,
+      "covered": 1181351,
+      "alternate_covered": 294354
+    },
+    "copy16": {
+      "gain_pct": 5.459272627167899,
+      "ratio": 14.08861973386552,
+      "ratio_loss_pct": 1.3680657437399546,
+      "side_bytes": 65452,
+      "commits": 1034334,
+      "commands": 38159,
+      "alternate": 9545,
+      "covered": 865919,
+      "alternate_covered": 218496
+    },
+    "copy24": {
+      "gain_pct": 2.110543541430898,
+      "ratio": 14.203793336773801,
+      "ratio_loss_pct": 0.5617557258181916,
+      "side_bytes": 26658,
+      "commits": 1001490,
+      "commands": 14717,
+      "alternate": 3820,
+      "covered": 425878,
+      "alternate_covered": 111002
+    }
+  }
+}

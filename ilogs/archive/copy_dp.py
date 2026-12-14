@@ -467,7 +467,6 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     """Pass 1 + DP + pass 2. Returns dict(bodies, changed[, copies, keep, mk, prec, events]) of the smaller archive (changed
     False: pass 1); adds dp_* entries to st."""
     from ilogs.archive import pairs as P
-    from ilogs.archive import dedup as dedup_mod
     t_all = time.time()
     n_in = len(offs) - 1
     res1 = [np.asarray(r, dtype=np.int64) for r in res1]

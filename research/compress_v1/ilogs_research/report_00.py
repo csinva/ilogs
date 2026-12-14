@@ -351,6 +351,7 @@ def better(svg, left=46, top=26):
 
 
 FS = 12.5  # the blog's desktop charts: font size (px); the phone charts keep 11 (user, 2026-12-14: "make font sizes bigger")
+AFS = 15  # axis labels (user, 2026-12-14: larger than the other chart text)
 
 
 def benchmark_charts(overview, ablations):
@@ -380,7 +381,7 @@ def benchmark_charts(overview, ablations):
         desktop = scatter(points, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                           W=width, H=height, xfmt=fmt, left=58 if zoom else 46,
                           notes=() if zoom else tuple(dict(n, **(nudge or {}).get(n["id"], {})) for n in notes),
-                          bold_first=xlabel.split(" time")[0], tight=not zoom, fs=FS)
+                          bold_first=xlabel.split(" time")[0], tight=not zoom, fs=FS, afs=AFS)
         # A second viewBox keeps labels readable on phones without changing any plotted value.
         small = [dict(p, glabel="ilogs (vLLM)") if p.get("glabel") == "ilogs (early vLLM implementation)" else p
                  for p in points]
@@ -696,7 +697,7 @@ def ablation_chart21(overview):
                     lpos="left", noleader=True, tbold=False, tip=f'paq8px -8 (classical, no language model) · ratio {pq["y"]:.1f}× · zip + unzip {duration(pq["zip"] + pq["unzip"])} per GB'))
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]
     chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=50,
-                    bold_first="Zip + unzip", fs=FS)
+                    bold_first="Zip + unzip", fs=FS, afs=AFS)
     rows = []  # the table: (what is off, ratio %, zip x, unzip x, zip + unzip at 8K in min, its change %)
     J0 = (o8["zip"] + o8["unzip"]) / 60
     for grp, what, src in ABL21_ROWS:
@@ -713,8 +714,11 @@ def ablation_chart21(overview):
                 continue
             fr, fz, fu, e, pl = b
         J = (o8["zip"] * fz + o8["unzip"] * fu) / 60
-        rows.append((grp, what, (100 * (fr - 1), fz, fu, J, e, pl), None))
-    return f'<div class="benchmark-hero">{chart}</div>', factors, (rows, J0, F)
+        rows.append((grp, what, (fr, fz, fu, J, e, pl), None))
+    import long_bench_table as bench
+    v8 = next(r for r in json.load(open(bench.V21FINAL))["rows"] if r["model"] == "v21.1" and r["segment"] == 8192)["parts"]
+    R0 = (o8["y"], v8["enwik8"][0], v8["pairlogs"][0])  # ilogs' 8K ratios (mix, Wikipedia, agent logs), as in Fig. 1 / Fig. 3
+    return f'<div class="benchmark-hero">{chart}</div>', factors, (rows, J0, F, R0)
 
 
 def abl21_gb(knob, mix, seg=8192):
@@ -736,9 +740,16 @@ def abl21_gb(knob, mix, seg=8192):
     return mix[0], g(0), g(1)
 
 
-def ablation_table21(caption, rows, J0):
-    """Table 1 under Fig. 3: one row per change of ABL21_ROWS, tagged by group; measured rows show the change against ilogs at 8K."""
-    pc = lambda x: "n/a" if x is None else "0%" if abs(x) < 0.05 else f"{x:+.1f}%"  # noqa: E731 no "-0.0%"
+def ablation_table21(caption, rows, J0, R0):
+    """Table 1 under Fig. 3: one row per change of ABL21_ROWS, tagged by group; measured rows show the change against ilogs at 8K:
+    compression ratios (ilogs' 8K ratios R0 times the same-job factor), the change from ilogs in parentheses (blue up, red down)."""
+    def rt(f, r0):
+        if f is None:
+            return "n/a"
+        r = r0 * f
+        d = round(r, 1) - round(r0, 1)  # the change in the shown values, so 12.5x next to 12.6x always gets its (-0.1)
+        dd = "" if abs(d) < 0.05 else f' <span class="dd {"pos" if d > 0 else "neg"}">({d:+.1f})</span>'
+        return f"{r:.1f}×{dd}"
     tr, last = [], None
     for grp, what, m, note in rows:
         g = f'<td class="grp">{grp}</td>' if grp != last else "<td></td>"
@@ -748,11 +759,17 @@ def ablation_table21(caption, rows, J0):
             tr.append(f'<tr{cls}>{g}<td>{E(what)}</td><td class="note" colspan=6>{E(note)}</td></tr>')
             continue
         r, z, u, j, e, pl = m
-        tr.append(f'<tr{cls}>{g}<td>{E(what)}</td><td>{pc(None if e is None else r)}</td><td>{pc(None if e is None else 100 * (e - 1))}</td>'
-                  f'<td>{pc(None if pl is None else 100 * (pl - 1))}</td><td>{z:.2f}×</td><td>{u:.2f}×</td><td>{j:.1f}</td></tr>')
-    return (f'<table id="tab-ablate" class="abl"><caption>{caption}</caption><thead><tr><th>Group</th><th>Taken out</th><th>Ratio</th>'
-            f'<th>Wikipedia</th><th>Agent logs</th><th>Zip</th><th>Unzip</th><th>Min for 1 GB</th></tr></thead>'
-            f'<tbody><tr class="ref"><td></td><td>Nothing (ilogs)</td><td colspan=5></td><td>{J0:.1f}</td></tr>{"".join(tr)}</tbody></table>')
+        tr.append(f'<tr{cls}>{g}<td>{E(what)}</td><td class="cr">{rt(None if e is None else r, R0[0])}</td><td class="cr">{rt(e, R0[1])}</td>'
+                  f'<td class="cr">{rt(pl, R0[2])}</td><td class="ct t0">{z:.2f}×</td><td class="ct">{u:.2f}×</td><td class="ct">{j:.1f}</td></tr>')
+    # two column groups (user, 2026-12-14): spanning headers with a rule under each, a faint tint on the ratio cells and a
+    # hairline before the time cells; note rows (one cell across both groups) stay untinted
+    return (f'<table id="tab-ablate" class="abl"><caption>{caption}</caption><thead>'
+            f'<tr class="cg"><th rowspan=2>Group</th><th rowspan=2>Taken out</th><th colspan=3 class="cr"><span>Compression ratio</span></th>'
+            f'<th colspan=3 class="ct t0"><span>Time</span></th></tr>'
+            f'<tr><th class="cr">Mix</th><th class="cr">Wikipedia</th><th class="cr">Agent logs</th><th class="ct t0">Zip</th><th class="ct">Unzip</th>'
+            f'<th class="ct">Min for 1 GB</th></tr></thead>'
+            f'<tbody><tr class="ref"><td></td><td>Nothing (ilogs)</td><td class="cr">{R0[0]:.1f}×</td><td class="cr">{R0[1]:.1f}×</td>'
+            f'<td class="cr">{R0[2]:.1f}×</td><td class="ct t0"></td><td class="ct"></td><td class="ct">{J0:.1f}</td></tr>{"".join(tr)}</tbody></table>')
 
 
 LOGHUB_PTS = []  # Fig. 2's Loghub view points, kept for the text
@@ -819,7 +836,7 @@ def ablation_chart(overview):
     # ilogs-v0.5 is not drawn in the blog's figures (user, 2026-12-13); its runs still set the kernel factor above
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # Fig. 1's dotted join only within ilogs-v1
     chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=50,
-                    bold_first="Zip + unzip", fs=FS)
+                    bold_first="Zip + unzip", fs=FS, afs=AFS)
     return f'<div class="benchmark-hero">{chart}</div>', factors
 
 
@@ -993,8 +1010,8 @@ def values(series=None, segment_k=8):
     nums.update({f'{k}_{m}': v for k, f in factors.items() for m, v in zip(('ratio', 'zip', 'unzip'), f)})
     tables = {}
     if a21:
-        rows, J0, F = a21[2]
-        tables["ablate21"] = lambda cap: ablation_table21(cap, rows, J0)
+        rows, J0, F, R0 = a21[2]
+        tables["ablate21"] = lambda cap: ablation_table21(cap, rows, J0, R0)
         nums.update(abl21=F, abl_slots=F["basemodel"]["slots"])
     return nums, graphics, tables
 
@@ -1109,12 +1126,26 @@ pre.bib .bt-val{color:#0a3069} pre.bib .bt-url{color:#0a3069;text-decoration:und
 pre.bib .bt-p{color:#6e7781}"""
 
 
+def inline_math(tex):
+    """A small inline TeX subset as HTML (no math library on the page): x^{..} / x^d superscripts, x_{..} / x_d subscripts,
+    \\times and \\cdot. Raised text uses sup.m / sub.m (MATH_CSS), which do not change the line's height."""
+    t = E(tex).replace("\\times", "×").replace("\\cdot", "·")
+    t = re.sub(r"\^\{([^}]*)\}|\^(\w)", lambda m: f'<sup class="m">{m[1] or m[2]}</sup>', t)
+    t = re.sub(r"_\{([^}]*)\}|_(\w)", lambda m: f'<sub class="m">{m[1] or m[2]}</sub>', t)
+    return f'<span class="math">{t}</span>'
+
+
+MATH_CSS = """span.math{white-space:nowrap} sup.m,sub.m{font-size:.72em;line-height:0;position:relative;vertical-align:baseline}
+sup.m{top:-.5em} sub.m{top:.25em}"""
+
+
 def render_markdown(text, nums, graphics, tables):
     """The post's markdown (SRC) to HTML: {{expr[:spec]}} numbers, ::: details / figure / table blocks, {#id} headings.
     Returns the title, the abstract (text before the first ##) and the body."""
     from markdown_it import MarkdownIt
     md = MarkdownIt("commonmark", {"html": True, "highlight": highlight_code}).enable("table")
     text = re.sub(r"<!--.*?-->\s*", "", text, count=1, flags=re.S)  # the editing notes at the top
+    text = re.sub(r"(?<![\\\w])\$(?=\S)([^$\n]+?)(?<=\S)\$", lambda m: inline_math(m[1]), text)  # $2^{14}$: inline math as HTML
 
     def number(m):
         expr, spec = m[1].strip(), m[2] or ""
@@ -1224,6 +1255,12 @@ def side_contents(body):
 
 SIDE_TOC_CSS = """
 table.abl {margin:1rem auto; font-size:.82rem; width:auto}
+table.abl .cr {background:rgba(28,126,214,.05)} table.abl tr.ref .cr {background:rgba(28,126,214,.09)}
+table.abl .t0 {border-left:1px solid var(--border)}
+table.abl tr.cg th {text-align:center; padding-bottom:0; border-bottom:0; font-weight:600}
+table.abl tr.cg th span {display:block; border-bottom:1px solid currentColor; padding-bottom:.15rem; margin:0 .2rem}
+table.abl tr.cg th[rowspan] {vertical-align:bottom; text-align:left}
+table.abl .dd {font-size:.9em} table.abl .dd.pos {color:#1c7ed6} table.abl .dd.neg {color:#e03131}
 table.abl caption {caption-side:top; text-align:left; font-size:.85rem; padding-bottom:.5rem; color:var(--text-2)}
 table.abl th, table.abl td {padding:.25rem .6rem; text-align:right; white-space:nowrap}
 table.abl th:first-child, table.abl td:first-child, table.abl th:nth-child(2), table.abl td:nth-child(2) {text-align:left}
@@ -1267,7 +1304,7 @@ def page(series=None, segment_k=8):
 <link rel="stylesheet" href="reports/theme.css">
 {FONT}
 <style>
-{CSS}{FONT_CSS}{CARD_CSS}{BIB_CSS}{SIDE_TOC_CSS}
+{CSS}{FONT_CSS}{CARD_CSS}{BIB_CSS}{MATH_CSS}{SIDE_TOC_CSS}
 </style></head><body><article>
 <!-- Generated by ilogs_research/report_00.py from reports/00_index.md: edit the markdown, not this file. -->
 <header class="abstract" aria-label="Abstract">

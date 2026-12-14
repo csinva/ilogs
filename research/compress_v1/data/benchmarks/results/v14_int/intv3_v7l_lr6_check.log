@@ -1,0 +1,8 @@
+/data/chandan.singh/misc/ilogs/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+short {'rows': 3, 'T': 96, 'prefill_chunk': 16, 'decoded': 48, 'ring_rows': 0, 'embedding': True, 'logits': True, 'bounds': True}
+long {'rows': 1, 'T': 2560, 'prefill_chunk': 256, 'decoded': 64, 'ring_rows': 256, 'embedding': True, 'logits': True, 'bounds': True}
+wrap {'rows': 1, 'T': 8192, 'prefill_chunk': 256, 'decoded': 64, 'ring_rows': 256, 'embedding': True, 'logits': True, 'bounds': True}
+int8 head 130 rows 0.219 ms
+int8 head 520 rows 0.504 ms
+int8 head 2048 rows 1.582 ms

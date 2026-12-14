@@ -1,0 +1,158 @@
+# Hand-written notes that docs/build.py merges with what it reads from the code (argparse parser, signatures, docstrings).
+# The build fails (--check) if a CLI option, a Python parameter or an ILOGS_* variable has no entry here, or if an entry
+# names something the code no longer has, so these notes cannot silently drift from the code.
+
+# ---------------------------------------------------------------- models (one entry per name in ilogs.api.NAMES)
+[models.default]
+size = "405 MB"
+use = "Everyday use: about 8 min to compress and 12 min to decompress 1 GB on one H100, ratio about 12.7."
+[models.long]
+size = "508 MB"
+use = "Archives you keep: ratio about 14.6, about 7x slower. Pass `--long` or `coder=\"long\"`."
+
+# ---------------------------------------------------------------- command line
+# One table per group, in this order. Each option: group, an optional longer note (Markdown) and an optional example.
+[cli_groups]
+order = ["Input and output", "Safety", "Inspect and check", "Model", "Display", "Information"]
+
+[cli."files"]
+group = "Input and output"
+note = "Any number of files. With none, or with `-`, ilogs reads stdin and writes stdout."
+example = "ilogs a.log b.log c.log"
+
+[cli."--decompress"]
+group = "Input and output"
+note = "Restores `FILE` from `FILE.ilog`. The archive names the model that wrote it, so no other option is needed."
+example = "ilogs -d app.log.ilog"
+
+[cli."--stdout"]
+group = "Input and output"
+note = "Write the result to stdout instead of a file. ilogs refuses to write an archive to a terminal."
+example = "ilogs -c app.log > app.log.ilog"
+
+[cli."--output"]
+group = "Input and output"
+note = "Output path for a single input (default: `FILE.ilog`, or `FILE` without `.ilog` when decompressing)."
+example = "ilogs app.log -o /backup/app.ilog"
+
+[cli."--force"]
+group = "Input and output"
+note = "Without it, ilogs stops if the output already exists."
+
+[cli."--rm"]
+group = "Safety"
+note = "Deletes each input only after its output is written and decoded back successfully (`--rm` turns on `--verify`)."
+example = "ilogs --rm *.log"
+
+[cli."--verify"]
+group = "Safety"
+note = "Decodes each archive before writing it, so a faulty install raises an error instead of writing an archive it cannot read back. Costs one extra decode (on one H100, about 12 min per GB on top of about 8 min to compress)."
+
+[cli."--test"]
+group = "Inspect and check"
+note = "Decompresses in memory and checks every frame's length and CRC32. Prints `FILE: OK`."
+example = "ilogs -t app.log.ilog"
+
+[cli."--list"]
+group = "Inspect and check"
+note = "Reads headers only (no model, no GPU): model, original and archive size, ratio. With `-v` it also prints the environment that wrote the archive."
+example = "ilogs -l *.ilog"
+
+[cli."--doctor"]
+group = "Inspect and check"
+note = "Checks package versions, the C compiler Triton needs, the native extensions, the GPU and free memory, the weights, and runs the self-test. Exit code 1 if any check fails."
+example = "ilogs --doctor"
+
+[cli."--long"]
+group = "Model"
+note = "Same as `--coder long`. Use it for archives you write once and keep; decompression picks the right model automatically."
+example = "ilogs --long app.log"
+
+[cli."--coder"]
+group = "Model"
+note = "`default` or `long`, or their Hugging Face names (`imodels/ilogs-lm`, `imodels/ilogs-lm-long`). Only affects compression."
+
+[cli."--verbose"]
+group = "Display"
+note = "One line per file on stderr: ratio and wall time."
+
+[cli."--quiet"]
+group = "Display"
+note = "The progress bar appears only on a terminal and only for jobs longer than a second; `-q` turns it off."
+
+[cli."--version"]
+group = "Information"
+
+[cli."--help"]
+group = "Information"
+
+# ---------------------------------------------------------------- Python
+[python.compress.params]
+data = "`bytes` or `str` (a `str` is encoded as UTF-8). Any size; held in memory, so use `compress_file` for large files."
+coder = "`\"default\"` or `\"long\"` (or `\"imodels/ilogs-lm\"`, `\"imodels/ilogs-lm-long\"`). `long` gives a higher ratio at about 7x the time."
+verify = "Decode the archive before returning it and raise if it does not round-trip. Costs one extra decode."
+progress = "Optional `callable(done_bytes, total_bytes)`, called as the input is coded."
+[python.compress]
+returns = "`bytes`: the archive."
+example = '''blob = ilogs.compress(open("app.log", "rb").read())'''
+
+[python.decompress.params]
+blob = "An archive from `compress` or `compress_file` (`bytes`)."
+progress = "Optional `callable(done_bytes, total_bytes)`, counting decoded bytes."
+[python.decompress]
+returns = "`bytes`: exactly the original input."
+raises = "`FormatError` (not an archive, truncated or corrupted), `CoderMismatch` (weights or tokenizer differ from the ones that wrote it)."
+example = '''data = ilogs.decompress(blob)'''
+
+[python.compress_file.params]
+src = "Path of the file to compress."
+dst = "Output path (default: `src + \".ilog\"`)."
+coder = "As in `compress`."
+force = "Overwrite `dst` if it exists; otherwise `FileExistsError`."
+verify = "As in `compress`."
+progress = "As in `compress`."
+[python.compress_file]
+returns = "The output path."
+example = '''ilogs.compress_file("app.log")                 # app.log.ilog
+ilogs.compress_file("app.log", coder="long", verify=True)'''
+note = "Streams the file in frames of up to 1 GiB (cut after a newline), so memory stays bounded whatever the file size. Writes to `dst.part` and renames it on success, so an interrupted run never leaves a partial archive under the final name."
+
+[python.decompress_file.params]
+src = "Path of an `.ilog` archive."
+dst = "Output path (default: `src` without `.ilog`; required if `src` does not end in `.ilog`)."
+force = "Overwrite `dst` if it exists; otherwise `FileExistsError`."
+progress = "As in `decompress`."
+[python.decompress_file]
+returns = "The output path."
+example = '''ilogs.decompress_file("app.log.ilog")          # app.log'''
+
+[python.info.params]
+archive = "Archive as `bytes`, or a path."
+[python.info]
+returns = "`dict` with `coder`, `frames`, `modes`, `raw_bytes`, `archive_bytes`, `ratio`, `weights`, `tokenizer`, `written_by`."
+example = '''i = ilogs.info("app.log.ilog")
+print(i["ratio"], ilogs.api.coder_label(i["coder"]))   # 12.7 default (imodels/ilogs-lm)'''
+note = "Reads headers only: no model and no GPU, so it is fast on any machine. `coder` is the model's internal name; `ilogs.api.coder_label` turns it into a readable one. `written_by` lists the ilogs, torch, Triton and GPU versions that wrote each frame."
+
+[python.doctor.params]
+coder = "Which model to check (`\"default\"` or `\"long\"`)."
+selftest = "Also run the self-test (loads the model on the GPU and codes a fixed text)."
+[python.doctor]
+returns = "`list` of `(check, ok, detail)` tuples."
+example = '''for check, ok, detail in ilogs.doctor():
+    print("ok  " if ok else "FAIL", check, detail)'''
+
+[python.FormatError]
+note = "Raised by `decompress`, `decompress_file`, `info` and `ilogs -d/-t/-l`. A subclass of `ValueError`."
+[python.CoderMismatch]
+note = "A subclass of `RuntimeError`, raised before decoding starts, so you find out at once. Install the ilogs version and weights that wrote the archive (`ilogs -l -v FILE` shows them)."
+[python.DEFAULT_CODER]
+note = "The internal name of the default model. You never need it: pass `\"default\"` or `\"long\"`."
+
+# ---------------------------------------------------------------- environment variables (ilogs.api.ALLOWED_ENV)
+[env.ILOGS_HOME]
+note = "Directory of a model bundle (default `~/.cache/ilogs`). If set, ilogs loads weights from it and never downloads. Write a bundle on a machine that has the weights with `python -m ilogs.bundle`. Archives are byte-identical either way."
+[env.ILOGS_GPU_GB]
+note = "Cap, in GB, on one process's KV cache on the GPU. Lower it to run several ilogs processes on one GPU (each needs about 8 GB). Archives are byte-identical; smaller values are slower."
+[env.ILOGS_RESEARCH]
+note = "Set to `1` to allow research coders and research flags (`ILOGS_*` variables that change archive bytes). Without it, ilogs refuses them, so normal installs never write archives other installs cannot read."

@@ -1,0 +1,77 @@
+{
+  "set": "rate_pairlogs",
+  "version": "ilogs-gpu-v18",
+  "segments": 160,
+  "documents": 115,
+  "events": 635259,
+  "old_bytes": 234095,
+  "new_bytes": 234093,
+  "docs_per_fold": [
+    58,
+    57
+  ],
+  "stats": {
+    "all_0.00": {
+      "n": 36058,
+      "v18_hits": 9187,
+      "new_hits": 10900,
+      "flips": 5475,
+      "rescued": 2148,
+      "spoiled": 435,
+      "runner_up_rescues": 278,
+      "shuffled_code_hits": 10095
+    },
+    "allocated_0.00": {
+      "n": 15272,
+      "v18_hits": 6744,
+      "new_hits": 7336,
+      "flips": 2358,
+      "rescued": 930,
+      "spoiled": 338,
+      "runner_up_rescues": 136,
+      "shuffled_code_hits": 6969
+    },
+    "all_0.05": {
+      "n": 36058,
+      "v18_hits": 9187,
+      "new_hits": 10707,
+      "flips": 4168,
+      "rescued": 1818,
+      "spoiled": 298,
+      "runner_up_rescues": 158,
+      "shuffled_code_hits": 10028
+    },
+    "allocated_0.05": {
+      "n": 15272,
+      "v18_hits": 6744,
+      "new_hits": 7313,
+      "flips": 1821,
+      "rescued": 802,
+      "spoiled": 233,
+      "runner_up_rescues": 85,
+      "shuffled_code_hits": 7041
+    },
+    "all_0.10": {
+      "n": 36058,
+      "v18_hits": 9187,
+      "new_hits": 10465,
+      "flips": 3053,
+      "rescued": 1478,
+      "spoiled": 200,
+      "runner_up_rescues": 57,
+      "shuffled_code_hits": 9970
+    },
+    "allocated_0.10": {
+      "n": 15272,
+      "v18_hits": 6744,
+      "new_hits": 7245,
+      "flips": 1379,
+      "rescued": 663,
+      "spoiled": 162,
+      "runner_up_rescues": 39,
+      "shuffled_code_hits": 7048
+    }
+  },
+  "job": "2675755",
+  "experiment_s": 138.1662080430251
+}
