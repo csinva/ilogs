@@ -1351,7 +1351,10 @@ VERSIONS["ilogs-gpu-v21"] = dict(VERSIONS["ilogs-gpu-v21-cand-v7s"])
 # engine_coder._NmixBatcher): v21's probe ran one pool task per segment (about 5 ms of mostly fixed CPU cost each, partly under
 # the GIL), so its CPU time grew with the segment count and slowed the thread driving the GPU (zip 9.64 min per GB at 2K vs 8.08
 # at 1K, where the probe is skipped). The batched probe computes the same mixed bounds and code lengths, so it takes the same
-# decision and writes the same bytes as ilogs-gpu-v21 at every segment length.
+# decision and writes the same bytes as ilogs-gpu-v21 at every segment length; the mixed bounds' range coding (the native encoder
+# holds the GIL) runs in a forked child, in the thread where the process may not fork. Results (prn_gb_table_v21_1.json, same-job
+# v21 control, both orders): identical archives at every segment and on DEV / API inputs; zip per GB 7.79 / 7.88 / 8.06 / 8.17 /
+# 8.18 / 8.19 / 8.19 min at 512-32K (v21: 7.75 / 7.92 / 9.20 / 8.64 / 8.64 / 8.64 / 8.64), J -1.34 at 2K and about -0.48 at 4K-32K.
 VERSIONS["ilogs-gpu-v21.1"] = dict(VERSIONS["ilogs-gpu-v21"], archive=dict(VERSIONS["ilogs-gpu-v21"]["archive"], nmix_probe=2))
 
 # ilogs-gpu-v21-long-window (2026-12-13, final release, long-window line) = ilogs-gpu-v21-cand-v7l: the v7l_lr6 int model (20

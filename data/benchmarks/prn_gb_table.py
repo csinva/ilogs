@@ -4,7 +4,7 @@ bench.jsonl restricted, for these three versions, to the given jobs; each job ra
 computed once per rate replicate (A = first run, B = second; A of the first version in a job includes cold JIT) and\nthe times of B are used (A shown for reference). J = 1.2 x zip + unzip (min per GB).
 --r128: at 4K the PairLogs rate run is the 128 MB one tagged "[t128-...]" in the given jobs (its unzip GPU stats only: zip and CPU per byte stay on the
 64 MB run; the 64 MB run leaves the pruned models little or no steady phase at 4K; 8K and 16K take their steady rate from 4K as gb_points does). --nmix: v19.11 and the -nmix candidates. --r2: round 2 (LR 1.2e-4 re-heals) against v19.11 and v19.10.
-Run: .venv/bin/python data/benchmarks/prn_gb_table.py [--nmix] [--r128] [--v21 | --full | --final] JOB [JOB ...]"""
+Run: .venv/bin/python data/benchmarks/prn_gb_table.py [--nmix] [--r128] [--v21 | --full | --final | --v211] JOB [JOB ...]"""
 import json, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,9 +21,14 @@ FULL = "--full" in sys.argv  # full v21 curve: w53b on v20.3 rules (short window
 # against the reference curve (w53b-v203: prn_gb_table_v21_full.json at 512 / 1K / 2K / 32K, w53b at 4K-16K from
 # prn_gb_table_v21.json, whose v20.3 rules write v20.2's bytes on these sets) -> prn_gb_table_v21_final.json
 FINAL = "--final" in sys.argv
+# --v211: ilogs-gpu-v21.1 (batched mixture probe) against a same-job ilogs-gpu-v21 (reports/slurm_scripts/il01b_v211_gb.sh), the
+# --final layout and estimator; reference curve = the v21 release rows of prn_gb_table_v21_final.json -> prn_gb_table_v21_1.json
+V211 = "--v211" in sys.argv
+FINAL = FINAL or V211
+CAND, CTRL = ("v21.1", "v21") if V211 else ("v21v7s", "v21fx")
 R2 = R2 or R3 or V21 or FULL or FINAL
-REF = {"v21w53b": "v20.2", "v21lw": "v19.9lw"} if FULL else {"v21v7s": "v21fx"} if FINAL else {}  # each candidate's same-job control
-VERS = {"ilogs-gpu-v21-cand-final-eng-xz": "v21fx", "ilogs-gpu-v21-cand-v7s": "v21v7s"} if FINAL else {"ilogs-gpu-v20.2": "v20.2", "ilogs-gpu-v21-cand-w53b-v203": "v21w53b", "ilogs-gpu-v19.9-long-window-model": "v19.9lw",
+REF = {"v21w53b": "v20.2", "v21lw": "v19.9lw"} if FULL else {CAND: CTRL} if FINAL else {}  # each candidate's same-job control
+VERS = {"ilogs-gpu-v21": "v21", "ilogs-gpu-v21.1": "v21.1"} if V211 else {"ilogs-gpu-v21-cand-final-eng-xz": "v21fx", "ilogs-gpu-v21-cand-v7s": "v21v7s"} if FINAL else {"ilogs-gpu-v20.2": "v20.2", "ilogs-gpu-v21-cand-w53b-v203": "v21w53b", "ilogs-gpu-v19.9-long-window-model": "v19.9lw",
         "ilogs-gpu-v21-cand-long-window": "v21lw"} if FULL else {"ilogs-gpu-v20.2": "v20.2", "ilogs-gpu-v21-cand-s22500": "v21s22500", "ilogs-gpu-v21-cand-s30000": "v21s30000", "ilogs-gpu-v21-cand-w53": "v21w53", "ilogs-gpu-v21-cand-w53b": "v21w53b"} if V21 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20": "P13lr4"} if R3 else {"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p12lr4-cand": "P12lr4", "ilogs-gpu-v20-p13lr4-cand": "P13lr4"} if R2 else ({"ilogs-gpu-v19.11": "v19.11", "ilogs-gpu-v20-p13-nmix-cand": "P13+nmix", "ilogs-gpu-v20-p12-nmix-cand": "P12+nmix"} if NMIX else
         {"ilogs-gpu-v19.10": "v19.10", "ilogs-gpu-v20-p13-cand": "P13", "ilogs-gpu-v20-p12-cand": "P12"})
 jobs = {a for a in sys.argv[1:] if not a.startswith("--")}
@@ -122,11 +127,15 @@ for seg in sorted({s for _, s in res if not (R3 and s in (2048, 4096, 8192, 1638
         out.append(dict(model=name, segment=seg, ratio=r, zip_min=z, unzip_min=u, J=J, exact=ok, reps=[a[:4] for a in x],
                         parts=x[-1][4]))  # parts: {part: [ratio, zip s/GB, unzip s/GB, exact]} as gb_points returns (Fig. 2a)
 if FINAL:  # each row also against the reference curve (w53b-v203 / w53b, see FINAL above)
-    full = json.loads(Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_full.json").read_text())["rows"]
-    v21 = json.loads(Path("data/benchmarks/results/v15_gb/prn_gb_table_v21.json").read_text())["rows"]
-    refc = {o["segment"]: dict(o, source="prn_gb_table_v21_full.json (w53b-v203)") for o in full if o["model"] == "v21w53b"}
-    refc.update({o["segment"]: dict(o, source="prn_gb_table_v21.json (w53b)") for o in v21 if o["model"] == "v21w53b" and o["segment"] not in refc})
-    print(f"\n{'model':7} {'seg':>6} {'ratio':>7} {'vs ref':>8} {'J':>6} {'vs ref':>7}   reference: w53b-v203 curve")
+    if V211:  # reference: the release curve (v21 = v21-cand-v7s rows of prn_gb_table_v21_final.json, jobs 2687225-31)
+        fin = json.loads(Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json").read_text())["rows"]
+        refc = {o["segment"]: dict(o, source="prn_gb_table_v21_final.json (v21)") for o in fin if o["model"] == "v21v7s"}
+    else:
+        full = json.loads(Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_full.json").read_text())["rows"]
+        v21 = json.loads(Path("data/benchmarks/results/v15_gb/prn_gb_table_v21.json").read_text())["rows"]
+        refc = {o["segment"]: dict(o, source="prn_gb_table_v21_full.json (w53b-v203)") for o in full if o["model"] == "v21w53b"}
+        refc.update({o["segment"]: dict(o, source="prn_gb_table_v21.json (w53b)") for o in v21 if o["model"] == "v21w53b" and o["segment"] not in refc})
+    print(f"\n{'model':7} {'seg':>6} {'ratio':>7} {'vs ref':>8} {'J':>6} {'vs ref':>7}   reference: {'v21 release' if V211 else 'w53b-v203'} curve")
     for o in out:
         rf = refc.get(o["segment"])
         if rf:
@@ -149,10 +158,10 @@ if FINAL:  # each row also against the reference curve (w53b-v203 / w53b, see FI
     for k, v in mb10.items():
         print(f"  {k:14} ratio {v['ratio']:.3f} zip {v['zip_s']:.1f} s unzip {v['unzip_s']:.1f} s exact {v['exact']}")
     print("\nLoghub (per-GB estimate):")
-    for sg in sorted(lh.get("v21v7s", {})):
-        c, x = lh["v21v7s"][sg], lh["v21fx"][sg]
-        print(f"  {sg:>6}: v7s {c['ratio']:.3f} ({100 * (c['ratio'] / x['ratio'] - 1):+.2f}%) J {c['J']:.2f} ({c['J'] - x['J']:+.2f}) | final-eng-xz {x['ratio']:.3f} J {x['J']:.2f}")
-    Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out, loghub=lh, mb10=mb10), indent=1))
+    for sg in sorted(lh.get(CAND, {})):
+        c, x = lh[CAND][sg], lh[CTRL][sg]
+        print(f"  {sg:>6}: {CAND} {c['ratio']:.3f} ({100 * (c['ratio'] / x['ratio'] - 1):+.2f}%) J {c['J']:.2f} ({c['J'] - x['J']:+.2f}) | {CTRL} {x['ratio']:.3f} J {x['J']:.2f}")
+    Path(f"data/benchmarks/results/v15_gb/prn_gb_table_{'v21_1' if V211 else 'v21_final'}.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out, loghub=lh, mb10=mb10), indent=1))
 elif FULL:
     Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_full.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out), indent=1))
 elif V21:  # one candidate per call (each with its own same-job v20.2 control): merge into the file, keyed by candidate
