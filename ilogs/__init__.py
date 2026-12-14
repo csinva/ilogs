@@ -4,7 +4,7 @@
     blob = ilogs.compress(b"...")
     assert ilogs.decompress(blob) == b"..."
 """
-__version__ = "0.1.0"
+__version__ = "1.0.0rc1"
 
 from .api import DEFAULT_CODER, CoderMismatch, FormatError, compress, compress_file, decompress, decompress_file, doctor, info  # noqa: E402
 

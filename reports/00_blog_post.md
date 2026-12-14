@@ -27,8 +27,8 @@ Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_
 Language models are excellent at compressing text data, but using them for compression has been prohibitively slow/costly.
 To remedy this we design `ilogs`, a solution that co-optimizes a language model and a compression engine for lossless text compression, enabling diverse improvements, e.g. better model pruning and speculative unzipping.
 
-- ilogs achieves a ~{{gain_lo:.0f}}-{{gain_hi:.0f}}% higher compression ratio and a {{speed_lo:.1f}}-{{speed_hi:.0f}}× speedups against the best baseline (paq8px -8) on coding-agent logs and Wikipedia
-- Works across devices with checksum tests for exactness (tested on Linux and Mac)
+- ilogs achieves a {{speed_lo:.1f}}×-{{speed_hi:.0f}}× speedup and a {{1+gain_lo/100:.1f}}×-{{1+gain_hi/100:.1f}}× higher compression ratio against the best baseline (paq8px -8) on coding-agent logs and Wikipedia
+- Works across devices (tested on Linux and Mac) with checksum verifications
 
 ::: figure fig-1 hero
 **Fig. 1.** Compression ratio versus compression time on agent logs and Wikipedia.
@@ -78,7 +78,7 @@ Two research works ([Adams et al.][Adams] & [Yan et al.][Yan]) further optimize 
 {view unzip} Unzip time per GB; compression ratio on the Wikipedia & agent log mix (1/4 & 3/4).
 
 {view maczip macunzip} Zip or unzip time per GB on an Apple M5 Max laptop with 48 GB. ilogs reads & writes the same
-archives as on the H100. tufazip, ts_zip, NNCP & Yan et al. cannot run on a Mac; the other baselines appear as
+archives as on the H100{{mac_ilogs_note}}. tufazip, ts_zip, NNCP & Yan et al. cannot run on a Mac; the other baselines appear as
 their Mac runs finish.
 
 {view mb10} Zip + unzip time for one 10 MB archive. ilogs from small runs & 64 MB runs, counting one model load;
@@ -131,7 +131,7 @@ hours. Each halving of zip time halves the payback.
 **Agent logs.** The first 1 MB of the two longest sessions of each agent in PairLogs: 6 files, 6.0 MB of JSON lines.
 **Wikipedia.** Eight 1 MB slices of enwik8: 8.0 MB of XML. Wikipedia, OpenCode, Claude Code & Codex each count for a
 quarter of the benchmark: we take a weighted geometric mean of compression ratios & a weighted arithmetic mean of times.
-Every ilogs {{version}} archive restored its input byte for byte.
+Every ilogs archive restored its input byte for byte.
 
 **Times per GB.** We estimate times per billion bytes from smaller runs & include one model load. For ilogs we put all
 inputs of up to a GB in one archive & calibrate the estimates against full-GB Wikipedia runs. When an 8K run has too few
@@ -189,8 +189,8 @@ at 8K); on Wikipedia the engine changes the ratio by less than 1%. With vLLM in 
 pass, which vLLM already does well, & unzip decodes one token at a time, which is where our kernels gain.
 
 ::: figure fig-ablate ablate
-**Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs, & for ilogs with one
-group of changes reverted to what ilogs-v0.5 used.
+**Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v19.7, the
+version these ablations ran on, & for it with one group of changes reverted to what ilogs-v0.5 used.
 
 Each line varies the segment length, 2K to 16K events; longer segments
 raise the ratio & cost time. ilogs' upper part is the model whose attention looks
@@ -389,14 +389,14 @@ as in [Sheared LLaMA](https://arxiv.org/abs/2310.06694) & [Minitron](https://arx
 
 Language models compress agent logs far better than classical tools, but until now a round trip through one took hours to
 days per GB. By co-designing the model & the engine (a small fixed model, copies for long repeats, drafts for short ones
-& our own integer GPU kernels), ilogs {{version}} zips a GB in about {{zip_time}} & unzips it in about
+& our own integer GPU kernels), ilogs zips a GB in about {{zip_time}} & unzips it in about
 {{unzip_time}} on one H100, at a {{ratio:.1f}}× compression ratio. Because the arithmetic is exact, an archive
 written on a GPU server can be read back on a laptop. Each archive also carries a small checksum, the length & a CRC32
 of the original bytes, so unzip confirms that the decoded text is exactly what went in & reports an error otherwise; it
 also checks that the model weights & tokenizer match the ones used to zip.
 
-ilogs has clear limits. It is slow next to classical compressors: unzipping a GB takes {{unzip_time}} on an H100 &
-{{mac_unzip}} on a laptop, where zstd takes under a second, & every read needs the model and, in practice, a GPU. It
+ilogs has clear limits. It is slow next to classical compressors: unzipping a GB takes {{unzip_time}} on an H100{{mac_clause}},
+where zstd takes under a second, & every read needs the model and, in practice, a GPU. It
 suits archives that are written once & read now & then, such as agent traces kept for later review, not data read
 often. Our ratios also leave out the model itself: the integer weights & the token-pair table (about 400 MB) are not
 counted in any compressed size. They are a fixed cost, needed once on each machine that zips or unzips, not stored in

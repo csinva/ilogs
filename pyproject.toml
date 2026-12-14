@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ilogs"
-version = "0.1.0"
+version = "1.0.0rc1"
 description = "Lossless log and text compression with language models and arithmetic coding"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -12,6 +12,7 @@ license = "Apache-2.0"
 dependencies = [
     "numba>=0.60",
     "numpy>=2",
+    "huggingface_hub>=0.30",
     "safetensors>=0.4",
     "torch>=2.5",
     "transformers>=4.51",

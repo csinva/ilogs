@@ -44,7 +44,7 @@ def cut(b, n):
 
 
 def run_multi(name, texts):
-    t = time.time(); a = api._model_call(name, lambda c, o: gb_archive.compress_archive(c, texts, **o)); z = time.time() - t
+    t = time.time(); a = api._model_call(name, lambda c, o: gb_archive.compress_archive(c, texts, **{k: v for k, v in o.items() if k not in api.API_OPTS})); z = time.time() - t
     t = time.time(); y = api._model_call(name, lambda c, o: gb_archive.decompress_archive(c, a)); u = time.time() - t
     return a, y == texts, z, u
 

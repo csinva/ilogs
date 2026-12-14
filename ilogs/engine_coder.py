@@ -11,6 +11,10 @@ import hashlib, os, time
 
 import numpy as np
 import torch
+try:
+    import numba as nb_
+except ImportError:  # pragma: no cover
+    nb_ = None
 
 from . import dedup as dedup_mod
 from . import hoist as hoist_mod
@@ -64,6 +68,163 @@ ZIP_STREAM = os.environ.get("ILOGS_ZIP_STREAM", "0") == "1"
 ZIP_STREAM_EVERY = int(os.environ.get("ILOGS_ZIP_STREAM_EVERY", "32"))
 ZIP_UP32 = os.environ.get("ILOGS_ZIP_UP32", "0") == "1"
 NMIX_CHOICE_THREADS = 4  # v20.3 _zip_nmix_choice: CPU threads deriving and range-coding the mixed bounds (same bytes for any count)
+NMIX_PROBE_BATCHED = 2  # archive option nmix_probe=2 (v21.1): the probe's mixed bounds derived in batches (_NmixBatcher; same bytes)
+
+
+class _NmixBatcher:
+    """v21.1 _zip_nmix_choice worker: the mixed bounds of v20.3's probe, derived from the plain ones in batches instead of one
+    task per segment. v20.3 submitted every segment to a 4-thread pool, and each task made about a dozen small numpy calls and
+    one parallel numba call on 2K-32K rows (about 5 ms of mostly fixed cost per segment, held under the GIL between the calls),
+    so the probe's CPU time grew with the segment count and its GIL traffic slowed the thread that drives the GPU. Here the zip
+    stream sink only queues each segment's (lo, hi); one worker thread takes everything queued since its last pass (no batch
+    size to tune: a batch is whatever arrived while the previous one ran) and does one ngram_mix.zip_rows call (numba, GIL
+    released, segments in parallel on NMIX_CHOICE_THREADS threads), one vectorized mixed_bounds_np and the per-segment range
+    coding. zip_rows resets its tables per segment (starts), so its rows equal the per-segment calls', and every other step is
+    elementwise: the same mixed bounds, the same code lengths, the same decision and bytes as v20.3.
+    The range coding of the mixed bounds (the native encode_bounds holds the GIL: about 80 ns per token, 1.3 s per 64 MB) runs
+    in one forked child process (_nmix_enc_child, started before the GPU pass): the worker sends each batch's segment lengths
+    and int32 bounds (every bound is <= 2^30) through a pipe and the child returns every segment's (bytes, padding) at the end.
+    Where this process may not fork (procs.can_fork: a daemonic process, ILOGS_NO_FORK=1) the worker range-codes them itself
+    (the same encoder, the same bytes)."""
+
+    def __init__(self, coder, segs, segm, lam, Bq, col, enc, enc_m, cpu):
+        import threading
+        self.c, self.segs, self.segm, self.lam, self.Bq, self.col, self.enc, self.enc_m, self.cpu = \
+            coder, segs, segm, lam, Bq, col, enc, enc_m, cpu
+        self.cv = threading.Condition()
+        self.q, self.done, self.err, self.nb, self.tail = [], False, None, 0, 0.0
+        self.proc, self.sent, self.fork_s = None, [], 0.0
+        if can_fork():
+            import multiprocessing as mp
+            t = time.time()
+            ctx = mp.get_context("fork")
+            self.conn, cc = ctx.Pipe(duplex=True)
+            self.proc = ctx.Process(target=_nmix_enc_child, args=(cc,), daemon=True)
+            self.proc.start()
+            cc.close()
+            self.fork_s = time.time() - t
+        self.child = self.proc is not None
+        self.th = threading.Thread(target=self._run, daemon=True)
+        self.th.start()
+
+    def put(self, k, lo, hi):
+        with self.cv:
+            self.q.append((k, lo, hi))
+            self.cv.notify()
+
+    def _run(self):
+        try:
+            if nb_ is not None:
+                nb_.set_num_threads(min(NMIX_CHOICE_THREADS, nb_.config.NUMBA_NUM_THREADS))
+            while True:
+                with self.cv:
+                    while not self.q and not self.done:
+                        self.cv.wait()
+                    if not self.q:
+                        return
+                    b, self.q = self.q, []
+                self._batch(b)
+        except BaseException as e:  # noqa: BLE001  re-raised by finish()
+            self.err = e
+
+    def _batch(self, b):
+        from . import ngram_mix as NM
+        t = time.time()
+        c, mk = self.c, self.c._mk is not None
+        rows = [np.asarray(self.segs[k], np.int64) for k, _, _ in b]
+        if mk:
+            rows = [np.insert(r, np.asarray(self.segm[k], np.int64), c.marker) if len(self.segm[k]) else r
+                    for r, (k, _, _) in zip(rows, b)]
+        DR, LL = NM.zip_rows(rows, c.marker, c.segment, self.lam)
+        y = np.concatenate(rows) if rows else np.zeros(0, np.int64)
+        if mk:
+            keep = y != c.marker
+            y, DR, LL = y[keep], DR[keep], LL[keep]
+        lo = np.concatenate([x for _, x, _ in b]); hi = np.concatenate([x for _, _, x in b])
+        assert len(lo) == len(y), "nmix batch: rows and bounds differ"
+        x, _ = self.col(y)
+        d, okd = self.col(DR)
+        okd &= LL > 0
+        d = np.where(okd, d, -1)
+        L = np.where(okd, LL, 0)
+        mlo, mhi = NM.mixed_bounds_np(lo, hi, x, d, L, self.Bq)
+        if self.proc is not None:  # range-coded in the child (int32 on the wire: every bound is <= 2^30)
+            assert len(mlo) == 0 or (int(mlo.min()) >= 0 and int(mhi.max()) < (1 << 31)), "nmix bounds out of int32 range"
+            self.conn.send_bytes(np.array([len(l_) for _, l_, _ in b], np.int64).tobytes())
+            self.conn.send_bytes(np.stack([mlo, mhi]).astype(np.int32))
+            self.sent += [k for k, _, _ in b]
+        else:
+            a = 0
+            for k, l_, _ in b:
+                n = len(l_)
+                self.enc_m[k] = self.enc(mlo[a:a + n], mhi[a:a + n])
+                a += n
+        self.nb += 1
+        self.cpu[0] += time.time() - t
+
+    def finish(self):
+        """wait for every queued segment (called after the GPU pass); re-raises a worker error"""
+        t = time.time()
+        with self.cv:
+            self.done = True
+            self.cv.notify()
+        self.th.join()
+        if self.err is not None:
+            raise self.err
+        if self.proc is not None:
+            self.conn.send_bytes(b"")
+            ok, res = self.conn.recv()
+            if not ok:
+                raise RuntimeError("nmix probe encoder child failed:\n" + res)
+            assert len(res) == len(self.sent), "nmix probe encoder child: segment count"
+            for k, r in zip(self.sent, res):
+                self.enc_m[k] = r
+        self.tail = time.time() - t
+
+    def close(self):
+        with self.cv:
+            self.done = True
+            self.cv.notify()
+        self.th.join()
+        if self.proc is not None:
+            try:
+                self.conn.close()
+            finally:
+                self.proc.join(5)
+                if self.proc.is_alive():
+                    self.proc.kill()
+                self.proc = None
+
+    def stats(self):
+        return dict(batches=self.nb, tail_s=round(self.tail, 3), child=self.child, fork_s=round(self.fork_s, 3))
+
+
+def _nmix_enc_child(conn):
+    """_NmixBatcher's encoder process: per message pair (segment lengths int64, bounds int32 [2, n]) range-code each segment;
+    on an empty message send back [(bytes, padding)] of every segment in order (or (False, traceback))."""
+    import traceback
+    out = []
+    try:
+        while True:
+            m = conn.recv_bytes()
+            if not m:
+                break
+            ln = np.frombuffer(m, np.int64)
+            B = np.frombuffer(conn.recv_bytes(), np.int32).reshape(2, -1).astype(np.int64)
+            a = 0
+            for n in ln:
+                en = vc.Encoder()
+                vc._native.encode_bounds(en._state, np.ascontiguousarray(B[0, a:a + n]), np.ascontiguousarray(B[1, a:a + n]))
+                out.append(en.finish())
+                a += int(n)
+        conn.send((True, out))
+    except BaseException:  # noqa: BLE001  re-raised in the parent
+        try:
+            conn.send((False, traceback.format_exc()))
+        except Exception:  # noqa: BLE001
+            pass
+    finally:
+        conn.close()
 
 
 def _h2d(x, dev):
@@ -533,7 +694,7 @@ class EngineCoder(vc.VllmCoder):
         included, as the mixed pass drafts them). The mixture is kept only if its segments' bytes plus the 2-byte version-7
         wrapper are fewer; otherwise self._nmix is set to None and gb_archive writes the plain archive (no wrapper)."""
         from . import ngram_mix as NM
-        self._nmix_probe = False
+        batched, self._nmix_probe = self._nmix_probe == NMIX_PROBE_BATCHED, False
         t0 = time.time()
         lam = np.asarray(self._nmix, np.int64)
         e = self.eng
@@ -583,14 +744,26 @@ class EngineCoder(vc.VllmCoder):
             enc_m[k] = enc(mlo, mhi)
             cpu[0] += time.time() - t
 
+        if batched:  # v21.1: the same mixed bounds, derived in batches by one worker thread (_NmixBatcher)
+            pool.shutdown(wait=True)
+            bt = _NmixBatcher(self, segs, segm, lam, Bq, col, enc, enc_m, cpu)
+
+            def sink(k, lo, hi):  # noqa: F811
+                enc_p[k] = enc(lo, hi)
+                bt.put(k, np.array(lo), np.array(hi))
         nm, self._nmix = self._nmix, None  # the GPU pass runs plain
         try:
             self._zip_bounds(segs, sink=sink) if self._mk is None else self._zip_bounds_mk(segs, segm, sink=sink)
+            if batched:
+                bt.finish()
             for f in futs:
                 f.result()
         finally:
             self._nmix = nm
-            pool.shutdown(wait=True)
+            if batched:
+                bt.close()
+            else:
+                pool.shutdown(wait=True)
         self.stats["zip_gpu_s"] = time.time() - t0
         for k in range(len(segs)):  # the non-stream path returns the bounds instead of calling the sink
             assert enc_p[k] is not None, "zip sink missed a segment"
@@ -599,7 +772,7 @@ class EngineCoder(vc.VllmCoder):
         keep = bm + 2 < bp
         self._nmix = nm if keep else None
         self.stats["nmix_probe"] = dict(segs=len(segs), bytes_plain=bp, bytes_mixed=bm, keep=bool(keep), cpu_s=round(cpu[0], 3),
-                                        s=round(time.time() - t0, 3))
+                                        s=round(time.time() - t0, 3), **(bt.stats() if batched else {}))
         encs = enc_m if keep else enc_p
         out = [bytearray(h) for h in heads]
         for k, (i, seg) in enumerate(zip(owner, segs)):

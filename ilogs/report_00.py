@@ -42,10 +42,11 @@ def byline():
     name, url = AFFILIATION
     return (f'<p class="byline"><span class="authors">{" &amp; ".join(E(a) for a in AUTHORS)}</span>'
             f'<a class="affil" href="{url}" aria-label="{name}">{LOGO}</a>'
-            f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time></p>')
+            f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time>'
+            f'<a class="gh" href="https://github.com/{REPO}">{GITHUB_MARK}<span>Code</span><span class="repo">{REPO}</span></a></p>')
 
 
-PORTED = False  # report 00 follows long_bench_table.FIG1_FINAL only once its text is ported to the final release (all at once, user)
+PORTED = True  # report 00 follows long_bench_table.FIG1_FINAL only once its text is ported to the final release (all at once, user)
 
 
 def data(series=None, segment_k=8):
@@ -58,6 +59,9 @@ def data(series=None, segment_k=8):
         if len(preferred) != 1:
             raise ValueError(f"Choose a release with --series. Available overview series: {sorted(candidates)}")
         series = next(iter(preferred))
+    slot = series  # Fig. 1's slot ("v197sgb"); FIG1_FINAL fills it with the final release
+    if PORTED and bench.FIG1_FINAL and series == "v197sgb":  # the final release's main line ("v21gb") gives the headline numbers
+        series = bench.FIG1_FINAL[0]
     default = next((key for key in releases if key[0] == series and key[1].endswith(f" {segment_k}K")), None)
     if default is None:
         raise ValueError(f"No {segment_k}K operating point for {series}")
@@ -85,19 +89,19 @@ def data(series=None, segment_k=8):
                        row["load_s"] + row["batch"]["zip_s"] * scale,
                        row["load_s"] + row["batch"]["unzip_s"] * scale)
     rows["ilogs v1"] = bench.wmean(stock)
-    small = bench.MB10.get(default, {})
-    small_times = bench.wmean(small)[1:] if set(small) == set(bench.PARTS) else None
     if not PORTED:  # until the port: v19.7 everywhere in report 00, whatever report 01 shows
         bench.FIG1_FINAL = None
-    overview, _, _ = bench.figure_points({}, gb=releases, overview_series=series)
+    overview, _, _ = bench.figure_points({}, gb=releases, overview_series=slot)
+    small = bench.FINAL_MB10.get((slot, default[1]), {}) if series in bench.FINAL_RUNS else bench.MB10.get(default, {})  # FINAL_MB10 fills in figure_points
+    small_times = bench.wmean(small)[1:] if set(small) == set(bench.PARTS) else None
     global ABL_OVERVIEW
     if bench.FIG1_FINAL:  # Fig. 3's ablations were measured on v19.7: keep its v19.7 points when Fig. 1 shows the final release
         final, bench.FIG1_FINAL = bench.FIG1_FINAL, None
         try:
-            ABL_OVERVIEW = bench.figure_points({}, gb=releases, overview_series=series)[0]
+            ABL_OVERVIEW = bench.figure_points({}, gb=releases, overview_series=slot)[0]
         finally:
             bench.FIG1_FINAL = final
-    return rows, current, small_times, version, overview, ablation_points(bench, releases, series, version)
+    return rows, current, small_times, version, overview, ablation_points(bench, releases, slot, "v19.7" if slot != series else version)
 
 
 def ablation_points(bench, releases, current, version):
@@ -221,7 +225,7 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
     "ilogs": ("ilogs (ours)", f"https://github.com/{REPO}", (
         "Qwen3-0.6B-Base pruned & healed on logs & prose, with copies for long repeats & drafts for short ones, in our own integer GPU kernels",
         "Two models: the main model (lower line) & a model whose attention looks further back (upper line), which is slower & compresses more",
-        "Each point is one segment length (2K to 16K events for the main model, 8K to 32K for the other): longer segments give "
+        "Each point is one segment length (512 to 32K events for the main model, 8K to 32K for the other): longer segments give "
         "the model more context, raising the ratio & the time",
         "One H100 with 8 CPU cores (16 threads); every archive restored exactly")),
     "gpu": ("ilogs-v0.5 (our early version)", f"https://github.com/{REPO}", (
@@ -366,7 +370,8 @@ def benchmark_charts(overview, ablations):
         points = [p for p in points if p.get("src", ("",))[0] not in ("gpu", "gptzip")]  # no ilogs-v0.5 and no unbatched gptzip in the blog's figures (user, 2026-12-13)
         points = [dict(p, **{k: "gptzip" for k in ("glabel", "label") if p.get(k) and "batched" in p[k]}) for p in points]  # batched gptzip is the only gptzip: plain name
         points = [dict(p, **{k: p[k].replace("ilogs-v1", "ilogs") for k in ("glabel", "label", "tip") if isinstance(p.get(k), str) and "ilogs-v1" in p[k]}) for p in points]  # "ilogs", no version (user, 2026-12-13)
-        points = [dict(p, gord=p["y"]) if p.get("src", ("",))[0] == "llamazip" else p for p in points]  # llama-zip's line bottom to top, by ratio (no fold in any view)
+        points = [dict(p, gord=p["y"]) if p.get("src", ("",))[0] == "llamazip" else p for p in points]
+        points = [dict(p, marker="circle") if p.get("marker") == "star" and p.get("src", ("",))[0] in ("v197sgb", "v197lgb") else p for p in points]  # report 01 stars the final release; report 00 keeps circles  # llama-zip's line bottom to top, by ratio (no fold in any view)
         desktop = scatter(points, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                           W=width, H=height, xfmt=fmt, left=58 if zoom else 46,
                           notes=() if zoom else notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
@@ -611,6 +616,10 @@ article details.more {margin-block:.7rem}
 .byline .affil .affil-name {font-family:Lato, sans-serif; font-weight:700; font-size:15px; letter-spacing:-0.01em}
 .byline .affil .leaf {color:#00a35c}
 .byline > * + * {padding-left:.9rem; border-left:1px solid #cbd8de}
+.byline > .gh {margin-left:auto; border-left:0; padding:.3rem .7rem; font-size:.82rem; gap:.45rem}
+.byline > .gh svg {width:15px; height:15px}
+.byline > .gh .repo {font-size:.74rem; padding-left:.45rem}
+html.toc-side .abstract .cta-row {display:none}
 .abstract .cta-row {display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.6rem; margin:.6rem 0 0; padding:.65rem 0 .75rem; border-top:1px solid #cbd8de}
 .abstract .cta-row .contents {border-top:0; padding:0; margin:0}
 .gh {display:inline-flex; align-items:center; gap:.55rem; padding:.45rem .85rem; border-radius:7px; background:#182e3b; color:#fff;
@@ -620,7 +629,7 @@ article details.more {margin-block:.7rem}
 .gh svg {width:18px; height:18px; fill:currentColor}
 .gh .repo {padding-left:.6rem; border-left:1px solid rgba(255,255,255,.28); color:#c3d3db; font-weight:500;
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.8rem}
-@media (max-width:620px) {.byline > * + * {padding-left:0; border-left:0}}
+@media (max-width:620px) {.byline > * + * {padding-left:0; border-left:0} .byline > .gh {margin-left:0}}
 .abstract h1 {font-size:clamp(1.5rem,3.2vw,1.85rem); line-height:1.12; letter-spacing:-.035em;
   text-wrap:balance; color:#182e3b}
 .abstract .box {margin:.65rem 0 .4rem}
@@ -784,6 +793,8 @@ def analysis(overview, ratio, zip_s, unzip_s, small_times):
         long_logs=w(long_, "pairlogs"), long_wiki=w(long_, "enwik8"), long_total=duration(long_["zip"] + long_["unzip"]),
         zstd_zip=duration(zstd["zip"]), zstd_ratio=zstd["y"], zstd_mb=1000 / zstd["y"], ilogs_mb=1000 / ratio,
         mac_zip=duration(mi["zip"]) if mi.get("zip") else "pending", mac_unzip=duration(mi["unzip"]) if mi.get("unzip") else "pending",
+        mac_clause=f" & {duration(mi['unzip'])} on a laptop" if mi.get("unzip") else "",  # no laptop time until the release has Mac runs
+        mac_ilogs_note="" if mi.get("unzip") else "; its timed Mac runs are still in progress, so its line is not shown yet",
         mac_slower=(mi["unzip"] / unzip_s) if mi.get("unzip") else float("nan"),
         mac_paq_zip=duration(mp["zip"]) if mp.get("zip") else "pending",
         mb10_total=sum(small_times), mb10_fixed=sum(small_times) - (zip_s + unzip_s) / 100,
@@ -925,6 +936,45 @@ def contents(body):
     return f'<nav class="contents" aria-label="Table of contents"><strong>Contents</strong><ol>{items}</ol></nav>'
 
 
+def side_contents(body):
+    """The floating table of contents left of the article (wide screens): sections & their numbered subsections, the one in view
+    highlighted (SIDE_TOC_JS); narrow screens keep the inline contents under the abstract."""
+    items = []
+    for tag, i, t in re.findall(r'<(h[23]) id="([\w-]+)">(.*?)</h[23]>', body):
+        if tag == "h2" and i not in ("footnotes", "cite"):
+            items.append(f'<li><a href="#{i}">{t}</a></li>')
+        elif tag == "h3" and re.fullmatch(r"sec-\d+-\d+", i):
+            items.append(f'<li class="sub"><a href="#{i}">{t}</a></li>')
+    return f'<nav class="side-toc" aria-label="Table of contents"><div class="side-toc-title">Contents</div><ol>{"".join(items)}</ol></nav>'
+
+
+SIDE_TOC_CSS = """
+.side-toc {position:fixed; top:5.5rem; width:205px; max-height:calc(100vh - 7rem); overflow-y:auto; display:none;
+  font-size:.82rem; line-height:1.35; z-index:5}
+html.toc-side .side-toc {display:block}
+html.toc-side .cta-row .contents {display:none}
+.side-toc-title {font-weight:700; color:#182e3b; text-transform:uppercase; letter-spacing:.06em; font-size:.72rem; margin:0 0 .5rem .8rem}
+.side-toc ol {list-style:none; margin:0; padding:0; border-left:2px solid #dbe4e8}
+.side-toc li {margin:0}
+.side-toc a {display:block; padding:.28rem .4rem .28rem .8rem; margin-left:-2px; border-left:2px solid transparent; color:var(--text-2);
+  text-decoration:none; transition:color .15s, border-color .15s}
+.side-toc li.sub a {padding-left:1.6rem; font-size:.95em}
+.side-toc a:hover {color:#1864ab}
+.side-toc a.active {color:#1864ab; border-left-color:#1864ab; font-weight:600}
+"""
+
+SIDE_TOC_JS = """<script>(function(){
+const nav=document.querySelector('.side-toc'), art=document.querySelector('article'); if(!nav||!art) return;
+const links=[...nav.querySelectorAll('a')], heads=links.map(a=>document.getElementById(a.getAttribute('href').slice(1)));
+function place(){const left=art.getBoundingClientRect().left, w=nav.offsetWidth||205, fits=left>=w+32;
+  document.documentElement.classList.toggle('toc-side',fits); if(fits) nav.style.left=(left-w-24)+'px';}
+function mark(){let k=-1; const y=innerHeight*0.3; heads.forEach((h,i)=>{if(h&&h.getBoundingClientRect().top<y) k=i;});
+  if(innerHeight+scrollY>=document.documentElement.scrollHeight-2) k=heads.length-1;
+  links.forEach((a,i)=>a.classList.toggle('active',i===k));}
+addEventListener('resize',()=>{place();mark();}); addEventListener('scroll',mark,{passive:true}); place(); mark();
+})();</script>"""
+
+
 def page(series=None, segment_k=8):
     nums, graphics, tables = values(series, segment_k)
     title, abstract, body = render_markdown(SRC.read_text(encoding="utf-8"), nums, graphics, tables)
@@ -935,18 +985,19 @@ def page(series=None, segment_k=8):
 <link rel="stylesheet" href="theme.css">
 {FONT}
 <style>
-{CSS}{FONT_CSS}{CARD_CSS}
+{CSS}{FONT_CSS}{CARD_CSS}{SIDE_TOC_CSS}
 </style></head><body><article>
 <!-- Generated by ilogs/report_00.py from reports/00_blog_post.md: edit the markdown, not this file. -->
 <header class="abstract" aria-label="Abstract">
 <h1>{title}</h1>
 {byline()}
 {abstract}
-<div class="cta-row"><a class="gh" href="https://github.com/{REPO}">{GITHUB_MARK}<span>Code</span><span class="repo">{REPO}</span></a>
-{contents(body)}</div>
+<div class="cta-row">{contents(body)}</div>
 </header>
 {body}
 </article>
+{side_contents(body)}
+{SIDE_TOC_JS}
 {CARD_JS % json.dumps(CARDS)}
 {REVEAL}
 </body></html>

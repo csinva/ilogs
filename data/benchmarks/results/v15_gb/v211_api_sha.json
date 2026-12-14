@@ -1,0 +1,83 @@
+{
+ "job": "2687986",
+ "rows": [
+  {
+   "file": "logs/zeek_iscx2017.log",
+   "bytes": 200000,
+   "zip_s ilogs-gpu-v21": 61.84,
+   "sha ilogs-gpu-v21": "c4e6e5249384bd07",
+   "header ilogs-gpu-v21": "494c475a0308",
+   "zip_s ilogs-gpu-v21.1": 1.87,
+   "sha ilogs-gpu-v21.1": "c4e6e5249384bd07",
+   "header ilogs-gpu-v21.1": "494c475a03ff0f696c6f67732d6770752d7632312e31",
+   "roundtrip": true,
+   "unzip_s": 20.72,
+   "same": true
+  },
+  {
+   "file": "code/cpython_c.txt",
+   "bytes": 900000,
+   "zip_s ilogs-gpu-v21": 6.24,
+   "sha ilogs-gpu-v21": "60116b91d73922e1",
+   "header ilogs-gpu-v21": "494c475a0308",
+   "zip_s ilogs-gpu-v21.1": 2.32,
+   "sha ilogs-gpu-v21.1": "60116b91d73922e1",
+   "header ilogs-gpu-v21.1": "494c475a03ff0f696c6f67732d6770752d7632312e31",
+   "roundtrip": true,
+   "unzip_s": 23.0,
+   "same": true
+  },
+  {
+   "file": "chat/oasst2_4m.jsonl",
+   "bytes": 3000000,
+   "zip_s ilogs-gpu-v21": 3.63,
+   "sha ilogs-gpu-v21": "70d7d6dadd4807b3",
+   "header ilogs-gpu-v21": "494c475a0308",
+   "zip_s ilogs-gpu-v21.1": 3.4,
+   "sha ilogs-gpu-v21.1": "70d7d6dadd4807b3",
+   "header ilogs-gpu-v21.1": "494c475a03ff0f696c6f67732d6770752d7632312e31",
+   "roundtrip": true,
+   "unzip_s": 10.55,
+   "same": true
+  },
+  {
+   "file": "json/gharchive_8m.jsonl",
+   "bytes": 3900000,
+   "zip_s ilogs-gpu-v21": 4.39,
+   "sha ilogs-gpu-v21": "ccff34a0987de2f9",
+   "header ilogs-gpu-v21": "494c475a0308",
+   "zip_s ilogs-gpu-v21.1": 4.05,
+   "sha ilogs-gpu-v21.1": "ccff34a0987de2f9",
+   "header ilogs-gpu-v21.1": "494c475a03ff0f696c6f67732d6770752d7632312e31",
+   "roundtrip": true,
+   "unzip_s": 11.11,
+   "same": true
+  },
+  {
+   "file": "csv/ghcn_2026_6m.csv",
+   "bytes": 6291428,
+   "zip_s ilogs-gpu-v21": 8.97,
+   "sha ilogs-gpu-v21": "8ff694c871e489a5",
+   "header ilogs-gpu-v21": "494c475a0308",
+   "zip_s ilogs-gpu-v21.1": 8.1,
+   "sha ilogs-gpu-v21.1": "8ff694c871e489a5",
+   "header ilogs-gpu-v21.1": "494c475a03ff0f696c6f67732d6770752d7632312e31",
+   "roundtrip": true,
+   "unzip_s": 24.34,
+   "same": true
+  },
+  {
+   "file": "docs/peps.rst",
+   "bytes": 4194288,
+   "zip_s ilogs-gpu-v21": 14.82,
+   "sha ilogs-gpu-v21": "2714b2a4c5a2f774",
+   "header ilogs-gpu-v21": "494c475a0308",
+   "zip_s ilogs-gpu-v21.1": 4.45,
+   "sha ilogs-gpu-v21.1": "2714b2a4c5a2f774",
+   "header ilogs-gpu-v21.1": "494c475a03ff0f696c6f67732d6770752d7632312e31",
+   "roundtrip": true,
+   "unzip_s": 13.11,
+   "same": true
+  }
+ ]
+}

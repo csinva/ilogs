@@ -8,20 +8,20 @@
     ilogs.info("large_text.txt.ilog")      # coder, sizes, ratio, writer environment (reads headers only, no model)
     ilogs.doctor()                         # can this machine run ilogs? (versions, compiler, GPU, weights, self-test)
 
-Format 3 (written since v20.3, 2026-12-13): MAGIC | u8 format (3) | u8 coder id | [u8 len(coder) | coder name, id 255 only] | frame*
-  coder id: CODER_IDS below (append-only registry); 0 = no coder (the input is one frame and it is not a model frame, so tiny
-  and binary inputs carry no coder name); 255 = an unregistered coder, its name follows
-Format 2 (read only): MAGIC | u8 format (2) | u8 len(coder) | coder name (ascii) | frame*
+Format 4 (ilogs 1.0): MAGIC | u8 format (4) | u8 coder id | [u8 len(coder) | coder name, id 255 only] | frame*
+  coder id: CODER_IDS below, 1 = ilogs-gpu-v21.1 (Hugging Face imodels/ilogs-lm), 2 = ilogs-gpu-v21-long-window
+  (imodels/ilogs-lm-long); 0 = no coder (the input is one frame and it is not a model frame, so tiny and binary inputs carry
+  no coder name); 255 = a research coder (ILOGS_RESEARCH=1), its name follows. Archives of ilogs before 1.0 (formats 2 and
+  3) are not read: decompress them with `pip install "ilogs<1.0"`.
   frame = u8 mode | varint raw bytes | u32 crc32(raw) | varint payload bytes | payload
   mode 0 (model): 8-byte sha256 prefix of the integer weights | 8-byte sha256 prefix of tokenizer.json | varint len, writer
-         environment (ascii: ilogs, torch, triton versions, GPU) | varint n | n patches (varint char offset delta, varint
-         len, bytes) | ilogs GB archive (ilogs/gb_archive.py) of the frame's text; patches put back byte runs that are not
-         UTF-8, so one stray byte does not cost the frame
-  mode 1 (xz): the raw bytes, xz-compressed (empty input, mostly binary input, text the tokenizer cannot take, or small
-         inputs where xz is smaller); written by format 2 only, still read
-  mode 2 (stored): the raw bytes (format 3; when no coder makes them smaller, e.g. inputs of a few bytes)
-  mode 3 (lzma2): the raw bytes as a raw LZMA2 stream (format 3; preset 9e, no xz container: the frame's own length and
-         CRC32 check it), used where format 2 used mode 1
+         environment (ascii: ilogs, torch, triton versions, GPU) | varint 0 (reserved) | ilogs GB archive
+         (ilogs/gb_archive.py) of the frame's text
+  mode 2 (stored): the raw bytes (when no coder makes them smaller, e.g. inputs of a few bytes)
+  mode 3 (lzma2): the raw bytes as a raw LZMA2 stream (preset 9e, no xz container: the frame's own length and CRC32 check
+         it), for binary data, text the tokenizer cannot take, and small inputs where it is smaller
+  mode 4 (model, PUA): as mode 0, for data that is not valid UTF-8 (at most MAX_PUA of its bytes): the model codes a text
+         with each invalid byte b as the private-use character U+E000+b (_pua)
 xz pick (archive option xz_pick, a coder version's choice; no format change): a text frame of at least SMALL bytes is also
 coded with raw LZMA2 9e, in background threads while the model codes it, and becomes a mode-3 frame when that is smaller than
 the model frame. Frames up to XZ_SAMPLE bytes are compared exactly. Larger frames first code a fixed strided sample (16 windows
@@ -60,15 +60,19 @@ from pathlib import Path
 from . import __version__
 
 MAGIC = b"ILGZ"
-FORMAT = 3  # written; READ_FORMATS are read
-READ_FORMATS = (2, 3)
-# coder ids of format 3 (append-only: an id is never reused or renumbered)
-CODER_IDS = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
-             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21"}
+FORMAT = 4  # the only format read and written (ilogs 1.0)
+# the released coders (append-only: an id is never reused or renumbered); others run only with ILOGS_RESEARCH=1
+CODER_IDS = {1: "ilogs-gpu-v21.1", 2: "ilogs-gpu-v21-long-window"}
+CODERS = tuple(CODER_IDS.values())
 NO_CODER, NAMED = 0, 255
-SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
-OLD_SUFFIXES = (".ilg",)
-DEFAULT_CODER = "ilogs-gpu-v21"
+SUFFIX = ".ilog"  # archive extension
+DEFAULT_CODER = "ilogs-gpu-v21.1"
+# released weights on the Hugging Face Hub: coder -> (repo, revision, sha256 of the integer weights). The repo holds the flat
+# layout of `python -m ilogs.bundle --hf`; revision None (before the upload) means the coder is not downloadable yet
+HUB = {"ilogs-gpu-v21.1": ("imodels/ilogs-lm", "99b2285d538279cedc980d7236bd9801c9afc66b", "034f5cc8c83be1b2c9042ca94592b327ad9120c16722a1d963bcc3b032070d3d"),
+       "ilogs-gpu-v21-long-window": ("imodels/ilogs-lm-long", "4a90ead24baaa06dd012c31ffad6ea5c0b7ef3ab",
+                                     "cd1a215bdb54b344139565221c614de83f1c803f386b36b39199604510b86a09")}
+LONG_CODER = "ilogs-gpu-v21-long-window"  # `ilogs --long`: higher ratio, about 6x slower
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PUA = 0.05  # a frame with more non-UTF-8 bytes than this fraction goes to xz (binaries, legacy CJK encodings, UTF-16)
@@ -85,19 +89,14 @@ TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", nu
 # with the xz pick the archive of _selftest_xz_text() marked "+xz" when LZMA2 is smaller, as it must be). An
 # entry whose identity no longer matches (a version redefined) is ignored, and the self-test then checks the round trip only.
 SELFTEST = {
-    "ilogs-gpu-v21": ("61dcfb0f60acfc57", ("1b70b54a67842367", "87cece7cf34326fe", "f4b9ed14b6d4c2df",  # probe decides
-                                       "9e8671a603bc6832", "4623820b9e1344e6", "d61c22c9b96d5f14",  # mixture forced
-                                       "cfe9064d2572006d+xz")),  # _selftest_xz_text: the model archive, and LZMA2 wins
-    "ilogs-gpu-v20.3": ("e14407681ee0c5b8", ("845b6e212061bcf8", "81c456b773ce17f3", "4b850c23c0636e7d",  # probe: mixture off
-                                         "f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # forced = v20.2
-    "ilogs-gpu-v20.2": ("b3546ae8a853aff4", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # = v20.1 bytes
-    "ilogs-gpu-v20.1": ("db18b75b90ad3a1a", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),
-    "ilogs-gpu-v20": ("cd886ed225400700", ("f9ffc32a8fc03755", "718dcf887c15d217")),
-    "ilogs-gpu-v20-12-layer": ("cac279743afa19af", ("593148a7eb05b6c7", "37a8350244a26748")),
-    "ilogs-gpu-v19.10": ("ecf513a699ac4b83", ("360f0fb2067fa48d", "0b78c4e1c2b4eb60")),
-    "ilogs-gpu-v19.9": ("009a005ac70c30b4", ("0b78c4e1c2b4eb60",)),
+    "ilogs-gpu-v21.1": ("f6750a102b8032f0", ("e347cd33e98d74d3", "948e545244892eb1", "ab3b2424c9592898",  # probe decides
+                                         "a5902ddaf15cd23e", "81ac1465e4315142", "e0035032c9b78549",  # mixture forced
+                                         "c49cc2d27a9a5aef+xz")),  # _selftest_xz_text: the model archive, and LZMA2 wins
+    "ilogs-gpu-v21-long-window": ("3c3fa8bb899a29d1", ("a46d0f421aae2927", "39131fdfa89a1909", "e7a3f2eb9e2bf678",
+                                                   "f9f31d62b55928c6", "00fe6e631fad48e2", "8e91c2fd9ce9e3e4",
+                                                   "98959f584965383d")),  # xz text: the engine copies the repeats, model wins
 }
-MODEL, XZ, STORED, LZMA2, MODEL_PUA = 0, 1, 2, 3, 4  # MODEL_PUA: model frame of the PUA text of non-UTF-8 data (_pua)
+MODEL, STORED, LZMA2, MODEL_PUA = 0, 2, 3, 4  # MODEL_PUA: model frame of the PUA text of non-UTF-8 data (_pua)
 MODELS = (MODEL, MODEL_PUA)
 _L2 = [{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME}]
 
@@ -169,8 +168,9 @@ def _sha8(path):
 def _paths(name):
     """(model dir, int model file, pairs dir or None) of a coder version."""
     from .versions import VERSIONS
-    if name not in VERSIONS:
-        raise ValueError(f"unknown ilogs coder {name!r} (default {DEFAULT_CODER})")
+    if name not in CODERS and (name not in VERSIONS or os.environ.get("ILOGS_RESEARCH") != "1"):
+        raise ValueError(f"unknown ilogs coder {name!r}: ilogs {__version__} ships {', '.join(CODERS)} (default "
+                         f"{DEFAULT_CODER}; `ilogs --long` picks {LONG_CODER})")
     v = VERSIONS[name]
     if v.get("kind") != "engine" or not v["coder"].get("int_model"):
         raise ValueError(f"{name} is a research coder; the API runs integer-engine coders (default {DEFAULT_CODER})")
@@ -178,11 +178,60 @@ def _paths(name):
     b = _home() / imodel.parent.name
     bm, bi = b / model.name, b / imodel.parent.name / imodel.name
     found = [(bm, bi, b / "pairs")] if "ILOGS_HOME" in os.environ else []  # an explicit bundle wins
-    for m, i, p in found + [(model, imodel, None), (bm, bi, b / "pairs")]:
+    local = [(model, imodel, None)] if model.is_absolute() else []  # the installed wheel names no local paths
+    for m, i, p in found + local + [(bm, bi, b / "pairs")]:
         if (m / "config.json").exists() and (m / "tokenizer.json").exists() and i.exists():
             return m, i, p
+    if name in HUB and HUB[name][1] is not None:
+        return _from_hub(name, model, imodel, b)
     raise FileNotFoundError(f"weights of {name} not found: expected a model bundle at {b} (set ILOGS_HOME, or write one "
                             f"with `python -m ilogs.bundle {name} DEST` on a machine that has the weights)")
+
+
+FLAT = ("model.safetensors", "config.json", "tokenizer.json", "tokenizer_config.json")  # the Hub repo's files (plus pairs/)
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 24), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def _from_hub(name, model, imodel, b):
+    """download (once; the Hub cache) the pinned revision of a released coder, check its weights, and link it into bundle b
+    under the original directory names, which are part of the archive fingerprint (so archives are byte-identical)"""
+    try:
+        from huggingface_hub import snapshot_download
+        repo, rev, sha = HUB[name]
+        snap = Path(snapshot_download(repo, revision=rev))
+    except Exception as e:  # noqa: BLE001  (offline, no access, ...)
+        raise FileNotFoundError(f"weights of {name} not found locally and the download from huggingface.co/{repo} failed "
+                                f"({type(e).__name__}: {e})") from None
+    return _link_flat(snap, sha, model.name, imodel, b)
+
+
+def _link_flat(snap, sha, model_name, imodel, b):
+    """(model dir, int file, pairs dir or None) of bundle b made of symlinks to the flat directory snap; the weights are
+    checked against sha once per file (size and mtime remembered)"""
+    w = snap / "model.safetensors"
+    st = w.stat()
+    key = f"{w.resolve()}|{st.st_size}|{st.st_mtime_ns}"
+    if _cache("weights.json").get(key) != sha:
+        if _sha256(w) != sha:
+            raise RuntimeError(f"ilogs: {w} does not have the expected sha256 {sha} (a damaged download? delete it and retry)")
+        _cache("weights.json", {key: sha})
+    m, i = b / model_name, b / imodel.parent.name / imodel.name
+    m.mkdir(parents=True, exist_ok=True)
+    i.parent.mkdir(parents=True, exist_ok=True)
+    for src, dst in [(snap / f, m / f) for f in FLAT[1:]] + [(w, i)] + ([(snap / "pairs", b / "pairs")] if (snap / "pairs").exists() else []):
+        if dst.is_symlink() or dst.exists():
+            if dst.resolve() == src.resolve():
+                continue
+            dst.unlink()
+        dst.symlink_to(src.resolve())
+    return m, i, (b / "pairs") if (b / "pairs").exists() else None
 
 
 def _ids(name):
@@ -241,9 +290,9 @@ def _selftest_text():
 
 
 def _selftest_xz_text():
-    """a fixed 97 KB input on which LZMA2 beats the model (a 32 KB block of pseudorandom printable ASCII, written 3 times;
-    on ilogs-gpu-v21 LZMA2 27,226 bytes vs the model's 27,746): coders with the xz pick must choose LZMA2 for it"""
-    raw = b"".join(hashlib.sha256(f"p:{i}".encode()).digest() for i in range(1000))
+    """a fixed 193 KB input for the xz pick: a 64 KB block of pseudorandom printable ASCII written 3 times. LZMA2 beats
+    ilogs-gpu-v21 on it (its entry ends in "+xz"); the long-window engine copies the repeats and keeps the model frame"""
+    raw = b"".join(hashlib.sha256(f"p:{i}".encode()).digest() for i in range(2000))
     blk = "".join(chr(33 + b % 94) for b in raw)
     return "\n".join([blk[j:j + 80] for j in range(0, len(blk), 80)] * 3) + "\n"
 
@@ -480,20 +529,8 @@ def _unpua(text):
     return _PUA_OUT.sub(lambda m: chr(0xDC00 + ord(m.group()) - 0xE000), text).encode("utf-8", "surrogateescape")
 
 
-def _join(text, patches):  # reads model frames of earlier writers, which cut non-UTF-8 bytes out as patches
-    out, last = [], 0
-    for off, raw in patches:
-        if not last <= off <= len(text):
-            raise FormatError("corrupted ilogs archive (patch offset)")
-        out.append(text[last:off].encode("utf-8"))
-        out.append(raw)
-        last = off
-    out.append(text[last:].encode("utf-8"))
-    return b"".join(out)
-
-
 def _xz(data):
-    """(mode, payload) of a frame without the model: raw LZMA2 (format 3), or the bytes as they are when that is not smaller"""
+    """(mode, payload) of a frame without the model: raw LZMA2, or the bytes as they are when that is not smaller"""
     p = lzma.compress(data, format=lzma.FORMAT_RAW, filters=_L2) if data else b""
     return (LZMA2, p) if len(p) < len(data) else (STORED, bytes(data))
 
@@ -600,7 +637,7 @@ def _encode_model(data, name, verify, text, mode, jobs):
         return _xz(data)
     w, t = _ids(name)
     env = _env_text().encode("ascii", "replace")
-    payload = w + t + _varint(len(env)) + env + _varint(0) + arch  # 0: no patches (readers keep them for older archives)
+    payload = w + t + _varint(len(env)) + env + _varint(0) + arch  # 0: reserved
     if verify and _decode(mode, payload, name, len(data)) != data:
         _drop()
         raise RuntimeError("ilogs: the archive did not decode back to the input on this machine (engine fault); nothing "
@@ -617,9 +654,9 @@ def _encode_model(data, name, verify, text, mode, jobs):
 
 
 def _decode(mode, payload, name, n):
-    if mode in (XZ, LZMA2):
+    if mode == LZMA2:
         try:  # bounded: a corrupted frame cannot inflate far past its declared length
-            d = lzma.LZMADecompressor() if mode == XZ else lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=_L2)
+            d = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=_L2)
             return d.decompress(payload, max_length=n + 1)
         except lzma.LZMAError as e:
             raise FormatError(f"corrupted ilogs archive (xz frame: {e})") from None
@@ -633,17 +670,11 @@ def _decode(mode, payload, name, n):
     if (w, t) != (hw, ht):
         raise CoderMismatch(f"this archive was written by {name} with weights {w.hex()} / tokenizer {t.hex()} ({env}); "
                             f"the installed {name} has {hw.hex()} / {ht.hex()}, so it cannot decode it")
-    patches, off = [], 0
-    for _ in range(_read_varint(f)):
-        off += _read_varint(f)
-        patches.append((off, _read(f, _read_varint(f))))
+    if _read_varint(f) != 0:
+        raise FormatError("corrupted ilogs archive (reserved field)")
     from . import gb_archive
     (text,) = _model_call(name, lambda c, o: gb_archive.decompress_archive(c, payload[f.tell():]))
-    if mode == MODEL_PUA:
-        if patches:
-            raise FormatError("corrupted ilogs archive (patches in a PUA frame)")
-        return _unpua(text)
-    return _join(text, patches)
+    return _unpua(text) if mode == MODEL_PUA else text.encode("utf-8")
 
 
 def _frame(data, mode, payload):
@@ -669,22 +700,22 @@ def _write_frames(w, chunks, name, verify, prog=None):
 
 
 def _read_header(f):
-    """the archive's coder name (None: a format-3 archive without model frames)"""
+    """the archive's coder name (None: an archive without model frames)"""
     h = f.read(6)
     if len(h) < 6 or h[:4] != MAGIC:
         raise FormatError("not an ilogs archive")
-    if h[4] not in READ_FORMATS:
-        raise FormatError(f"ilogs archive format {h[4]}; this ilogs ({__version__}) reads formats {READ_FORMATS}"
-                          + (" (upgrade ilogs)" if h[4] > FORMAT else ""))
+    if h[4] != FORMAT:
+        raise FormatError(f"ilogs archive format {h[4]}; this ilogs ({__version__}) reads format {FORMAT}"
+                          + (" (upgrade ilogs)" if h[4] > FORMAT else ' (written by ilogs before 1.0: decompress it with '
+                             '`pip install "ilogs<1.0"`)'))
     k = h[5]
-    if h[4] == 3:
-        if k == NO_CODER:
-            return None
-        if k != NAMED:
-            if k not in CODER_IDS:
-                raise FormatError(f"unknown coder id {k} (a newer ilogs? upgrade ilogs)")
-            return CODER_IDS[k]
-        k = _read(f, 1)[0]
+    if k == NO_CODER:
+        return None
+    if k != NAMED:
+        if k not in CODER_IDS:
+            raise FormatError(f"unknown coder id {k} (a newer ilogs? upgrade ilogs)")
+        return CODER_IDS[k]
+    k = _read(f, 1)[0]
     try:
         return _read(f, k).decode("ascii")
     except UnicodeDecodeError:
@@ -793,7 +824,7 @@ _IDS = {v: k for k, v in CODER_IDS.items()}
 
 
 def _header(name):
-    """format-3 header of coder name (None: no model frames)"""
+    """archive header of coder name (None: no model frames)"""
     if name is None:
         return MAGIC + bytes([FORMAT, NO_CODER])
     if name in _IDS:
@@ -863,10 +894,10 @@ def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=Fal
 
 
 def decompress_file(src, dst=None, *, force=False, progress=None):
-    """Decompress a file to dst (default: src without ".ilog", or the older ".ilg"); returns dst. progress as in
+    """Decompress a file to dst (default: src without ".ilog"); returns dst. progress as in
     decompress()."""
     src = Path(src)
-    if dst is None and src.suffix != SUFFIX and src.suffix not in OLD_SUFFIXES:
+    if dst is None and src.suffix != SUFFIX:
         raise ValueError(f"{src} does not end in {SUFFIX}; pass dst")
     dst = _out(src, dst, force, src.with_suffix(""))
     tmp = dst.with_name(dst.name + ".part")
@@ -891,7 +922,7 @@ def info(archive):
         size = f.seek(0, 2)
     raw = sum(n for _, n, _, _ in fr)
     metas = [m for _, _, _, m in fr if m]
-    return dict(coder=name, frames=len(fr), modes=sorted({("model", "xz", "stored", "xz", "model")[m] if m < 5 else m for m, _, _, _ in fr}),
+    return dict(coder=name, frames=len(fr), modes=sorted({("model", "?", "stored", "xz", "model")[m] if m < 5 else m for m, _, _, _ in fr}),
                 raw_bytes=raw, archive_bytes=size, ratio=round(raw / size, 3) if size else 0.0,
                 weights=sorted({m[0].hex() for m in metas}), tokenizer=sorted({m[1].hex() for m in metas}),
                 written_by=sorted({m[2] for m in metas}))

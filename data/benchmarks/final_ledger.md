@@ -30,7 +30,7 @@ Rules (Sec. 3):
 |---|---|---|---|---|---|---|
 | 1 | 2026-12-13 08:41-09:31 EST | pre-registration 80bae6ac (tag pre-squash-2026-12-13; squashed into 5a85517a) | ilogs-gpu-v21-cand-w53b-v203 vs ilogs-gpu-v20.3 (v20.2, xz -9e context) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/summary.json | **FAIL** (type-mean ratio +0.16% < +0.3%; all other criteria pass) |
 | 2 | 2026-12-13 14:55-15:42 EST (pre-registered 14:50 EST) | pre-registration 76dcf114 | ilogs-gpu-v21-cand-v7s vs ilogs-gpu-v20.2 (current API default) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look2_summary.json | **PASS** (type-mean ratio +0.67% vs v20.2, worst type +0.23%; J +0.8%, worst type +5.3%) |
-| 3 | 2026-12-13 (pre-registered 16:25 EST) | pre-registration: this commit | ilogs-gpu-v21-cand-v7l vs ilogs-gpu-v21-cand-long-window (long-window line; gb_agent skipped for budget) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look3_A.json, look3_B.json | pending |
+| 3 | 2026-12-13 16:12-17:10 EST (pre-registered 16:12 EST) | pre-registration 1b8dad10 | ilogs-gpu-v21-cand-v7l vs ilogs-gpu-v21-cand-long-window (long-window line; gb_agent skipped for budget) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look3_summary.json | **PASS** (type-mean ratio +1.25% vs the control, worst type +0.42%; J -4.8%, worst type +0.7%) |
 
 ## Look #1 pre-registration (written 2026-12-13 08:41 EST, before any job of this look was submitted)
 
@@ -186,3 +186,23 @@ Rules (Sec. 3):
   name-neutral check (candidate charged 8 bytes per file) is reported as information, not a criterion.
 - **Rerun rule:** a crash (not a bad number) allows one rerun of the identical command, noted here. No tuning, rerun or re-look
   after seeing FINAL numbers. This is the only planned look on v1 with the long-window candidate.
+
+## Look #3 run log
+
+- Correction: the pre-registration header above says "written 2026-12-13 16:25 EST"; it was in fact written and committed at about
+  16:12 EST (commit 1b8dad10), and jobs 2687498 (A) and 2687499 (B) were submitted right after it, at 16:12:33 EST, exactly as
+  pre-registered. No crash, no rerun.
+
+## Look #3 outcome (recorded 2026-12-13, after jobs 2687498 / 2687499 finished; no rerun)
+
+- **PASS** on every pre-registered criterion (data/benchmarks/results/final_v1/look3_summary.json, look3_README.md;
+  data/benchmarks/type_panel/final_summarize_look3.py). 3 scored types, gb_agent skipped for both arms as pre-registered.
+- Criterion 1: type-mean ratio change vs ilogs-gpu-v21-cand-long-window +1.25% (bar +0.3%). Per type (geometric mean over files,
+  same in A and B): agent +1.62%, syslog +0.42%, synthetic +1.71%; no type below -0.5%.
+- Criterion 2: every candidate and control round trip exact in both jobs; all archive shas equal between jobs A and B.
+- Criterion 3: order-averaged J vs the control agent +0.5%, syslog +0.7%, synthetic -15.5%; type mean -4.8% (bar <= +5%, no type
+  over +15%).
+- Criterion 4: met by construction.
+- Information (not criteria): total bytes per type +1.16%, +0.54%, +0.96%; name-neutral (8 bytes charged per candidate file) the
+  same to two decimals. The n-gram mixture probe kept the mixture on no file in either arm.
+- Ran as pre-registered: jobs A (candidate first) and B (control first) on voyage-gpu-48, 1.93 H100-hours.

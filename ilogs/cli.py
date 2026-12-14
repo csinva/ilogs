@@ -1,7 +1,8 @@
 """The ilogs command line (zstd-style: inputs are kept unless --rm).
 
     ilogs large_text.txt        # writes large_text.txt.ilog
-    ilogs -d large_text.txt.ilog  # writes large_text.txt
+    ilogs --long large_text.txt # the long-window model: higher ratio, about 6x slower
+    ilogs -d large_text.txt.ilog  # writes large_text.txt (any coder; the archive names it)
     ilogs -c large_text.txt > a.ilog  # to stdout ("-" or a pipe: stdin)
     ilogs -l large_text.txt.ilog  # coder, sizes and ratio, without loading a model
     ilogs -t large_text.txt.ilog  # decompress and check, write nothing
@@ -112,9 +113,15 @@ def main(argv=None):
     p.add_argument("-t", "--test", action="store_true", help="decompress and check archives, write nothing")
     p.add_argument("-v", "--verbose", action="store_true", help="print ratio and time per file")
     p.add_argument("-q", "--quiet", action="store_true", help="no progress bar (it is drawn only on a terminal)")
-    p.add_argument("--coder", default=api.DEFAULT_CODER, help=f"coder version (default {api.DEFAULT_CODER})")
+    p.add_argument("--coder", default=api.DEFAULT_CODER, help=f"coder: {', '.join(api.CODERS)} (default {api.DEFAULT_CODER})")
+    p.add_argument("--long", action="store_true",
+                   help=f"compress with the long-window model ({api.LONG_CODER}): higher ratio, about 6x slower")
     p.add_argument("-V", "--version", action="version", version=f"ilogs {__version__}")
     a = p.parse_args(argv)
+    if a.long:
+        if a.coder != api.DEFAULT_CODER:
+            p.error("--long and --coder pick different coders; give one")
+        a.coder = api.LONG_CODER
     if a.doctor:
         res = api.doctor(coder=a.coder)
         for name, ok, detail in res:

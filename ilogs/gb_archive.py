@@ -303,7 +303,7 @@ def compress_archive(coder, texts, *args, nmix=None, nmix_probe=False, nmix_skip
     from . import ngram_mix
     saved = getattr(coder, "_nmix", None)
     coder._nmix = ngram_mix.table(nmix)
-    coder._nmix_probe = bool(nmix_probe)
+    coder._nmix_probe = int(nmix_probe)  # 2 (v21.1): batched probe, same decision (EngineCoder._zip_nmix_choice)
     coder.stats.pop("nmix", None)
     coder.stats.pop("nmix_probe", None)
     try:

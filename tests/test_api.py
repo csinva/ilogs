@@ -3,6 +3,7 @@ The model coder is replaced by an identity fake, so these tests need no GPU or w
 coder is the integration test at the end (skipped without CUDA and the default coder's weights)."""
 import io
 import os
+from pathlib import Path
 
 import pytest
 
@@ -34,7 +35,7 @@ def test_roundtrip(fake, data):
     assert ilogs.decompress(blob) == data
     i = ilogs.info(blob)
     assert i["raw_bytes"] == len(data)
-    assert i["coder"] == (api.DEFAULT_CODER if "model" in i["modes"] else None)  # format 3: no coder id without model frames
+    assert i["coder"] == (api.DEFAULT_CODER if "model" in i["modes"] else None)  # no coder id without model frames
 
 
 def test_modes(fake):
@@ -63,7 +64,7 @@ def test_xz_pick(fake, monkeypatch):
 
 
 def test_small_header(fake, monkeypatch):
-    """format 3: a tiny input costs at most 16 bytes more than xz (here: 6-byte header + 7-byte frame header + stored bytes)"""
+    """a tiny input costs at most 16 bytes more than xz (here: 6-byte header + 7-byte frame header + stored bytes)"""
     import lzma
     monkeypatch.setattr(api, "SMALL", 64 << 10)  # the shipped choice: the smaller of model and xz / stored
     for d in (b"", b"x", b"0123456789", b"some log line\n" * 7):
@@ -72,20 +73,15 @@ def test_small_header(fake, monkeypatch):
     assert api._read_header(io.BytesIO(api._header("research-coder-x"))) == "research-coder-x"  # unregistered: named
 
 
-def test_format2_still_reads(fake):
-    """archives written before format 3 (format byte 2, coder name, xz frames) decode"""
-    import lzma
+def test_old_formats_refused(fake):
+    """archives of ilogs before 1.0 (formats 2 and 3) get a clear error naming the release that reads them"""
     import struct
     import zlib
-    name = api.DEFAULT_CODER.encode()
-    d = b"old archive text\n" * 3
-    x = lzma.compress(d, preset=9 | lzma.PRESET_EXTREME)
-    old = api.MAGIC + bytes([2, len(name)]) + name + b"\x01" + api._varint(len(d)) + struct.pack("<I", zlib.crc32(d)) + api._varint(len(x)) + x
-    assert ilogs.decompress(old) == d and ilogs.info(old)["coder"] == api.DEFAULT_CODER
-    m = d  # a model frame under the identity fake
-    pay = b"W" * 8 + b"T" * 8 + api._varint(8) + b"test env" + api._varint(0) + m
-    old = api.MAGIC + bytes([2, len(name)]) + name + b"\x00" + api._varint(len(d)) + struct.pack("<I", zlib.crc32(d)) + api._varint(len(pay)) + pay
-    assert ilogs.decompress(old) == d
+    d = b"old archive text\n"
+    for old in (api.MAGIC + bytes([3, 0]) + b"\x02" + api._varint(len(d)) + struct.pack("<I", zlib.crc32(d)) + api._varint(len(d)) + d,
+                api.MAGIC + bytes([2, 4]) + b"name"):
+        with pytest.raises(ilogs.FormatError, match="before 1.0"):
+            ilogs.decompress(old)
 
 
 def test_pua_text(fake):
@@ -101,14 +97,13 @@ def test_pua_text(fake):
     assert ilogs.decompress(ilogs.compress(edge)) == edge and len(fake) == n + 1
 
 
-def test_reads_patched_frames(fake):
-    """model frames of earlier writers cut non-UTF-8 bytes out as patches (mode 0); they still decode"""
-    data = b"ab\xffcd\xe2\x82 tail"
-    text = "abcd tail"
-    rec = api._varint(2) + api._varint(1) + b"\xff" + api._varint(2) + api._varint(2) + b"\xe2\x82"
-    payload = b"W" * 8 + b"T" * 8 + api._varint(3) + b"old" + api._varint(2) + rec + text.encode()
+def test_reserved_field(fake):
+    """model frames keep a reserved varint that must be 0"""
+    data = b"abcd tail"
+    payload = b"W" * 8 + b"T" * 8 + api._varint(3) + b"env" + api._varint(1) + data
     hdr, frame = api._header(api.DEFAULT_CODER), api._frame(data, api.MODEL, payload)
-    assert ilogs.decompress(hdr + frame[0] + frame[1]) == data
+    with pytest.raises(ilogs.FormatError, match="reserved"):
+        ilogs.decompress(hdr + frame[0] + frame[1])
 
 
 def test_frames(fake, monkeypatch):
@@ -158,12 +153,12 @@ def test_malformed(fake):
             ilogs.decompress(b)
 
 
-def test_malformed_format3(fake):
-    """format-3 headers and frame modes 2 (stored) / 3 (raw LZMA2): damage raises FormatError with bounded memory"""
+def test_malformed_headers(fake):
+    """headers and frame modes 2 (stored) / 3 (raw LZMA2): damage raises FormatError with bounded memory"""
     import lzma
     import struct
     import zlib
-    h0 = api.MAGIC + bytes([3, api.NO_CODER])
+    h0 = api.MAGIC + bytes([api.FORMAT, api.NO_CODER])
     hid = api._header(api.DEFAULT_CODER)
     l2bomb = lzma.compress(b"\0" * (50 << 20), format=lzma.FORMAT_RAW, filters=api._L2)
     fr = lambda mode, n, crc, p: bytes([mode]) + api._varint(n) + struct.pack("<I", crc) + api._varint(len(p)) + p
@@ -172,10 +167,10 @@ def test_malformed_format3(fake):
            h0 + fr(2, 5, zlib.crc32(b"abcde"), b"abcd"),  # stored frame shorter than declared
            h0 + fr(2, 3, 0, b"abc"),  # stored frame with a wrong CRC
            h0 + fr(0, 3, zlib.crc32(b"abc"), b"abc"),  # model frame without a coder
-           api.MAGIC + bytes([3, 200]) + fr(2, 1, zlib.crc32(b"a"), b"a"),  # unknown coder id
-           api.MAGIC + bytes([3, api.NAMED]),  # named coder, name missing
-           api.MAGIC + bytes([3, api.NAMED, 5]) + b"ab",  # named coder, name truncated
-           api.MAGIC + bytes([4, 1])]  # newer format
+           api.MAGIC + bytes([api.FORMAT, 200]) + fr(2, 1, zlib.crc32(b"a"), b"a"),  # unknown coder id
+           api.MAGIC + bytes([api.FORMAT, api.NAMED]),  # named coder, name missing
+           api.MAGIC + bytes([api.FORMAT, api.NAMED, 5]) + b"ab",  # named coder, name truncated
+           api.MAGIC + bytes([api.FORMAT + 1, 1])]  # newer format
     for b in bad:
         with pytest.raises(ilogs.FormatError):
             ilogs.decompress(b)
@@ -183,12 +178,35 @@ def test_malformed_format3(fake):
 
 
 def test_coder_ids_registry():
-    """CODER_IDS is append-only: ids 1..8 keep their names (archives store only the id)"""
-    first = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
-             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21"}
-    assert all(api.CODER_IDS[k] == v for k, v in first.items())
+    """CODER_IDS is append-only: the 1.0 ids keep their names (archives store only the id); the API ships these coders only"""
+    assert api.CODER_IDS[1] == "ilogs-gpu-v21.1" == api.DEFAULT_CODER and api.CODER_IDS[2] == "ilogs-gpu-v21-long-window" == api.LONG_CODER
     assert len(set(api.CODER_IDS.values())) == len(api.CODER_IDS) and api.NO_CODER not in api.CODER_IDS
-    assert api.NAMED not in api.CODER_IDS
+    assert api.NAMED not in api.CODER_IDS and set(api.HUB) == set(api.SELFTEST) == set(api.CODERS)
+
+
+def test_research_coders_need_flag(monkeypatch):
+    monkeypatch.delenv("ILOGS_RESEARCH", raising=False)
+    with pytest.raises(ValueError, match="ships"):
+        api._paths("ilogs-gpu-v20.2")
+
+
+def test_wheel_versions_slim():
+    """the wheel's versions.py (setup.released_versions): the released coders only, no local paths, same identity entries"""
+    import ast
+    root = Path(__file__).resolve().parents[1]
+    tree = ast.parse((root / "setup.py").read_text())  # its RELEASED and released_versions only (setup() runs on import)
+    ns = {}
+    exec(compile(ast.Module([n for n in tree.body if getattr(n, "name", None) == "released_versions"
+                             or (isinstance(n, ast.Assign) and n.targets[0].id == "RELEASED")], []), "setup.py", "exec"), ns)
+    src = ns["released_versions"](str(root / "ilogs" / "versions.py"))
+    slim = ast.literal_eval(src.split("VERSIONS = ", 1)[1])
+    assert set(slim) == set(api.CODERS) and "/data" not in src and "chandan" not in src
+    from ilogs.versions import VERSIONS
+    for name, v in slim.items():
+        full = VERSIONS[name]
+        assert {k: x for k, x in v.items() if k != "model"} | {"coder": None} == {k: x for k, x in full.items() if k != "model"} | {"coder": None}
+        assert {k: x for k, x in v["coder"].items() if k != "int_model"} == {k: x for k, x in full["coder"].items() if k != "int_model"}
+        assert Path(v["model"]).name == Path(full["model"]).name and Path(v["coder"]["int_model"]).parent.name == Path(full["coder"]["int_model"]).parent.name
 
 
 def test_coder_mismatch(fake, monkeypatch):
@@ -306,9 +324,7 @@ def test_selftest_entries():
     """each stored self-test entry still matches its version (else a redefined version silently loses its check)"""
     for name, (ident, shas) in api.SELFTEST.items():
         assert len(ident) == 16 and all(len(h.removesuffix("+xz")) == 16 for h in shas), name
-        xz = [h for h in shas if h.endswith("+xz")]  # the xz pick's entry: exactly one, last, for coders with the xz pick
-        from ilogs.versions import VERSIONS
-        assert xz == ([shas[-1]] if VERSIONS[name].get("archive", {}).get("xz_pick") else []), name
+        assert all(not h.endswith("+xz") for h in shas[:-1]), name  # the xz pick's entry, when there is one, is the last
         try:
             api._paths(name)
         except FileNotFoundError:
@@ -417,3 +433,30 @@ def test_gpu_roundtrip():
     data = "".join(f'{{"step": {i}, "tool": "bash", "cmd": "ls -la /tmp/{i % 7}"}}\n' for i in range(3000)).encode()
     blob = ilogs.compress(data)
     assert ilogs.decompress(blob) == data and ilogs.info(blob)["modes"] == ["model"] and len(blob) < len(data) / 5
+
+
+def test_hub_layout_links_back(tmp_path, monkeypatch):
+    """a flat Hub download is linked under the original directory names (part of the archive fingerprint); bad weights fail"""
+    import hashlib
+    monkeypatch.setenv("ILOGS_HOME", str(tmp_path / "home"))
+    snap = tmp_path / "snap"
+    (snap / "pairs" / "p1").mkdir(parents=True)
+    for f in api.FLAT:
+        (snap / f).write_bytes(f.encode())
+    (snap / "pairs" / "p1" / "pairs.npy").write_bytes(b"p")
+    sha = hashlib.sha256(b"model.safetensors").hexdigest()
+    imodel = Path("/x/ilogs-int-v3-abc/model.safetensors")
+    b = api._home() / imodel.parent.name
+    m, i, p = api._link_flat(snap, sha, "merged", imodel, b)
+    assert m.name == "merged" and i.parent.name == "ilogs-int-v3-abc" and (m / "tokenizer.json").read_bytes() == b"tokenizer.json"
+    assert i.read_bytes() == b"model.safetensors" and (p / "p1" / "pairs.npy").read_bytes() == b"p"
+    assert api._link_flat(snap, sha, "merged", imodel, b) == (m, i, p)  # idempotent
+    with pytest.raises(RuntimeError, match="sha256"):
+        api._link_flat(snap, "0" * 64, "merged", imodel, tmp_path / "other")
+
+
+def test_hub_pins():
+    """released coders pin a repo and weights sha256; a pinned revision is a full commit id"""
+    for name, (repo, rev, sha) in api.HUB.items():
+        assert name in api.CODER_IDS.values() and repo.startswith("imodels/") and len(sha) == 64
+        assert rev is None or len(rev) == 40
