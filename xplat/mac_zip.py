@@ -135,15 +135,15 @@ class MacCoder:
     def _zip_bounds(self, segs):
         """[(lo, hi) int64 per segment]: row p of segment [start] + seg gives the interval of seg[p] (EngineCoder._zip_bounds),
         teacher-forced on the Metal rows engine (mac_gains.teacher_bounds), after the gains are added to m (as iv2_unzip)."""
-        if self.eng.present is None:
-            raise RuntimeError("expected a packed vocabulary (vpack)")
+        # present None: no packed vocabulary (inputs under vmask_min_tokens; a model without pairs): the engine's full-vocabulary
+        # CDF, as the H100's unpacked path (with pairs the engine default is set_full_pack)
         lohi = mac_gains.teacher_bounds(self.m, segs, self.start, self.eng.present, a.slots, a.rows, self.gpu_log)
         if getattr(self, "_nmix", None) is not None:   # v20 n-gram draft mixture (main ngram_mix): exact int64 from the plain bounds
             import time as _t
             import nmix_mac
             from ilogs import ngram_mix as NMX
             t0 = _t.time()
-            pres = np.asarray(self.eng.present, bool)
+            pres = np.asarray(self.eng.present, bool) if self.eng.present is not None else np.ones(int(self.eng.V), bool)  # unpacked: every column
             inv = np.cumsum(pres) - 1
             mixed, st = nmix_mac.zip_mixed(NMX, segs, self.marker, self.segment, self._nmix, lohi, inv, pres, int(pres.sum()))
             if getattr(self, "_probe_mixed", None) is not None:  # v20.3 probe (_zip_nmix_choice): keep both, return the plain ones
