@@ -993,7 +993,7 @@ MAC_SET = {"rate_enwik8_64": "enwik8", "rate_pairlogs_64": "pairlogs"}  # the 64
 # same archives, so any of their Mac decodes is v19.7's unzip; zip: v19.7's own engine and prep only.
 MAC_UNZIP_V = re.compile(r"ilogs-gpu-v19\.[567]a?\b")
 MAC_ZIP_V = re.compile(r"ilogs-gpu-v19\.7\b")
-MAC_FINAL_V = re.compile(r"ilogs-gpu-v21(-long-window)?$")  # the final release's Mac rows (ilogs-mac: versions ilogs-gpu-v21 / ilogs-gpu-v21-long-window)
+MAC_FINAL_V = re.compile(r"ilogs-gpu-v21(\.1|-long-window)?$")  # the final release's Mac rows: ilogs-gpu-v21.1 or ilogs-gpu-v21 (same bytes) / ilogs-gpu-v21-long-window
 MAC_MODEL = {"v197sgb": "s", "v197lgb": "l"}
 
 
