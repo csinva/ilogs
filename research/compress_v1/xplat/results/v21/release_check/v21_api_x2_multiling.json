@@ -1,0 +1,12 @@
+{
+ "version": "ilogs-gpu-v21.1",
+ "api": true,
+ "ref": null,
+ "int_model": "/data20/chandan.singh/models/ilogs-lm/model.safetensors",
+ "int_sha": "034f5cc8c83be1b2",
+ "fp": "c58980362f1a75c3",
+ "len": 116982,
+ "roundtrip": true,
+ "sha16": "a9082cbeb3dc8d84",
+ "ratio": 8.9636
+}

@@ -1,0 +1,23 @@
+{
+ "version": "ilogs-gpu-v21.1",
+ "api": false,
+ "ref": "/data20/chandan.singh/xplat_h100eval_index/v21_s8k_rate_pairlogs_64",
+ "int_model": "/data20/chandan.singh/models/ilogs-lm/model.safetensors",
+ "int_sha": "034f5cc8c83be1b2",
+ "fp": "dd6162cd2b31436b",
+ "len": 4357003,
+ "roundtrip": true,
+ "sha16": "b926f50096ce2fd6",
+ "ratio": 15.4702,
+ "ref_fp": "476a4223be09280c",
+ "ref_len": 4357003,
+ "n_diff": 8,
+ "diff_span": [
+  7,
+  14
+ ],
+ "ref_sha16": "9452fabb29319a1e",
+ "fp_at": 7,
+ "ref_fp_at": 7,
+ "only_fp_differs": true
+}

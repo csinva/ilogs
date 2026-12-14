@@ -10,6 +10,7 @@ from ilogs.engine.coder import EngineCoder
 
 class Fake:
     segment, hoist, frame2, n3, marker = 64, 0, True, 0.0, 10 ** 6
+    zip_rows = 16384  # EngineCoder default (copy_dp sizes its score groups by it)
     fp = b"12345678"
     eng = None
     _mk_cuts = EngineCoder._mk_cuts

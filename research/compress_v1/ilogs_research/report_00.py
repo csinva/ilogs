@@ -395,7 +395,7 @@ def benchmark_charts(overview, ablations):
 
     LDX = {("classical", "paq8px -8"): 10, "yan": 20}  # Fig. 1: these labels sit left of their squares; closer to them (user, 2026-12-14)
     total = [dict(p, ldx=LDX.get(p["src"], LDX.get(p["src"][0], 0))) for p in total]
-    hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time for 1 GB", 780, 270)
+    hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time for 1 GB", 780, 320)
     zoom = panel(ablations, "Unzip detail for selected ilogs versions", "Unzip time for 1 GB (detail)", 760, 275, zoom=True)
     series = {p["key"]: p for p in ablations}
     legend = "".join(f'<span>{legend_icon(p["color"], p["marker"], p["key"])}{E(p["series_name"])}</span>'
@@ -1294,6 +1294,26 @@ addEventListener('resize',()=>{place();mark();}); addEventListener('scroll',mark
 })();</script>"""
 
 
+POST_URL = "https://voyage-ai.github.io/ilogs/research/compress_v1/"
+
+
+def social_tags(title, abstract):
+    """Link-preview tags (X, LinkedIn, Slack): the title, the summary box's text as the description & the card image that
+    ilogs_research.og_card renders from the header box (media/og_card.png, 1200 x 630)."""
+    import html as _h
+    m = re.search(r'<p class="?box"?[^>]*>(.*?)</p>', abstract, re.S)
+    text = re.sub(r"\s+", " ", _h.unescape(re.sub(r"<[^>]+>", "", m.group(1) if m else ""))).strip()
+    desc = text if len(text) <= 200 else text[:200].rsplit(" ", 1)[0].rstrip(",;:") + "..."
+    t, d, img = _h.escape(title, quote=True), _h.escape(desc, quote=True), POST_URL + "media/og_card.png"
+    return (f'<meta name="description" content="{d}">\n'
+            f'<meta property="og:type" content="article"><meta property="og:url" content="{POST_URL}">\n'
+            f'<meta property="og:title" content="{t}"><meta property="og:description" content="{d}">\n'
+            f'<meta property="og:image" content="{img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n'
+            f'<meta property="og:image:alt" content="{t}: summary & Fig. 1, compression ratio against zip + unzip time for 1 GB">\n'
+            f'<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{t}">\n'
+            f'<meta name="twitter:description" content="{d}"><meta name="twitter:image" content="{img}">')
+
+
 def page(series=None, segment_k=8):
     nums, graphics, tables = values(series, segment_k)
     title, abstract, body = render_markdown(SRC.read_text(encoding="utf-8"), nums, graphics, tables)
@@ -1301,6 +1321,7 @@ def page(series=None, segment_k=8):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{plain}</title>
+{social_tags(plain, abstract)}
 <link rel="stylesheet" href="reports/theme.css">
 {FONT}
 <style>

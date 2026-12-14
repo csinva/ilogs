@@ -1,0 +1,51 @@
+{
+ "steps": [
+  {
+   "cmd": "wc -c alice.txt",
+   "out": "174311 alice.txt\n",
+   "rc": 0,
+   "s": 0.0035789012908935547
+  },
+  {
+   "cmd": "head -n 12 alice.txt",
+   "out": "The Project Gutenberg eBook of Alice's Adventures in Wonderland\n    \nThis eBook is for the use of anyone anywhere in the United States and\nmost other parts of the world at no cost and with almost no restrictions\nwhatsoever. You may copy it, give it away or re-use it under the terms\nof the Project Gutenberg License included with this eBook or online\nat www.gutenberg.org. If you are not located in the United States,\nyou will have to check the laws of the country where you are located\nbefore using this eBook.\n\nTitle: Alice's Adventures in Wonderland\n\n",
+   "rc": 0,
+   "s": 0.005252838134765625
+  },
+  {
+   "cmd": "ilogs -v --rm alice.txt",
+   "out": "alice.txt: ratio 7.45, 9.9 s\n",
+   "rc": 0,
+   "s": 12.872321128845215
+  },
+  {
+   "cmd": "wc -c alice.txt.ilog",
+   "out": "23401 alice.txt.ilog\n",
+   "rc": 0,
+   "s": 0.006273984909057617
+  },
+  {
+   "cmd": "ilogs -v -d alice.txt.ilog",
+   "out": "alice.txt.ilog: ratio 7.45, 7.5 s\n",
+   "rc": 0,
+   "s": 9.03645396232605
+  },
+  {
+   "cmd": "head -n 12 alice.txt",
+   "out": "The Project Gutenberg eBook of Alice's Adventures in Wonderland\n    \nThis eBook is for the use of anyone anywhere in the United States and\nmost other parts of the world at no cost and with almost no restrictions\nwhatsoever. You may copy it, give it away or re-use it under the terms\nof the Project Gutenberg License included with this eBook or online\nat www.gutenberg.org. If you are not located in the United States,\nyou will have to check the laws of the country where you are located\nbefore using this eBook.\n\nTitle: Alice's Adventures in Wonderland\n\n",
+   "rc": 0,
+   "s": 0.005996227264404297
+  },
+  {
+   "cmd": "wc -c alice.txt",
+   "out": "174311 alice.txt\n",
+   "rc": 0,
+   "s": 0.004934549331665039
+  }
+ ],
+ "exact": true,
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "host": "voyage-gpu-25",
+ "date": "2026-12-14 18:04",
+ "source": "Project Gutenberg #11, plain text UTF-8"
+}

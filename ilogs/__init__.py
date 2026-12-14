@@ -6,6 +6,12 @@
 """
 __version__ = "0.1.0rc1"
 
+import os as _os
+
+# Triton 3.9 fuses float multiply-adds by default and warns that 3.10 will stop; pin today's behavior (the one the archives
+# and self-test were made with) before any ilogs module imports triton. An explicit setting by the user still wins.
+_os.environ.setdefault("TRITON_DEFAULT_FP_FUSION", "1")
+
 from ilogs.api import DEFAULT_CODER, CoderMismatch, FormatError, compress, compress_file, decompress, decompress_file, doctor, info  # noqa: E402
 
 __all__ = ["compress", "decompress", "compress_file", "decompress_file", "info", "doctor", "FormatError", "CoderMismatch", "DEFAULT_CODER"]

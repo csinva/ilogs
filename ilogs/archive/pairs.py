@@ -413,6 +413,8 @@ def set_engine(eng, pairs, rule, int_path=None):
     so the head and CDF cover exactly the archive's tokens and pairs; with every token id < V and every pair present, the
     packed CDF equals intv3_ref 1b's [V + n] columns (same logits, same 2 (V + n) floor; see full_pack).
     Call before set_pack / the vocabulary record (both depend on eng.V); captured graphs must be rebuilt after."""
+    if hasattr(eng, "set_pairs"):  # non-CUDA backends (ilogs/mac): the int file's own pair rows, only V moves
+        return eng.set_pairs(pairs, rule, int_path)
     import torch
     if int_path:
         eng._pair_int_path = int_path

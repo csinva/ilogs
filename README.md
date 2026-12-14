@@ -24,15 +24,8 @@ We will soon be swamped with agent logs, like agent traces recording how swarms 
 # Step 1: Compression
 <!-- user-written:end -->
 
-LLMs are great at compressing text but slow. ilogs makes that **way faster** ([blog post](https://voyage-ai.github.io/ilogs/research/compress_v1/)).
+LLMs are great at compressing text but slow. ilogs makes that **way faster** ([blog post](https://voyage-ai.github.io/ilogs/research/compress_v1/)) & makes it work across machines.
 
-- **Faster & smaller than the best classical compressor.** On coding-agent logs & Wikipedia, ilogs is 29x faster than
-  paq8px -8 at a 1.2x higher compression ratio; other LLM-based compressors take hours to weeks per GB.
-- **Minutes per GB on one GPU.** On one H100, the default model zips 1 GB in about 8 min & unzips it in about 12 min at
-  ratio 12.7; the long-window model reaches 14.6 at about 7x the time.
-- **Exact on any machine.** The model runs in integer arithmetic, so a Mac unzips archives written on an H100 byte for byte.
-
-<p align="center"><img src="https://raw.githubusercontent.com/voyage-ai/ilogs/main/.github/fig1.png" width="800" alt="Compression ratio against zip + unzip time for 1 GB"></p>
 
 ## Quickstart
 
@@ -78,9 +71,7 @@ troubleshooting.
 
 # Acknowledgements
 
-- ilogs builds on [gptzip](https://github.com/jxmorris12/gptzip) by Jack Morris (Apache-2.0 license)
-
-# Citation
+ilogs compression builds on [gptzip](https://github.com/jxmorris12/gptzip) (Apache-2.0).
 
 Please cite ilogs if you use it in an academic work :)
 

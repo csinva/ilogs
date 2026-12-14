@@ -1,0 +1,23 @@
+{
+ "version": "ilogs-gpu-v21.1",
+ "api": true,
+ "ref": "/data20/chandan.singh/xplat_h100eval_index/v21_api_x1_code",
+ "int_model": "/data20/chandan.singh/models/ilogs-lm/model.safetensors",
+ "int_sha": "034f5cc8c83be1b2",
+ "fp": "c58980362f1a75c3",
+ "len": 75647,
+ "roundtrip": true,
+ "sha16": "a6612001ef50fe22",
+ "ratio": 13.8614,
+ "ref_fp": "7f69f3f72bf84377",
+ "ref_len": 75647,
+ "n_diff": 8,
+ "diff_span": [
+  5,
+  12
+ ],
+ "ref_sha16": "3a6575fdb44ded58",
+ "fp_at": 5,
+ "ref_fp_at": 5,
+ "only_fp_differs": true
+}
