@@ -297,7 +297,7 @@ def with_cards(points, unit):
             setting = ("long-window model" if p["src"][0] == "v197lgb" else "main model") + f", {setting.split()[-1]}-event segments"
         setting = "" if setting in (name, CARDS[k][0].split()[0]) or k in ("tufazip", "cmix", "nncp") else setting + " · "
         z, u = p.get("zip"), p.get("unzip")
-        times = f" · zip {fmt(z)} · unzip {fmt(u)}" if z and u else ""
+        times = "".join(f" · {n} {fmt(v)}" for n, v in (("zip", z), ("unzip", u)) if v)  # a side still to come (Mac 16K unzip) is left out
         out.append(dict(p, card=k, cardnum=f"{setting}ratio {p['y']:.1f}×{times} {unit}".replace("×  ", "× ")))
     return out
 
