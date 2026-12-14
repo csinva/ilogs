@@ -308,9 +308,12 @@ Please cite ilogs if you use it in an academic work :)
   build the cost of one 10<sup>9</sup>-byte archive from its parts: costs paid once per archive (loading the model,
   capturing the GPU graphs, the last partly empty unzip batch) once; CPU work at the 64 MB run's rate per byte; & GPU
   time as the GB's token count over the GPU's speed with every decoding slot busy (for 8K segments, whose 64 MB run
-  cannot fill the GPU, at the 4K run's rate). We then scale zip by {{zip_cal:.2f}} & unzip by {{unzip_cal:.2f}} for the
-  main model ({{long_zip_cal:.2f}} & {{long_unzip_cal:.2f}} for the long-window model), the measured over the estimated time
-  of full 1 GB Wikipedia archives (enwik9) of each model. For ilogs, the 10 MB view times real 10 MB
+  cannot fill the GPU, at the 4K run's rate). To check these estimates we also zipped & unzipped the full 1 GB of
+  Wikipedia (enwik9) with each model. The main model took {{cal_zip_meas:.1f}} min to zip & {{cal_unzip_meas:.1f}} min to unzip at
+  16K segments, against {{cal_zip_est:.1f}} & {{cal_unzip_est:.1f}} min estimated; the long-window model took
+  {{cal_long_zip_meas:.1f}} min & {{cal_long_unzip_meas:.2f}} h at 32K, against {{cal_long_zip_est:.1f}} min & {{cal_long_unzip_est:.2f}} h. So every estimate
+  is scaled by these measured ratios: zip by {{zip_cal:.2f}} & unzip by {{unzip_cal:.2f}} for the main model (8K & 16K agree within 1%),
+  {{long_zip_cal:.2f}} & {{long_unzip_cal:.2f}} for the long-window model. For ilogs, the 10 MB view times real 10 MB
   archives (the first 10 MB of each set, with one model load) & takes their ratio from the benchmark files. The slowest baselines (LLMZip, llama-zip & AlphaZip) ran on one or
   two files of each set, or on their first 256 KB or 64 KB, & LMIC's unzip time is estimated from a sample.
 

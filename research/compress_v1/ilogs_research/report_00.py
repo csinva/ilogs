@@ -976,6 +976,11 @@ def values(series=None, segment_k=8):
     import long_bench_table as _lbt
     cal = {k: tuple(c * f for c, f in zip((_lbt.ZIP_CAL, _lbt.UNZIP_CAL), _lbt.final_recal(k))) for k in ("v21gb", "v21lgb")}
     nums.update(zip_cal=cal["v21gb"][0], unzip_cal=cal["v21gb"][1], long_zip_cal=cal["v21lgb"][0], long_unzip_cal=cal["v21lgb"][1])  # each model's calibration to its real 1 GB archives (footnote)
+    _runs = {(r["version"], r["segment"]): r for r in json.load(open(_lbt.CALIB_V21))["runs"]} if _lbt.CALIB_V21.exists() else {}
+    _m, _l = _runs.get(("ilogs-gpu-v21.1", 16384)), _runs.get(("ilogs-gpu-v21-long-window", 32768))  # the footnote's measured 1 GB runs
+    if _m and _l:
+        nums.update(cal_zip_meas=_m["zip_min"], cal_zip_est=_m["est_zip_min"], cal_unzip_meas=_m["unzip_min"], cal_unzip_est=_m["est_unzip_min"],
+                    cal_long_zip_meas=_l["zip_min"], cal_long_zip_est=_l["est_zip_min"], cal_long_unzip_meas=_l["unzip_min"] / 60, cal_long_unzip_est=_l["est_unzip_min"] / 60)
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
                     for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress", "hybridllm",
                                                          "llamazip", "alphazip", "lmic", "llmzip", "adams")
