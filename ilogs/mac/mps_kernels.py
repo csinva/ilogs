@@ -14,7 +14,6 @@ softmax_c: IntModel._softmax for the prefill attention from the three fp32 score
 attn_decode: IntModel.attention for one new token per segment (T = 1) from the int16 cache, in integers: |q|, |k| < 2^15
   and 0 <= P <= 2^16 with sum P <= 2^16 + Sx / 2; P . v in fp32 from v = 256 vh + vl (|vh|, |vl| <= 2^7, sums < 2^24).
 """
-import os
 import torch
 
 SRC = r"""

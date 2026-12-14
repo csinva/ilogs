@@ -18,14 +18,12 @@ chunked fp32 GEMMs, no float64). What int-v3 changes, and why it stays exact her
 import hashlib
 import json
 import os
-import sys
-import time
 
 import torch
 
 from . import intops as O
 from . import iv2
-from .iv2 import DM, F32, FF, G, H, HD, HK, I64, QMAX, SAT, Lin, req8, rowscale, sha  # noqa: E402,F401
+from .iv2 import F32, FF, G, HD, HK, I64, QMAX, SAT, Lin, req8, rowscale, sha  # noqa: F401
 
 FORMAT = "ilogs-int-v3"
 FRES = 16
@@ -52,7 +50,6 @@ def load_pair_dict(model_path, meta):
     """The int file's pair dictionary int32 [n, 2] (meta "pairs": dict_path with pairs.npy, dict_sha256 of that file): dict_path
     when it exists, else its dir name under ilogs.archive.pairs.PAIRS_DIR (released files name it relatively; the API points
     PAIRS_DIR at the bundle), else pairs.npy next to the model; the file's sha256 must match."""
-    import hashlib
     import numpy as np
     from ilogs.archive import pairs as P
     dp = meta.get("dict_path") or meta.get("path") or ""
@@ -79,7 +76,7 @@ class IntV3M(iv2.IntV2M):
             self.meta = json.loads(f.metadata()["ilogs"])
             assert self.meta["format"] == FORMAT, self.meta["format"]
             assert self.meta.get("window_rule", iv2.WINDOW_RULE) == iv2.WINDOW_RULE, self.meta.get("window_rule")
-            g = lambda n: f.get_tensor(n)  # noqa: E731
+            g = lambda n: f.get_tensor(n)
             self.cos, self.sin = g("rope.cos").to(I64).to(dev), g("rope.sin").to(I64).to(dev)
             self.sig, self.exp_cdf = g("tab.sig").to(I64).to(dev), g("tab.exp_cdf").to(I64).to(dev)
             self.V, self.E = int(self.meta["vocab"]), int(self.meta["emb_log2step"])
@@ -135,7 +132,7 @@ class IntV3M(iv2.IntV2M):
             for i in range(self.meta["layers"]):
                 p = f"l{i}."
                 qk = [int(v) for v in g(p + "qk")]
-                lin = lambda n: Lin(g(p + n + ".w"), g(p + n + ".m"), g(p + n + ".sh"), dev, int_mm)  # noqa: E731
+                lin = lambda n: Lin(g(p + n + ".w"), g(p + n + ".m"), g(p + n + ".sh"), dev, int_mm)
                 self.layers.append(dict(qkv=lin("qkv"), o=lin("o"), gu=lin("gu"), down=lin("down"),
                                         G1=g(p + "G1").to(I64).to(dev), G2=g(p + "G2").to(I64).to(dev),
                                         Gq=g(p + "Gq").to(I64).to(dev), Gk=g(p + "Gk").to(I64).to(dev),

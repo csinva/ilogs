@@ -13,10 +13,7 @@ head), so no int64 tensor op of torch runs on the GPU:
 The integer formulas are those of xplat/iv2.py (and ilogs/finetune/intv2_ref.py); every shift of a negative number is
 floor (fshr), every division is of a non-negative by a positive number (divp: float guess, exact integer correction).
 """
-import json
-import os
 import time
-import sys
 
 import numpy as np
 import torch
@@ -3648,7 +3645,7 @@ class IV2Metal:
         O = self._buf("O", (R, self.ow), torch.int64)
         h = self._buf("h", (R, max(self.ffs)), torch.int64)       # gu_silu scratch, rows of the layer's width
         Xh, Xh16 = self._x("Xh", (R, dm))
-        st = lambda p: p.get("static", (0, 0, 0, 0))  # noqa: E731
+        st = lambda p: p.get("static", (0, 0, 0, 0))
         p0 = m.layers[0]
         L.norm8(x, p0["G1"], X, rs, rs0, prm((dm, st(p0)[0], *(p0["n1"] if st(p0)[0] else (0, 0))), dev), X16,
                 threads=R * 256, group_size=256)

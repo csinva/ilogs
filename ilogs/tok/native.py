@@ -127,7 +127,7 @@ class NativeTok:
 
     def encode(self, texts):
         texts = list(texts)
-        th = THREADS or len(os.sched_getaffinity(0))
+        th = THREADS or (len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1)  # macOS has no affinity mask
         ids, cnt, failed, (words, hits, miss, bpeb, units) = self._t.encode(texts, th, UNIT)
         G = np.frombuffer(ids, dtype=np.int32)
         counts = np.frombuffer(cnt, dtype=np.int64)

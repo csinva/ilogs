@@ -13,9 +13,6 @@ On CPU the int8 GEMMs can use torch._int_mm (int32 accumulation, exact: |acc| < 
 """
 import hashlib
 import json
-import os
-import sys
-import time
 
 import torch
 
@@ -113,7 +110,7 @@ class IntV2M:
             assert self.meta["format"] == FORMAT, self.meta["format"]
             assert self.meta.get("window_rule", WINDOW_RULE) == WINDOW_RULE, self.meta.get("window_rule")
             assert tuple(self.meta["POLY"]) == POLY and self.meta["OSH"] == OSH and self.meta["QMAX"] == QMAX
-            g = lambda n: f.get_tensor(n)  # noqa: E731
+            g = lambda n: f.get_tensor(n)
             self.emb = g("emb").to(torch.int32).to(dev)
             self.cos, self.sin = g("rope.cos").to(I64).to(dev), g("rope.sin").to(I64).to(dev)
             self.sig, self.exp_cdf = g("tab.sig").to(I64).to(dev), g("tab.exp_cdf").to(I64).to(dev)
@@ -127,7 +124,7 @@ class IntV2M:
             for i in range(self.meta["layers"]):
                 p = f"l{i}."
                 qk = [int(v) for v in g(p + "qk")]
-                lin = lambda n: Lin(g(p + n + ".w"), g(p + n + ".m"), g(p + n + ".sh"), dev, int_mm)  # noqa: E731
+                lin = lambda n: Lin(g(p + n + ".w"), g(p + n + ".m"), g(p + n + ".sh"), dev, int_mm)
                 self.layers.append(dict(qkv=lin("qkv"), o=lin("o"), gu=lin("gu"), down=lin("down"),
                                         G1=g(p + "G1").to(I64).to(dev), G2=g(p + "G2").to(I64).to(dev),
                                         Gq=g(p + "Gq").to(I64).to(dev), Gk=g(p + "Gk").to(I64).to(dev),
@@ -309,7 +306,7 @@ class IntV2M:
         """(lo, hi) int64 [R] of each row's token in its CDF (total 2^30)."""
         P, k, Cs, Bq = self.cdf_parts(lg)
         t = tokens.to(I64).to(lg.device)[:, None]
-        q = lambda Pj, j: torch.where(j <= 0, torch.zeros_like(j), O.idiv((Pj >> k) * Bq, Cs, qbits=32) + 2 * j)  # noqa: E731
+        q = lambda Pj, j: torch.where(j <= 0, torch.zeros_like(j), O.idiv((Pj >> k) * Bq, Cs, qbits=32) + 2 * j)
         return q(P.gather(1, (t - 1).clamp(min=0)), t)[:, 0], q(P.gather(1, t), t + 1)[:, 0]
 
 
