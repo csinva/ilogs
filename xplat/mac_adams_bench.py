@@ -3,7 +3,8 @@ same configuration (Transformers engine + KV cache, Qwen2.5-0.5B dtype auto, bat
 AC_TARGET_INTERVAL + numba_packed + pipeline_encoding), the authors' code @ 5f6e189 copied unmodified to ~/ilogs-xplat/baselines/adams/src.
 Mac changes, all in this wrapper: mac_lb instead of llm_baselines; torch.mps.synchronize; their code picks the device itself
 (cuda, else mps); the cuDNN switch is skipped (no cuDNN); MPS has no float64, so fast_ac._intervals_from_probs_tensor and
-target_intervals_from_probs_tensor get their inputs moved to the CPU first (same float64 maths, now on the CPU).
+target_intervals_from_probs_tensor get their inputs moved to the CPU first (same float64 maths, now on the CPU), and an MPS
+tensor's .to(dtype=float64, device="cpu") copies to the CPU before the cast (fast_ac.py:570; MPS casts on the device first).
 Round trip checked byte for byte; decode_path_only marks a set where the batched round trip failed.
 Run (Mac): baselines/adams/venv/bin/python mac_adams_bench.py --part enwik8 [--files N --max-bytes N --tag smoke]"""
 import argparse, copy, os, sys, time
@@ -37,6 +38,15 @@ def main():
     for fn in ("_intervals_from_probs_tensor", "target_intervals_from_probs_tensor"):  # MPS has no float64: same maths on the CPU
         f0 = getattr(FA, fn)
         setattr(FA, fn, (lambda f0: lambda probs, targets, *r, **k: f0(probs.detach().cpu(), targets.detach().cpu(), *r, **k))(f0))
+    _to0 = torch.Tensor.to
+
+    def _to_mps_safe(self, *args, **kw):  # MPS has no float64: .to(dtype=float64, device="cpu") of an MPS tensor (fast_ac.py:570)
+        dt = kw.get("dtype", next((x for x in args if isinstance(x, torch.dtype)), None))  # casts on the device first; copy to the CPU,
+        dv = kw.get("device", next((x for x in args if isinstance(x, (str, torch.device))), None))  # then cast (same values: widening is exact)
+        if self.device.type == "mps" and dt == torch.float64 and dv is not None and torch.device(dv).type == "cpu":
+            return _to0(self, "cpu").to(torch.float64)
+        return _to0(self, *args, **kw)
+    torch.Tensor.to = _to_mps_safe
     import src.global_mask_compressor as G
     from src.config import get_main_args
     from src.utils import save_global_mask_file, load_global_mask_file

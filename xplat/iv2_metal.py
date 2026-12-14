@@ -2836,6 +2836,79 @@ kernel void mpp_i8b(device const int8_t* A [[buffer(0)]], device const int8_t* W
         }
     }
 }
+// mpp_i8gu (IV_FUSEGU): the gate / up GEMM fused with gu_silub (block-scaled D8, int-v3 d_block). One threadgroup: 64 rows x one
+// block of DB = 128 MLP channels; the gate rows n0.. and the up rows F + n0.. of W [2F, K] as two int8 x int8 -> int32 GEMMs
+// (exact: K 127^2 < 2^31) with the same descriptor (element i is the same (m, n) in both); then per element the integers of
+// gu_silub: g, u = gemm_out (requant(p rs m, sh - rs0)), v = clamp(silu_mul(g, u), +-(127 << ecap)) (|v| < 2^31: kept in the
+// gate tensor as int), the block's max |v| per row by threadgroup atomic max, e = max(bitlen - 7, 0), D8 = clamp(requant(v, e),
+// +-127) -> int8 X (the first M F bytes) + fp16 X16, e -> E [M, F / DB]. No fp32 [R, 2F] partials, no gu_silub pass.
+// prm {M, F, K, DB, ecap}; grid (F / DB * 128, ceil(M / 64), 1), 128 threads
+inline long g_fshr(long x, long k) { return x >= 0 ? (x >> k) : -((-x + ((1L << k) - 1)) >> k); }
+inline long g_requant(long p, long s) { return s >= 0 ? g_fshr(p + (s > 0 ? (1L << (s - 1)) : 0L), s) : p * (1L << (-s)); }
+inline long g_lclamp(long v, long lo, long hi) { return v < lo ? lo : (v > hi ? hi : v); }
+inline long g_bitlen(long m) { const uint hi = (uint)((ulong)m >> 32), lo = (uint)(ulong)m; return hi ? 64 - (long)clz(hi) : 32 - (long)clz(lo); }
+inline long g_silu_mul1(long g, long u, device const long* sig) {      // = gu_silu's silu_mul (iv2_metal SRC silu_mul1)
+    const long ag = g < 0 ? -g : g;
+    const long idx = min(ag >> 6, 1024L);
+    const long fr = idx >= 1024 ? 0 : (ag & 63);
+    const long s0 = sig[idx];
+    long sgm = s0 + g_fshr((sig[idx + 1] - s0) * fr + 32, 6);
+    if (g < 0) sgm = 65536 - sgm;
+    return g_fshr(g_fshr(g * sgm + (1L << 15), 16) * u + (1L << 11), 12);
+}
+kernel void mpp_i8gu(device const int8_t* A [[buffer(0)]], device const int8_t* W [[buffer(1)]], device char* X [[buffer(2)]],
+                     device half* X16 [[buffer(3)]], device long* E [[buffer(4)]], device const long* rs_i [[buffer(5)]],
+                     device const long* rs0_i [[buffer(6)]], device const long* mq [[buffer(7)]], device const long* shq [[buffer(8)]],
+                     device const long* sig [[buffer(9)]], device const long* p [[buffer(10)]],
+                     uint3 tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]]) {
+    const int M = (int)p[0], F = (int)p[1], K = (int)p[2], DB = (int)p[3];
+    const long cap = 127L << p[4];
+    const int blk = tg.x, n0 = blk * 128, m0 = tg.y * 64, mr = min(64, M - m0), NB = F / DB;
+    threadgroup atomic_uint mx[64];
+    if (tid < 64) atomic_store_explicit(&mx[tid], 0u, memory_order_relaxed);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    constexpr auto d = matmul2d_descriptor(64, 128, static_cast<int>(dynamic_extent), false, true, false);
+    matmul2d<d, execution_simdgroups<4>> op;
+    using TT = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>;
+    TT tA((device int8_t*)A + (long)m0 * K, dextents<int32_t, 2>(K, mr), array<int32_t, 2>{1, K});
+    TT tG((device int8_t*)W + (long)n0 * K, dextents<int32_t, 2>(K, 128), array<int32_t, 2>{1, K});
+    TT tU((device int8_t*)W + (long)(F + n0) * K, dextents<int32_t, 2>(K, 128), array<int32_t, 2>{1, K});
+    auto cG = op.template get_destination_cooperative_tensor<TT, TT, int>();
+    auto cU = op.template get_destination_cooperative_tensor<TT, TT, int>();
+    #pragma unroll
+    for (uint16_t i = 0; i < cG.get_capacity(); ++i) if (cG.is_valid_element(i)) { cG[i] = 0; cU[i] = 0; }
+    op.run(tA, tG, cG);
+    op.run(tA, tU, cU);
+    #pragma unroll
+    for (uint16_t i = 0; i < cG.get_capacity(); ++i) {
+        if (cG.is_valid_element(i)) {
+            auto ix = cG.get_multidimensional_index(i);
+            const int n = n0 + ix[0], m = m0 + ix[1];
+            if (m < M) {
+                const long a = rs_i[m], a0 = rs0_i[m];
+                const long g = g_requant((long)cG[i] * a * mq[n], shq[n] - a0);
+                const long u = g_requant((long)cU[i] * a * mq[F + n], shq[F + n] - a0);
+                const long v = g_lclamp(g_silu_mul1(g, u, sig), -cap, cap);
+                cG[i] = (int)v;
+                atomic_fetch_max_explicit(&mx[ix[1]], (uint)(v < 0 ? -v : v), memory_order_relaxed);
+            }
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    #pragma unroll
+    for (uint16_t i = 0; i < cG.get_capacity(); ++i) {
+        if (cG.is_valid_element(i)) {
+            auto ix = cG.get_multidimensional_index(i);
+            const int n = n0 + ix[0], m = m0 + ix[1];
+            if (m < M) {
+                const long e = max(g_bitlen((long)atomic_load_explicit(&mx[ix[1]], memory_order_relaxed)) - 7, 0L);
+                const int q = (int)g_lclamp(g_requant((long)cG[i], e), -127L, 127L);
+                X[(long)m * F + n] = (char)q; X16[(long)m * F + n] = (half)q;
+                if (ix[0] == 0) E[(long)m * NB + blk] = e;
+            }
+        }
+    }
+}
 """
 _MPP = []
 
@@ -2944,6 +3017,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+FUSEGU = int(os.environ.get("IV_FUSEGU", "0"))         # MPP8 + block-scaled D8: gate / up GEMM fused with gu_silub (mpp_i8gu: no fp32 [R, 2F] partials)
 FUSEDOWN = int(os.environ.get("IV_FUSEDOWN", "1"))     # MPP8 + block-scaled D8: down GEMM and block sum fused (mpp_i8b -> int64 P)
 GO32 = int(os.environ.get("IV_GO32", "0"))            # gemm_out: native 32 x 32 -> 64 multiply under static norms when m fits int32 (same integers; experiment)
 PRMB = int(os.environ.get("IV_PRMB", "0"))            # kernel parameter blocks as Python int lists (bytes at dispatch) instead of cached int64 device tensors: no upload for new tuples (same values)
@@ -3534,10 +3608,19 @@ class IV2Metal:
             L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, R, 0, 2 if st(p)[1] else 0, *(p["n2"] if st(p)[1] else (0, 0))), dev), Xn16,
                         threads=R * 256, group_size=256)
             self._pm("res_norm")
-            acc, kc = self._gemm(p["gu"], Xn, R, "agu")
+            fg = bool(FUSEGU and self._mpp8 and self.dblk == 128 and R > GEMV_MAX and ABL != "gemm" and self.ffs[l] % 128 == 0
+                      and (Xn.data_ptr(), tuple(Xn.shape)) in getattr(self, "_twin", {}) and Xn.is_contiguous())
+            if not fg:
+                acc, kc = self._gemm(p["gu"], Xn, R, "agu")
             self._pm("gemm_gu")
             D, D16 = self._x("D8", (R, self.ffs[l]))
-            if self.dblk:      # block-scaled D8: an exponent per row and 128 channels (rs = 1, rs0 = 0 for the down GEMM)
+            if fg:             # IV_FUSEGU: GEMM + silu + block D8 in one MPP kernel (same integers as gemm_gu + gu_silub)
+                lin, F = p["gu"], self.ffs[l]
+                Eb = self._buf("Eb", (R, F // self.dblk), torch.int64)
+                self._mppk.mpp_i8gu(Xn.view(-1).view(torch.int8)[:R * lin.K], self._w8(lin), D.view(-1).view(torch.int8), D16, Eb, rs, rs0,
+                                    lin.m, lin.sh, m.sig, prm((R, F, lin.K, self.dblk, self.decap), dev),
+                                    threads=[F // 128 * 128, -(-R // 64), 1], group_size=[128, 1, 1])
+            elif self.dblk:      # block-scaled D8: an exponent per row and 128 channels (rs = 1, rs0 = 0 for the down GEMM)
                 Eb = self._buf("Eb", (R, self.ffs[l] // self.dblk), torch.int64)
                 L.gu_silub(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, Eb, D, prm((kc, R, self.decap), dev), D16,
                            threads=R * 256, group_size=256)
