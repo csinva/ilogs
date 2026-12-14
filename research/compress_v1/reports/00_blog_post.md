@@ -63,7 +63,7 @@ Before getting into the methods, let's go deeper into the results.
 [PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) (split evenly between OpenCode, Claude Code & Codex) & 8 slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each.
 We evenly weight each of the coding agents and Wikipedia (so Wikipedia is 1/4 of the total), and extrapolate results to 1 GB based on estimates from these smaller samples.[^gb]
 On all datasets, we report the compression ratio (the size of the input before compression divided by the size after compression).
-The [evaluation data page](https://github.com/csinva/ilogs/blob/main/data/benchmarks/eval_data/README.md) lists the exact files & how to rebuild them from their sources.
+The [evaluation data page](https://github.com/csinva/ilogs/blob/main/research/compress_v1/data/benchmarks/eval_data/README.md) lists the exact files & how to rebuild them from their sources.
 
 **Baselines.** We compare `ilogs` with
 classical compressors & with 17 neural compressors.
@@ -135,35 +135,40 @@ Both paths use the same fixed language model. The diagram shows the basic loop b
 Our first version ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs one measured
 step at a time, keeping a change only when it made zip or unzip faster for a similar ratio. The changes fall into three
 groups: a smaller model (Sec. [3.1](#sec-3-1)), a compression engine (Sec. [3.2](#sec-3-2)) & kernel work
-(Sec. [3.3](#sec-3-3)). Fig. [3](#fig-ablate) reverts one group at a time to what that first version used, each measured on one H100. With the base Qwen3-0.6B-Base in
-place of our model, unzip is {{model_unzip:.0f}}× slower & zip {{model_zip:.1f}}× slower at 8K segments. Most of the
-unzip cost is memory: with 28 layers that each look back over the whole segment, only about 120 segments fit on the GPU
-at once, against 2,449 for our model. The base model's ratio is {{100/(1+model_ratio/100)-100:.0f}}% higher at 8K, &
-higher still on Wikipedia, but the gap closes at short segments (1% at 2K), where our model's short windows lose
-little. So at 8K our model gives up about 9% of ratio for a 25× faster unzip. Without the compression engine, the ratio
-is {{100-100/(1+engine_ratio/100):.0f}}% lower, zip {{engine_zip:.1f}}× slower & unzip {{engine_unzip:.1f}}× slower.
-Nearly all of that is on logs, where copies & side streams catch repeated lines, IDs & timestamps (ratio 18% lower
-at 8K); on Wikipedia the engine changes the ratio by less than 1%. With vLLM in place of our kernels, unzip is
-{{kernels_unzip:.1f}}× slower, while vLLM zips about {{100-100*kernels_zip:.0f}}% faster at 8K: zip scores the whole input in one
-pass, which vLLM already does well, & unzip decodes one token at a time, which is where our kernels gain.
+(Sec. [3.3](#sec-3-3)). Fig. [3](#fig-ablate) takes one group at a time out of the final version & measures the
+result on one H100 at 8K segments, against the final version in the same job. With the stock Qwen3-0.6B-Base in place
+of our model, unzip is {{model_unzip:.0f}}× slower & zip {{model_zip:.0f}}× slower. Most of the unzip cost is memory:
+with 28 layers that each look back over the whole segment, only {{abl_slots[0]}} segments fit on the GPU at once,
+against {{abl_slots[1]:,}} for our model. The base model's ratio is {{100/(1+model_ratio/100)-100:.0f}}% higher, but
+nearly all of that is on Wikipedia ({{100*abl21['basemodel']['enwik8'][0]-100:.0f}}% higher), the prose that pruning
+gave up; on agent logs the gap is {{100*abl21['basemodel']['pairlogs'][0]-100:.0f}}%. Without the compression engine,
+the ratio is {{100-100/(1+engine_ratio/100):.0f}}% lower, zip {{engine_zip:.1f}}× slower & unzip
+{{engine_unzip:.1f}}× slower. That loss is on logs ({{100-100*abl21['noengine']['pairlogs'][0]:.0f}}% lower), where
+copies & side streams catch repeated lines, IDs & timestamps; on Wikipedia the engine changes the ratio by about
+{{100-100*abl21['noengine']['enwik8'][0]:.0f}}%. With vLLM in place of our kernels, unzip is {{kernels_unzip:.1f}}×
+slower, while zip takes about as long ({{kernels_zip:.2f}}×): zip scores the whole input in one pass, which vLLM
+already does well, & unzip decodes one token at a time, which is where our kernels gain. Table [1](#tab-ablate) takes
+out single features: copies matter most, then hoisting & the n-gram mixture.
 
 ::: figure fig-ablate ablate
-**Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v19.7, the
-version these ablations ran on, & for it with one group of changes reverted to what our first version used.
+**Fig. 3.** Ablations: compression ratio against zip + unzip time for 1 GB, for ilogs & for ilogs with one group of
+changes taken out.
 
-Each line varies the segment length, 2K to 16K events; longer segments
-raise the ratio & cost time. ilogs' upper part is the model whose attention looks
-further back, at 8K to 32K events; the ablations are of the main model, the lower part. Each ablation multiplies the ilogs points by the change in ratio, zip & unzip time
-measured between that ablation & ilogs in the same job, on 64 MB of agent logs & 64 MB of Wikipedia (weighted 3/4
-& 1/4). For no custom compression engine, the time factor is the average over segment lengths, since the
-per-length factors differ by only a few percent, about the run-to-run noise. The base model runs in our engine with integer weights it was not trained for, which costs it 1 to 5% in bits,
-so its ratio here is slightly low. No custom kernels compares the base model in vLLM with the base model in
-our engine without the compression engine at 8K, & applies that one factor at every length, keeping the ratio:
-on the base model the factor changes with length (unzip 2.2× at 2K, 1.8× at 8K) because both engines' costs grow with
-segment length at different rates, which does not carry over to our model, whose time hardly depends on length.
-Every round trip restored its input exactly. One H100 per job.
+ilogs' lines are as in Fig. [1](#fig-1): the main model over segment lengths & the long-window model above it. Each
+ablation is measured at 8K segments on 64 MB of agent logs & 64 MB of Wikipedia (weighted 3/4 & 1/4), as a change in
+ratio, zip & unzip time against ilogs in the same job, & drawn at ilogs' 8K point with that change applied. The base
+model runs in our engine with integer weights it was not trained for, which costs it 1 to 5% in bits, so its ratio
+here is slightly low. No custom kernels compares the base model in vLLM with the base model in our engine without the
+compression engine & keeps ilogs' ratio. Every round trip restored its input exactly. One H100 per job.
 :::
 
+::: table tab-ablate ablate21
+**Table 1.** Single features taken out of ilogs at 8K segments, each measured against ilogs in the same job on 64 MB
+of each dataset: the change in compression ratio (on the mix, & on Wikipedia & agent logs alone), zip & unzip time as
+multiples of ilogs', & zip + unzip minutes for 1 GB. Time changes of a few percent are within run-to-run noise. Not
+shown: speculative unzip, without which the final engine does not unzip, & the vocabulary mask, which token pairs
+require.
+:::
 ### 3.1. A smaller, fixed model {#sec-3-1}
 
 We cut [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) from 28 to 14 layers & fine-tune it on

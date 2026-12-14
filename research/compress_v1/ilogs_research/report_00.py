@@ -564,18 +564,15 @@ def abl21(knob, seg=8192):
     return out
 
 
-ABL21_KNOBS = (  # the ablation table under Fig. 3: knob, what is turned off (the final release, one change each, 8K)
-    ("noengine", "the whole compression engine (copies, side streams, hoisting, drafts, n-gram mixture, CPU pipeline)"),
-    ("basemodel", "our model: the stock Qwen3-0.6B-Base (28 layers, not fine-tuned) in its place"),
-    ("w53b", "the last fine-tune: the model before it (same architecture)"),
-    ("nmix", "the n-gram mixture in the coding distribution"),
-    ("nocopies", "copies of long repeats"),
-    ("nofields", "typed-field side streams (timestamps, IDs, numbers)"),
-    ("nohoist", "hoisting of repeated lines & columns"),
-    ("vmask", "the per-archive vocabulary mask"),
-    ("nospec", "speculative unzip (all drafts)"),
-    ("nocpudraft", "the CPU drafts (GPU drafts kept)"),
-    ("nopipe", "pipelined zip edges"))
+ABL21_KNOBS = (  # Table 1 under Fig. 3: knob, what is taken out (the final release, one change each, 8K; the groups are in Fig. 3)
+    ("nocopies", "Copies of long repeats"),
+    ("nohoist", "Hoisting of repeated lines"),
+    ("nmix", "N-gram mixture"),
+    ("nofields", "Side streams (timestamps, IDs)"),
+    ("w53b", "Last fine-tune"),
+    ("nospec", "Speculative unzip"),
+    ("nocpudraft", "CPU drafts"),
+    ("nopipe", "Pipelined zip"))
 
 
 def ablation_chart21(overview):
@@ -607,15 +604,15 @@ def ablation_chart21(overview):
         fr, fz, fu = meas[key]
         factors[key] = (100 * (1 / fr - 1), fz, fu, True)
         r, z, u = o8["y"] * fr, o8["zip"] * fz, o8["unzip"] * fu
-        pts.append(dict(label=name, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, marker="circle", mr=6, key=key, group=(key,),
-                        glabel=None, lpos="right", noleader=True, tbold=False, src=(key, "8K"),
+        pts.append(dict(label=None, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, marker="circle", mr=6, key=key,
+                        group=(key,), glabel=name, gany=True, lpos="right", noleader=True, tbold=False, src=(key, "8K"),
                         tip=f'Measured, {what}, 8K segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                             f'zip + unzip {duration(z + u)} per GB'))
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]
     chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")
-    rows = []  # the table: (what is off, ratio %, zip x, unzip x, J at 8K in min, J change %)
-    J0 = (1.2 * o8["zip"] + o8["unzip"]) / 60
+    rows = []  # the table: (what is off, ratio %, zip x, unzip x, zip + unzip at 8K in min, its change %)
+    J0 = (o8["zip"] + o8["unzip"]) / 60
     for knob, what in ABL21_KNOBS:
         f = abl21(knob)
         if not f:
@@ -626,19 +623,20 @@ def ablation_chart21(overview):
             if not g:
                 continue
             fr, fz, fu = fr / g["mix"][0], fz / g["mix"][1], fu / g["mix"][2]
-        J = (1.2 * o8["zip"] * fz + o8["unzip"] * fu) / 60
+        J = (o8["zip"] * fz + o8["unzip"] * fu) / 60
         rows.append((what, 100 * (fr - 1), fz, fu, J, 100 * (J / J0 - 1), f["enwik8"][0], f["pairlogs"][0]))
     return f'<div class="benchmark-hero">{chart}</div>', factors, (rows, J0, F)
 
 
 def ablation_table21(caption, rows, J0):
     """The ablation table under Fig. 3 (one row per knob of ABL21_KNOBS that ran)."""
-    tr = "".join(f'<tr><td>{E(w)}</td><td>{r:+.1f}%</td><td>{e:+.1f}%</td><td>{p:+.1f}%</td><td>{z:.2f}×</td><td>{u:.2f}×</td>'
-                 f'<td>{j:.1f} ({dj:+.0f}%)</td></tr>' for w, r, z, u, j, dj, e, p in
+    pc = lambda x: "0%" if abs(x) < 0.05 else f"{x:+.1f}%"  # noqa: E731 no "-0.0%"
+    tr = "".join(f'<tr><td>{E(w)}</td><td>{pc(r)}</td><td>{pc(e)}</td><td>{pc(p)}</td><td>{z:.2f}×</td><td>{u:.2f}×</td>'
+                 f'<td>{j:.1f}</td></tr>' for w, r, z, u, j, dj, e, p in
                  ((w, r, z, u, j, dj, 100 * (e - 1), 100 * (p - 1)) for w, r, z, u, j, dj, e, p in rows))
-    return (f'<div class="wide"><table id="tab-ablate"><caption>{caption}</caption><thead><tr><th>Turned off</th><th>Ratio</th>'
-            f'<th>Wikipedia</th><th>Agent logs</th><th>Zip time</th><th>Unzip time</th><th>J, min per GB (ilogs: {J0:.1f})</th></tr></thead>'
-            f'<tbody>{tr}</tbody></table></div>')
+    return (f'<table id="tab-ablate" class="abl"><caption>{caption}</caption><thead><tr><th>Taken out</th><th>Ratio</th>'
+            f'<th>Wikipedia</th><th>Agent logs</th><th>Zip</th><th>Unzip</th><th>Min for 1 GB</th></tr></thead>'
+            f'<tbody><tr class="ref"><td>Nothing (ilogs)</td><td colspan=5></td><td>{J0:.1f}</td></tr>{tr}</tbody></table>')
 
 
 LOGHUB_PTS = []  # Fig. 2's Loghub view points, kept for the text
@@ -1065,6 +1063,11 @@ def side_contents(body):
 
 
 SIDE_TOC_CSS = """
+table.abl {margin:1rem auto; font-size:.82rem; width:auto}
+table.abl caption {caption-side:bottom; text-align:left; font-size:.85rem; padding-top:.5rem; color:var(--text-2)}
+table.abl th, table.abl td {padding:.25rem .6rem; text-align:right; white-space:nowrap}
+table.abl th:first-child, table.abl td:first-child {text-align:left}
+table.abl tr.ref td {color:var(--text-2); font-style:italic}
 .side-toc {position:fixed; top:5.5rem; width:205px; max-height:calc(100vh - 7rem); overflow-y:auto; display:none;
   font-size:.82rem; line-height:1.35; z-index:5}
 html.toc-side .side-toc {display:block}
