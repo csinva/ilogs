@@ -27,7 +27,7 @@ Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_
 Language models are excellent at compressing text data, but using them for compression has been prohibitively slow/costly.
 To remedy this we design `ilogs`, a solution that co-optimizes a language model and a compression engine for lossless text compression, enabling diverse improvements, e.g. better model pruning and speculative unzipping.
 
-- ilogs achieves a {{1+gain_lo/100:.1f}}×-{{1+gain_hi/100:.1f}}× higher compression ratio and a {{speed_lo:.1f}}×-{{speed_hi:.0f}}× speedup against the best baseline (paq8px -8) on coding-agent logs and Wikipedia
+- ilogs achieves a {{speed_lo:.1f}}×-{{speed_hi:.0f}}× speedup and a {{1+gain_lo/100:.1f}}×-{{1+gain_hi/100:.1f}}× higher compression ratio against the best baseline (paq8px -8) on coding-agent logs and Wikipedia
 - Works across devices (tested on Linux and Mac) with checksum verifications
 
 ::: figure fig-1 hero

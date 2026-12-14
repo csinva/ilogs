@@ -42,7 +42,8 @@ def byline():
     name, url = AFFILIATION
     return (f'<p class="byline"><span class="authors">{" &amp; ".join(E(a) for a in AUTHORS)}</span>'
             f'<a class="affil" href="{url}" aria-label="{name}">{LOGO}</a>'
-            f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time></p>')
+            f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time>'
+            f'<a class="gh" href="https://github.com/{REPO}">{GITHUB_MARK}<span>Code</span><span class="repo">{REPO}</span></a></p>')
 
 
 PORTED = True  # report 00 follows long_bench_table.FIG1_FINAL only once its text is ported to the final release (all at once, user)
@@ -615,6 +616,10 @@ article details.more {margin-block:.7rem}
 .byline .affil .affil-name {font-family:Lato, sans-serif; font-weight:700; font-size:15px; letter-spacing:-0.01em}
 .byline .affil .leaf {color:#00a35c}
 .byline > * + * {padding-left:.9rem; border-left:1px solid #cbd8de}
+.byline > .gh {margin-left:auto; border-left:0; padding:.3rem .7rem; font-size:.82rem; gap:.45rem}
+.byline > .gh svg {width:15px; height:15px}
+.byline > .gh .repo {font-size:.74rem; padding-left:.45rem}
+html.toc-side .abstract .cta-row {display:none}
 .abstract .cta-row {display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.6rem; margin:.6rem 0 0; padding:.65rem 0 .75rem; border-top:1px solid #cbd8de}
 .abstract .cta-row .contents {border-top:0; padding:0; margin:0}
 .gh {display:inline-flex; align-items:center; gap:.55rem; padding:.45rem .85rem; border-radius:7px; background:#182e3b; color:#fff;
@@ -624,7 +629,7 @@ article details.more {margin-block:.7rem}
 .gh svg {width:18px; height:18px; fill:currentColor}
 .gh .repo {padding-left:.6rem; border-left:1px solid rgba(255,255,255,.28); color:#c3d3db; font-weight:500;
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.8rem}
-@media (max-width:620px) {.byline > * + * {padding-left:0; border-left:0}}
+@media (max-width:620px) {.byline > * + * {padding-left:0; border-left:0} .byline > .gh {margin-left:0}}
 .abstract h1 {font-size:clamp(1.5rem,3.2vw,1.85rem); line-height:1.12; letter-spacing:-.035em;
   text-wrap:balance; color:#182e3b}
 .abstract .box {margin:.65rem 0 .4rem}
@@ -931,6 +936,45 @@ def contents(body):
     return f'<nav class="contents" aria-label="Table of contents"><strong>Contents</strong><ol>{items}</ol></nav>'
 
 
+def side_contents(body):
+    """The floating table of contents left of the article (wide screens): sections & their numbered subsections, the one in view
+    highlighted (SIDE_TOC_JS); narrow screens keep the inline contents under the abstract."""
+    items = []
+    for tag, i, t in re.findall(r'<(h[23]) id="([\w-]+)">(.*?)</h[23]>', body):
+        if tag == "h2" and i not in ("footnotes", "cite"):
+            items.append(f'<li><a href="#{i}">{t}</a></li>')
+        elif tag == "h3" and re.fullmatch(r"sec-\d+-\d+", i):
+            items.append(f'<li class="sub"><a href="#{i}">{t}</a></li>')
+    return f'<nav class="side-toc" aria-label="Table of contents"><div class="side-toc-title">Contents</div><ol>{"".join(items)}</ol></nav>'
+
+
+SIDE_TOC_CSS = """
+.side-toc {position:fixed; top:5.5rem; width:205px; max-height:calc(100vh - 7rem); overflow-y:auto; display:none;
+  font-size:.82rem; line-height:1.35; z-index:5}
+html.toc-side .side-toc {display:block}
+html.toc-side .cta-row .contents {display:none}
+.side-toc-title {font-weight:700; color:#182e3b; text-transform:uppercase; letter-spacing:.06em; font-size:.72rem; margin:0 0 .5rem .8rem}
+.side-toc ol {list-style:none; margin:0; padding:0; border-left:2px solid #dbe4e8}
+.side-toc li {margin:0}
+.side-toc a {display:block; padding:.28rem .4rem .28rem .8rem; margin-left:-2px; border-left:2px solid transparent; color:var(--text-2);
+  text-decoration:none; transition:color .15s, border-color .15s}
+.side-toc li.sub a {padding-left:1.6rem; font-size:.95em}
+.side-toc a:hover {color:#1864ab}
+.side-toc a.active {color:#1864ab; border-left-color:#1864ab; font-weight:600}
+"""
+
+SIDE_TOC_JS = """<script>(function(){
+const nav=document.querySelector('.side-toc'), art=document.querySelector('article'); if(!nav||!art) return;
+const links=[...nav.querySelectorAll('a')], heads=links.map(a=>document.getElementById(a.getAttribute('href').slice(1)));
+function place(){const left=art.getBoundingClientRect().left, w=nav.offsetWidth||205, fits=left>=w+32;
+  document.documentElement.classList.toggle('toc-side',fits); if(fits) nav.style.left=(left-w-24)+'px';}
+function mark(){let k=-1; const y=innerHeight*0.3; heads.forEach((h,i)=>{if(h&&h.getBoundingClientRect().top<y) k=i;});
+  if(innerHeight+scrollY>=document.documentElement.scrollHeight-2) k=heads.length-1;
+  links.forEach((a,i)=>a.classList.toggle('active',i===k));}
+addEventListener('resize',()=>{place();mark();}); addEventListener('scroll',mark,{passive:true}); place(); mark();
+})();</script>"""
+
+
 def page(series=None, segment_k=8):
     nums, graphics, tables = values(series, segment_k)
     title, abstract, body = render_markdown(SRC.read_text(encoding="utf-8"), nums, graphics, tables)
@@ -941,18 +985,19 @@ def page(series=None, segment_k=8):
 <link rel="stylesheet" href="theme.css">
 {FONT}
 <style>
-{CSS}{FONT_CSS}{CARD_CSS}
+{CSS}{FONT_CSS}{CARD_CSS}{SIDE_TOC_CSS}
 </style></head><body><article>
 <!-- Generated by ilogs/report_00.py from reports/00_blog_post.md: edit the markdown, not this file. -->
 <header class="abstract" aria-label="Abstract">
 <h1>{title}</h1>
 {byline()}
 {abstract}
-<div class="cta-row"><a class="gh" href="https://github.com/{REPO}">{GITHUB_MARK}<span>Code</span><span class="repo">{REPO}</span></a>
-{contents(body)}</div>
+<div class="cta-row">{contents(body)}</div>
 </header>
 {body}
 </article>
+{side_contents(body)}
+{SIDE_TOC_JS}
 {CARD_JS % json.dumps(CARDS)}
 {REVEAL}
 </body></html>
