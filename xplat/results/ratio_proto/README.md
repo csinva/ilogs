@@ -66,6 +66,21 @@ see the last section.
   - A cheaper variant could give every segment a fixed, archive-level primer computed once at zip time and coded in the
     header. That keeps segments independent. The gain is bounded by roughly that 0.5–1.4%.
 
+## Archive primer probe (cold start)
+
+`score_primer2.py` gives every segment after the first the archive's first P coded events as a shared prefix:
+`[start, primer, segment]`. The primer costs no header bytes, since segment 0 holds it already. Bits are counted over
+the segment only.
+
+Result: −0.11 / −0.27 / −0.09% at P = 256 and −0.02 / −0.34 / −0.16% at P = 1024 (enwik8 / PairLogs / agent), for 3% or 12%
+extra model rows.
+
+An earlier layout put the primer before the start row (`[primer, start, segment]`). It cost 0.5–48%, because the model
+relies on its start row at position 0.
+
+The archive's own head is not useful context for its other segments, and the model never saw such prefixes in training.
+So the 0.5–1.4% cold-start headroom is out of reach without training for it.
+
 ## Why the raw-text pass was misleading
 
 Scoring raw tokenized text instead of the coder's segments made the same ideas look like +1–3%. Examples: temperature
