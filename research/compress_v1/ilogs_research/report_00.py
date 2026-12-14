@@ -387,7 +387,7 @@ def benchmark_charts(overview, ablations):
                  for p in points]
         mobile_notes = tuple(dict(n, text="Classical" if n["id"] == "classical" else n["text"]) for n in notes)
         mobile = scatter(small, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
-                         W=335, H=250, xfmt=fmt, left=58 if zoom else 46,
+                         W=335, H=290, xfmt=fmt, left=58 if zoom else 46,
                          notes=() if zoom else mobile_notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
         if not zoom:
             desktop = better(desktop)  # desktop only: the phone chart has no free corner
@@ -395,7 +395,7 @@ def benchmark_charts(overview, ablations):
 
     LDX = {("classical", "paq8px -8"): 10, "yan": 20}  # Fig. 1: these labels sit left of their squares; closer to them (user, 2026-12-14)
     total = [dict(p, ldx=LDX.get(p["src"], LDX.get(p["src"][0], 0))) for p in total]
-    hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time for 1 GB", 780, 320)
+    hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time for 1 GB", 780, 370)
     zoom = panel(ablations, "Unzip detail for selected ilogs versions", "Unzip time for 1 GB (detail)", 760, 275, zoom=True)
     series = {p["key"]: p for p in ablations}
     legend = "".join(f'<span>{legend_icon(p["color"], p["marker"], p["key"])}{E(p["series_name"])}</span>'
