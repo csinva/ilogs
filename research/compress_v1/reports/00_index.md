@@ -27,8 +27,8 @@ Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_
 LLMs are excellent at compressing text data, but doing so has been prohibitively slow/costly.
 To remedy this, we design `ilogs`, a solution that co-optimizes an LM and a compression engine for lossless text compression, enabling diverse improvements, e.g. better model pruning and speculative unzipping.
 
-- ilogs achieves a {{speed_hi:.0f}}× speedup with a {{1+gain_lo/100:.1f}}× higher compression ratio against the best baseline (paq8px -8) on coding-agent logs and Wikipedia
-- Works across devices (tested on Linux & Mac) with checksum verifications
+- {{speed_hi:.0f}}× speedup with a {{1+gain_lo/100:.1f}}× higher compression ratio against the best baseline (paq8px -8) on coding-agent logs and Wikipedia
+- Works across devices (tested on Linux & Mac)
 
 ::: figure fig-1 hero
 **Fig. 1.** Compression ratio versus compression time on agent logs and Wikipedia.
@@ -266,7 +266,7 @@ Second, our ratios leave out the 400 MB model itself: the integer weights & the 
 Third, ilogs is also built for text only: we trained the model on
 logs/prose, so images, audio, or numerical logs are better left to
 other tools. ilogs could be extended to
-these and other domains (e.g. biological image) by simplying training a better model for those domains (e.g. [Heurtel-Depeiges et al., 2024](https://arxiv.org/abs/2410.05078). 
+these and other domains (e.g. biological image) by simplying training a better model for those domains.
 Finally, ilogs could be adapted to modern trends in LLMs, like storing more compressed intermediate info from looped models to improve monitorability...
 
 
