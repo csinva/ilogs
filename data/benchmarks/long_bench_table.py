@@ -880,7 +880,7 @@ def figure(S, gpu_only=False):
                 '<div class=sub><b>Hardware:</b> each GPU point is timed in one slurm job; the jobs behind ilogs-gpu-v1, SmolLM2-135M and the GB-archive versions (dots and diamonds; stars for the final release) '
                 'each had one NVIDIA H100 80GB HBM3, 16 logical CPUs (8 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, and 96 GB of memory '
                 '(v1, SmolLM2) or 240 GB (GB-archive versions) requested; the nodes (176 logical CPUs, 8 H100s, about 945 GB of memory each) were shared with other jobs. '
-                'Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
+                'Same data and encoding as Fig. 1 of the blog post: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, weighted geometric mean: enwik8 1/4, PairLogsLong 3/4, whose geometric mean over its 6 sessions gives each agent 1/4); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
                 'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
@@ -2299,7 +2299,7 @@ def fig_loghub():
             'Table 1 mix numbers of <a href="#fig-2a">Fig. 2a</a> are weighted geometric means on Table 1&rsquo;s scale); x, log scale: Fig. 2a&rsquo;s per-GB estimate (load, capture and drain once, '
             f'CPU work per byte from the 64 MB run, GPU at the 64 MB run&rsquo;s steady rate; a segment length whose run never filled every slot takes the steady rate of the same model&rsquo;s nearest shorter one) '
             f'with the same calibration to real 1 GB archives (zip &times;{ZIP_CAL}, unzip &times;{UNZIP_CAL}, fitted on enwik9). v19.7 at copy thresholds 48/128, its long-window model at 64/192, as in Fig. 2a, '
-            'from the same code snapshot as Fig. 2a&rsquo;s v19.7 jobs, one GPU per job. Classical: one input per system, as Fig. 1 (gzip, xz, brotli in process, median of 5; zstd and paq8px command line, one run), '
+            'from the same code snapshot as Fig. 2a&rsquo;s v19.7 jobs, one GPU per job. Classical: one input per system, as Fig. 1 of the blog post (gzip, xz, brotli in process, median of 5; zstd and paq8px command line, one run), '
             'the summed time over the inputs divided by the 16 workers, pooled ratio; paq8px -8 (level 8 without the LSTM that puts -8L / -8LT with the neural baselines) takes its per-GB times from rate_loghub (64 MiB, 76 inputs, 16 workers, its own job). ' + ('Every round trip passes' if ok else 'A ROUND TRIP FAILED') + '. Jobs ' + ", ".join(jobs) + '. Hover a point for its values and the Table 1 mix point of the same segment length.</div>'
             f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
 
@@ -3206,7 +3206,8 @@ def table():
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     tabs = (css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + gb_table() + levers_table())
-    return figure(S) + figure(S, gpu_only=True) + fig_mac() + fig_loghub(), tabs, S
+    figure(S)  # Fig. 1 lives in the blog post (report 00) since 2026-12-14 (user); still built here for its side effects on S
+    return figure(S, gpu_only=True) + fig_mac() + fig_loghub(), tabs, S
 
 
 H3 = '<h3 id={id} style="display:inline;font-size:1rem;margin:0;border:0;padding:0">'
@@ -3467,6 +3468,8 @@ def main():
     figs += lever_block()
     figs = caps_below(figs)
     put(REPORT, START, END, f"{START}\n{figs}\n{END}")
+    html = REPORT.read_text()  # Fig. 1 is the blog post's (user, 2026-12-14): every report 01 reference points there
+    REPORT.write_text(html.replace('<a href="#fig-1">Fig. 1</a>', 'Fig. <a href="00_blog_post.html#fig-1">1</a> of the blog post'))
     FIG2A_HIDDEN.write_text(json.dumps(HIDDEN_TITLES, indent=0))
     put(PLAN, TSTART, TEND, f"{TSTART}\n{tabs}\n{TEND}")
     put(PLAN, SSTART, SEND, f"{SSTART}\n{shift_section(S or {})}\n{SEND}")
