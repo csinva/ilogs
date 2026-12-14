@@ -6,3 +6,6 @@ build/
 dist/
 .venv
 research/compress_v1/slurm_scripts/slurm_logs
+
+# symlinks into /data20 (spec study arrays): local only; GitHub Pages fails on links that leave the repo
+research/compress_v1/data/agent_logs/results/spec/**/*.npz
