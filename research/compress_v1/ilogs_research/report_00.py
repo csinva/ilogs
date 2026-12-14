@@ -94,6 +94,8 @@ def data(series=None, segment_k=8):
     if not PORTED:  # until the port: v19.7 everywhere in report 00, whatever report 01 shows
         bench.FIG1_FINAL = None
     overview, _, _ = bench.figure_points({}, gb=releases, overview_series=slot)
+    DROP = (" 512", " 1K", " 2K")  # the main model's three fastest, lowest-ratio segment lengths are left out of every blog plot (user, 2026-12-14)
+    overview = [p for p in overview if not (p.get("src", ("",))[0] == slot and str(p["src"][1]).endswith(DROP))]
     small = bench.FINAL_MB10.get((slot, default[1]), {}) if series in bench.FINAL_RUNS else bench.MB10.get(default, {})  # FINAL_MB10 fills in figure_points
     small_times = bench.wmean(small)[1:] if set(small) == set(bench.PARTS) else None
     global ABL_OVERVIEW
@@ -227,7 +229,7 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
     "ilogs": ("ilogs (ours)", f"https://github.com/{REPO}", (
         "Qwen3-0.6B-Base pruned & healed on logs & prose, with copies for long repeats & drafts for short ones, in our own integer GPU kernels",
         "Two models: the main model (lower line) & a model whose attention looks further back (upper line), which is slower & compresses more",
-        "Each point is one segment length (512 to 32K events for the main model, 8K to 32K for the other): longer segments give "
+        "Each point is one segment length (4K to 32K events for the main model, 8K to 32K for the other): longer segments give "
         "the model more context, raising the ratio & the time",
         "One H100 with 8 CPU cores (16 threads); every archive restored exactly")),
     "gpu": ("ilogs-v0.5 (our early version)", f"https://github.com/{REPO}", (
