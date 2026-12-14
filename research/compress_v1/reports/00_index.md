@@ -62,7 +62,7 @@ Before getting into the methods, let's go deeper into the results.
 [PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) (split evenly between OpenCode, Claude Code & Codex) & 8 slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each.
 We evenly weight each of the coding agents and Wikipedia (so Wikipedia is 1/4 of the total), and extrapolate results to 1 GB based on estimates from these smaller samples.[^gb]
 On all datasets, we report the compression ratio (the size of the input before compression divided by the size after compression).
-The [evaluation data page](https://github.com/csinva/ilogs/blob/main/research/compress_v1/data/benchmarks/eval_data/README.md) lists the exact files & how to rebuild them from their sources.
+The [evaluation data page](https://github.com/voyage-ai/ilogs/blob/main/research/compress_v1/data/benchmarks/eval_data/README.md) lists the exact files & how to rebuild them from their sources.
 
 **Baselines.** We compare `ilogs` with
 classical compressors & with 17 neural compressors.
@@ -327,20 +327,20 @@ layers to reason in hidden states rather than in written text, may reduce the hu
 models produce (although this is probably quite a bad thing for monitorability, since much of the reasoning would no
 longer be readable).
 Check out the code today on
-[GitHub](https://github.com/csinva/ilogs)!
+[GitHub](https://github.com/voyage-ai/ilogs)!
 
 ## Citation {#cite}
 
 Please cite ilogs if you use it in an academic work :)
 
-```r
+```bibtex
 @software{
 	singh2026ilogs,
 	title        = {ilogs: A package for interpreting enormous AI logs},
 	year         = {2026},
 	author       = {Singh, Chandan and Verma, Sahil},
 	organization = {Voyage AI},
-	url          = {https://github.com/csinva/ilogs},
+	url          = {https://github.com/voyage-ai/ilogs},
 }
 ```
 
