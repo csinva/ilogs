@@ -1,4 +1,4 @@
-"""ilogs/intv2_ref.py: primitives, and its attention against ilogs-main's int64 reference (engine_int_attn.iattn_ref). CPU."""
+"""ilogs/engine/intv2_ref.py: primitives, and its attention against ilogs-main's int64 reference (engine_int_attn.iattn_ref). CPU."""
 import math
 
 import pytest
@@ -6,7 +6,7 @@ import torch
 
 
 def test_primitives():
-    from ilogs import intv2_ref as R
+    from ilogs.engine import intv2_ref as R
     g = torch.Generator().manual_seed(0)
     n = torch.randint(0, 1 << 46, (2000,), generator=g) >> torch.randint(0, 46, (2000,), generator=g)
     assert R.isqrt(n).tolist() == [math.isqrt(int(v)) for v in n.tolist()]
@@ -25,8 +25,8 @@ def test_primitives():
 
 @pytest.mark.parametrize("win", [None, (24, 4)])
 def test_attention_equals_engine_reference(win):
-    EA = pytest.importorskip("ilogs.engine_int_attn")
-    from ilogs import intv2_ref as R
+    EA = pytest.importorskip("ilogs.engine.int_attn")
+    from ilogs.engine import intv2_ref as R
     g = torch.Generator().manual_seed(1)
     T, SH = 70, 5
     Q = torch.randint(-R.QMAX, R.QMAX + 1, (T, R.H, R.HD), generator=g)

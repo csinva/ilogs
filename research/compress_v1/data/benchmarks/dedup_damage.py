@@ -20,9 +20,9 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data/benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import dedup as DD  # noqa: E402
+from ilogs.archive import dedup as DD  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 name = sys.argv[1]
 MB = float(sys.argv[2]) if len(sys.argv) > 2 else 64

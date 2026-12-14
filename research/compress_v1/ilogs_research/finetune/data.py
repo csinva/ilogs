@@ -1,7 +1,7 @@
 """Training units, packing and batches for the agent-log fine-tune (report 02 Sec. 4).
 
 Unit = [EOS] + one coder segment: a document's tokens cut every SEG (8192) tokens from its start, which is what
-ilogs/vllm_coder.py codes (prompt = start token + the segment's own earlier tokens, positions from 0). Units are packed
+ilogs/engine/vllm_coder.py codes (prompt = start token + the segment's own earlier tokens, positions from 0). Units are packed
 into rows of T tokens; positions restart and attention is masked per unit, so a packed row trains exactly the coder's
 conditionals. Labels: every segment token (the EOS is never a target).
 

@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmark
 from long_bench import inputs  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 part, sz, seg = sys.argv[1], sys.argv[2], int(sys.argv[3])
 PROBE = dict(model="/data20/chandan.singh/runs/lp03_ft/v14_p1_v12", int_model="/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors")

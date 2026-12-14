@@ -7,7 +7,7 @@ import itertools, json, sys
 from pathlib import Path
 import torch, triton
 ROOT = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT))
-from ilogs.engine import _gemm_split, _split_reduce  # noqa: E402
+from ilogs.engine.qwen3 import _gemm_split, _split_reduce  # noqa: E402
 
 SHAPES = {"qkv": (4096, 1024), "o": (1024, 2048), "gu": (6144, 1024), "down": (1024, 3072), "lm_head": (151936, 1024)}
 

@@ -469,7 +469,7 @@ def heldout_streams(tok):
     from ilogs_research.finetune import heldout_eval as H
     from ilogs_research.finetune.prepare_zip import zip_tokens
     from ilogs_research.finetune.splice import MARKER
-    from ilogs.gb_archive import parse
+    from ilogs.archive.gb import parse
     sets = json.loads(H.SETS.read_text())["sets"]
     out = {}
     for name in ("heldout_agent", "heldout_syslog"):

@@ -26,10 +26,10 @@ dev = ["pytest"]
 ilogs = "ilogs.cli:main"
 
 [tool.setuptools]
-packages = ["ilogs", "ilogs.invariant"]
+packages = ["ilogs", "ilogs.archive", "ilogs.cpu", "ilogs.cpu.invariant", "ilogs.engine", "ilogs.tok"]
 
 [tool.setuptools.package-data]
-"ilogs.invariant" = ["kernels.c"]  # compiled at first use (ilogs/invariant/build.py)
+"ilogs.cpu.invariant" = ["kernels.c"]  # compiled at first use (ilogs/cpu/invariant/build.py)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

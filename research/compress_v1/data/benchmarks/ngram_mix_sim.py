@@ -2,9 +2,9 @@
 Reads the exact per-event code lengths of ngram_mix_dump.py (/data20/chandan.singh/runs/ngram_mix/<set>_<mb>_<S>.npz: event
 ids y, true-event interval width f in the 2^30 integer CDF, segment index) and simulates the drafters deterministically, one
 sequential pass in a fixed coding order (exact keys in direct-mapped tables; a colliding window overwrites, as the GPU table):
-  chain G  the GPU drafter's rule (ilogs/gpu_draft.py): orders 32, 16, 8, 4, 2, 1, longest window found, the event after its
+  chain G  the GPU drafter's rule (ilogs/engine/gpu_draft.py): orders 32, 16, 8, 4, 2, 1, longest window found, the event after its
            LAST occurrence; confidence = matched order.
-  chain C  the CPU drafter's depth-1 rule (ilogs/cpu_draft.py): orders 32, 16, 8, 6, 4, 3, 2, 1, the window's NOCC = 8
+  chain C  the CPU drafter's depth-1 rule (ilogs/engine/cpu_draft.py): orders 32, 16, 8, 6, 4, 3, 2, 1, the window's NOCC = 8
            most recent continuations, the most frequent one (ties: the most recent); confidence = order x (count, occurrences).
   chain GC C's draft, else G's; buckets add whether G agrees.
 History policies (which events a draft may come from; always causal, only events already decoded in that order):

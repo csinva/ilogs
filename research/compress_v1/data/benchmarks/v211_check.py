@@ -60,8 +60,8 @@ def api_check():
 
 def dev_check():
     import torch
-    from ilogs import gb_archive
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.archive import gb as gb_archive
+    from ilogs.engine.coder import EngineCoder
     from ilogs_research.versions import VERSIONS
     from ilogs.api import API_OPTS
     va, vb = VERSIONS[A], VERSIONS[B]

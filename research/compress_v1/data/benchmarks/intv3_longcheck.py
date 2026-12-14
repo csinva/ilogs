@@ -1,4 +1,4 @@
-"""IntV3Fast (ilogs/engine_intv3.py) against the spec (ilogs/intv3_ref.py IntV3) on one long real row (T >= 8,192: many
+"""IntV3Fast (ilogs/engine/intv3.py) against the spec (ilogs/engine/intv3_ref.py IntV3) on one long real row (T >= 8,192: many
 window wraps), position by position: the int64 residual after every layer and the int32 logits / CDF bounds of every position.
 Engine arms: prefill in calls of CHUNK positions (ring caches of RING rows for the windowed layers, as EngineCoder zip; RING=0:
 full caches) and the last DEC positions decoded one per call. Reports the first mismatching position per arm and, at that
@@ -14,10 +14,10 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine import ring_sizes  # noqa: E402
-from ilogs.engine_intv2 import tiles_for  # noqa: E402
-from ilogs.engine_intv3 import IntV3Fast  # noqa: E402
-from ilogs import intv3_ref as R3  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
+from ilogs.engine.intv2 import tiles_for  # noqa: E402
+from ilogs.engine.intv3 import IntV3Fast  # noqa: E402
+from ilogs.engine import intv3_ref as R3  # noqa: E402
 
 
 def row_tokens(model, set_name, T):

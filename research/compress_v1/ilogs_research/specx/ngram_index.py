@@ -484,10 +484,10 @@ def subsample(tag, new, tokens, seed=0):
     return np.load(f, mmap_mode="r")
 
 def pack_corpus(tag, dict_dir, new=None, chunk=50_000_000):
-    """corpus_<tag> -> corpus_<new> (default <tag>p<N>): the token-pair event stream of the same units (ilogs/pairs.py
+    """corpus_<tag> -> corpus_<new> (default <tag>p<N>): the token-pair event stream of the same units (ilogs/archive/pairs.py
     canonical rule with the shared dict at dict_dir/pairs.npy; a pair never spans a unit separator -1). Event ids >= 151936
     fit the table's 18-bit token field. Chunks end at separators, so the result equals packing each unit alone."""
-    from ilogs import pairs as P
+    from ilogs.archive import pairs as P
     pr = np.load(Path(dict_dir) / "pairs.npy").astype(np.int32)
     new = new or f"{tag}p{len(pr)}"
     f = WORK / f"corpus_{new}.npy"

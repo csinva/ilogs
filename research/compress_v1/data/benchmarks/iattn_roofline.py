@@ -1,4 +1,4 @@
-"""Integer decode attention (ilogs/engine_int_attn.py, int-v3 int8 q path) against the H100's bandwidth: microseconds per
+"""Integer decode attention (ilogs/engine/int_attn.py, int-v3 int8 q path) against the H100's bandwidth: microseconds per
 call and effective GB/s (K + V bytes of the visible keys; the score scratch is extra traffic) at unzip shapes: T tiles of
 one slot each (spec 3: 4 rows), global layers at contexts 4K / 16K and a windowed layer (W 1,024 + 4 sinks) at 8K.
 Variants (all must give the same integers): BN, warps, stages, recompute (no scratch), split-K chunk.
@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT)); sys.path.insert(2, str(ROOT / "data/benchmarks"))
-from ilogs.engine_int_attn import iattn, iattn_split  # noqa: E402
+from ilogs.engine.int_attn import iattn, iattn_split  # noqa: E402
 from iattn_check import tiles, timed, TAB, SH, OSH, G, NH, NKV, D  # noqa: E402
 POLY = (22671, 7610, 1327)
 res = []

@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmark
 from transformers import AutoTokenizer  # noqa: E402
 from long_bench import inputs  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
-from ilogs.vllm_coder import VllmCoder as C  # noqa: E402
+from ilogs.engine.vllm_coder import VllmCoder as C  # noqa: E402
 
 
 class _T:  # the two tokenizer methods without loading a model

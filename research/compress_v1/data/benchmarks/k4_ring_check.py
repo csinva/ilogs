@@ -1,5 +1,5 @@
-"""K4 keys on windowed (ring-cache) layers (v17.5, 2026-12-11): ilogs/engine_intv3.py against the CPU spec
-(ilogs/intv3_ref.py, IntV3(k4=layers)) on the token rows of an int-v3 test vector.
+"""K4 keys on windowed (ring-cache) layers (v17.5, 2026-12-11): ilogs/engine/intv3.py against the CPU spec
+(ilogs/engine/intv3_ref.py, IntV3(k4=layers)) on the token rows of an int-v3 test vector.
 
 The reference runs on cpu (short rows) and cuda (every row; the same integer program); the engine prefills in calls of
 `chunk` positions (zip tiles, qt 16: the RECOMP kernel) with ring caches of `ring_rows`, then decodes the tail in calls of
@@ -21,11 +21,11 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine import ring_sizes  # noqa: E402
-from ilogs.engine_intv2 import tiles_for  # noqa: E402
-from ilogs.engine_intv3 import IntV3Fast  # noqa: E402
-from ilogs.intv2_ref import sha  # noqa: E402
-from ilogs.intv3_ref import IntV3  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
+from ilogs.engine.intv2 import tiles_for  # noqa: E402
+from ilogs.engine.intv3 import IntV3Fast  # noqa: E402
+from ilogs.engine.intv2_ref import sha  # noqa: E402
+from ilogs.engine.intv3_ref import IntV3  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--vec", default=str(ROOT / "data/agent_logs/results/v11/int_v3_v24w_test_vector.json"))

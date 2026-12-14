@@ -1,5 +1,5 @@
 """engine_bench.py with the strided global layers of research/compress_v1/ilogs_research/engine_stride.py (v11 candidate; until they move into
-ilogs/engine.py): EngineCoder builds StridedEngine, whose global layers use the checkpoint's "ilogs_stride" (or
+ilogs/engine/qwen3.py): EngineCoder builds StridedEngine, whose global layers use the checkpoint's "ilogs_stride" (or
 ILOGS_STRIDE=s to force one on any model, for timing), and the archive config gains "stride" (other bytes).
 Same arguments as engine_bench.py."""
 import os, runpy, sys
@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import ilogs.engine_coder as EC  # noqa: E402
+import ilogs.engine.coder as EC  # noqa: E402
 from ilogs_research.engine_stride import strided_engine_class  # noqa: E402
 
 SE = strided_engine_class()

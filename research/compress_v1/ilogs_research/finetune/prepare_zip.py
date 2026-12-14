@@ -1,9 +1,9 @@
 """Tokenize the agent-log corpus as the coder sees it (report 02 Sec. 7, ilogs-lm-0.03): the LM input of ilogs-gpu-v6/v7
-is not the minified text but its hoisted form with long repeats removed (ilogs/vllm_coder.py compress_many).
+is not the minified text but its hoisted form with long repeats removed (ilogs/engine/vllm_coder.py compress_many).
 
   sessions/<source>/part-*.parquet -> tokens/qwen3_zip/<source>/part-NNNNN.{bin,docs.npy}     (same layout as prepare.py)
-Per document: minify (data/agent_logs/minify.py, as prepare.py) -> hoist(text, 64) (ilogs/hoist.py) -> tokenize ->
-dedup (ilogs/dedup.py) on the whole document; .bin holds the RESIDUAL tokens (what the LM codes), and the copies are only
+Per document: minify (data/agent_logs/minify.py, as prepare.py) -> hoist(text, 64) (ilogs/archive/hoist.py) -> tokenize ->
+dedup (ilogs/archive/dedup.py) on the whole document; .bin holds the RESIDUAL tokens (what the LM codes), and the copies are only
 counted (n_copies, copy_bytes = len(encode_copies_cols)). As in the coder, a document keeps all its tokens when dedup
 would remove less than 5% of them.
   sha1, split, nbytes are those of the minified text BEFORE hoist (identical to tokens/qwen3_min: same train/val split,
@@ -27,7 +27,8 @@ import pyarrow.parquet as pq
 
 from ilogs_research.finetune import prepare as P
 from ilogs_research.finetune.data import ZDOC
-from ilogs import dedup as dedup_mod, hoist as hoist_mod
+from ilogs.archive import dedup as dedup_mod
+from ilogs.archive import hoist as hoist_mod
 
 ROOT = P.ROOT
 HOIST_T = 64

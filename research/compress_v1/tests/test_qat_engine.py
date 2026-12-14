@@ -1,5 +1,5 @@
 """QAT fake quantization of K and V (research/compress_v1/ilogs_research/finetune/qwen3.py: engine_k, fake_quant "fp8") against the bytes the engine
-writes to its KV cache (ilogs/engine.py _qk_rope_cache, kv "fp8"), on a small random layer. Needs a GPU (Triton kernel)."""
+writes to its KV cache (ilogs/engine/qwen3.py _qk_rope_cache, kv "fp8"), on a small random layer. Needs a GPU (Triton kernel)."""
 import pytest
 import torch
 
@@ -7,7 +7,7 @@ pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="the engin
 
 
 def test_fake_quant_equals_engine_cache_bytes():
-    from ilogs import engine as E
+    from ilogs.engine import qwen3 as E
     from ilogs_research.finetune import qwen3 as Q
     torch.manual_seed(0)
     dev = torch.device("cuda")

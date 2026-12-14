@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from ilogs_research.finetune import heldout_eval as H, prepare as P  # noqa: E402
 from ilogs_research.finetune.prepare_zip import zip_tokens  # noqa: E402
-from ilogs.gb_archive import parse  # noqa: E402
+from ilogs.archive.gb import parse  # noqa: E402
 
 TOK = "/data20/chandan.singh/runs/lp03_ft/v18w2q_heal/merged"
 LO8, HI8 = [0, 2, 3, 4, 5, 7, 9, 10], [11, 12, 13, 15, 16, 17, 18, 19]

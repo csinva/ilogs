@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import __version__, api
+from ilogs import __version__, api
 
 
 def _mb(n):

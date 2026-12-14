@@ -36,10 +36,10 @@ def main():
     ap.add_argument("--check-segs", nargs="*", type=int, default=None, help="only these segments in the spec pass")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    from ilogs import gb_archive
+    from ilogs.archive import gb as gb_archive
     from ilogs_research import versions
-    from ilogs.engine_coder import EngineCoder
-    from ilogs import intv3_ref as R3
+    from ilogs.engine.coder import EngineCoder
+    from ilogs.engine import intv3_ref as R3
     V = versions.VERSIONS[a.version]
     kw = dict(V["coder"], **({"int_model": a.int_model} if a.int_model else {}), **({"segment": a.segment} if a.segment else {}))
     c = EngineCoder(a.model or V["model"], **kw)
@@ -78,7 +78,7 @@ def main():
                 buf[s0:s0 + t] = hc[r:r + t]; r += t
         return h
     c.eng.forward = forward
-    from ilogs import vllm_coder as vc
+    from ilogs.engine import vllm_coder as vc
     brb = vc.bounds_rows_block
     want = set(tuple(int(v) for v in w.split(":")) for w in a.dump_rows) if a.dump_rows else set()
 

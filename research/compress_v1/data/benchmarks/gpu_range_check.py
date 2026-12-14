@@ -1,4 +1,4 @@
-"""gpu-range check (report 01b): ilogs/gpu_range.py against the C range decoder (ilogs/native/range.c) on GPU.
+"""gpu-range check (report 01b): ilogs/engine/gpu_range.py against the C range decoder (ilogs/native/range.c) on GPU.
 
 Random streams (1 to 600 tokens, intervals from wide to a few units of 2^30) are encoded with the C encoder; then every
 step compares each stream's GPU window (width, position) with the C decoder's and narrows both with the true interval
@@ -12,8 +12,9 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from ilogs import _native, gpu_range  # noqa: E402
-from ilogs._range import Decoder, Encoder  # noqa: E402
+from ilogs import _native
+from ilogs.engine import gpu_range  # noqa: E402
+from ilogs.cpu._range import Decoder, Encoder  # noqa: E402
 
 TOTAL = 1 << 30
 

@@ -1,5 +1,5 @@
-"""fused-cdf check (report 01b): bit-equality and timing of ilogs/fused_cdf.py against the torch block-cdf path of
-ilogs/vllm_coder.py on GPU. Logits are random (rows x Qwen3 vocabulary, normal * scale) in bf16 and float32, plus a
+"""fused-cdf check (report 01b): bit-equality and timing of ilogs/engine/fused_cdf.py against the torch block-cdf path of
+ilogs/engine/vllm_coder.py on GPU. Logits are random (rows x Qwen3 vocabulary, normal * scale) in bf16 and float32, plus a
 peaked case; tokens and decode positions are drawn at random. Prints mismatch counts and median ms per call.
 
 Run in the vLLM container (il01_vllm_long.sbatch with SCRIPT=fused_cdf_check.py)."""
@@ -9,7 +9,7 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from ilogs import vllm_coder as vc  # noqa: E402
+from ilogs.engine import vllm_coder as vc  # noqa: E402
 
 
 def timed(f, n=20):

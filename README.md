@@ -105,7 +105,7 @@ baselines and benchmarks, the reports and their generators, the slurm jobs, and 
 
 | path | what |
 |---|---|
-| `ilogs/` | the package, only what runs ilogs: public API (`api.py`, `cli.py`, `bundle.py`), the released coders (`versions.py`), GPU engine (`engine_coder.py`, `engine_intv3.py`), archive (`gb_archive.py`), C extensions (`native/`), CPU coder (`codec.py`); `_research.py` is the one hook research options load their code through |
+| `ilogs/` | the package, only what runs ilogs: `api.py`, `cli.py`, `bundle.py` and the released coders (`versions.py`) at the top; `engine/` (the GPU coder: integer Qwen3 engine, coding loop, speculative unzip), `archive/` (the container and its reversible text transforms), `tok/` (tokenizers), `cpu/` (the CPU coder `ilogs.ArithmeticCoder`), `native/` (C extensions); `_research.py` is the one hook research options load their code through |
 | `tests/` | pytest suite of the package (`test_api.py` covers the public API without a GPU) |
 | `research/compress_v1/` | the research behind ilogs 1.0: `ilogs_research/` (finetuning, research coders, report generators), `data/` (benchmark inputs, scripts and results), `reports/` (HTML reports, [rendered](https://csinva.io/ilogs/research/compress_v1/reports/index.html)), `slurm_scripts/`, `tests/` |
 | `research/hutter_prize/`, `research/congruent_decoding/` | side projects, each with its code, `results/`, `scripts/` and numbered `reports/` |

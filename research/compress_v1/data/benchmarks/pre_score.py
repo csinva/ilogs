@@ -14,9 +14,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-from ilogs import gb_archive, pairs as P  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import pairs as P  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 from gb_fields_probe import load_texts, rounds  # noqa: E402
 
 OUTD = Path("/data20/chandan.singh/runs/pre/score"); OUTD.mkdir(parents=True, exist_ok=True)
@@ -56,7 +57,7 @@ def zs(*a, **k):
 
 c._zip_bounds_mk, gb_archive.parse, P.zip_side = zb, parse, zs
 _ext = None
-from ilogs import gb_fields  # noqa: E402
+from ilogs.archive import fields as gb_fields  # noqa: E402
 _ext = gb_fields.extract
 
 

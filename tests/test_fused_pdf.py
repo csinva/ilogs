@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from ilogs._range import Decoder, Encoder
-from ilogs.probability import build_cdf
+from ilogs.cpu._range import Decoder, Encoder
+from ilogs.cpu.probability import build_cdf
 
 
 @pytest.mark.parametrize("vocab", [2, 31, 256, 151936])

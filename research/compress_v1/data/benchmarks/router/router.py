@@ -51,7 +51,7 @@ def _zt(text):
 
 def splice_stream(G):
     """splice_damage's marker-B residual stream of chunk G: (stream int64, is_mk bool, holes)."""
-    from ilogs.gb_archive import parse
+    from ilogs.archive.gb import parse
     from ilogs_research.finetune.splice import MARKER
     keep, _ = parse(G.astype(np.int32), S, 64, 192)
     first = np.zeros(len(G), bool); first[1:] = keep[1:] & ~keep[:-1]

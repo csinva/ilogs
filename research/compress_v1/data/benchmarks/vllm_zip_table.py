@@ -132,7 +132,7 @@ def main():
     body = f'''{START}
 <h3 id=sec-3-1>3.1 Results: size, zip and unzip time</h3>
 <ul>
-<li><b>Coder:</b> <code>ilogs/vllm_coder.py</code>. Text is cut into independent segments of at most {cfg["segment"]:,} tokens, each coded after a start token.</li>
+<li><b>Coder:</b> <code>ilogs/engine/vllm_coder.py</code>. Text is cut into independent segments of at most {cfg["segment"]:,} tokens, each coded after a start token.</li>
 <li><b>Zip:</b> every segment of every file in one prefill request (<code>max_tokens=1</code>); a hook on the prompt-logprob step computes each row&rsquo;s logits with the model&rsquo;s own <code>compute_logits</code> and arithmetic-codes it.</li>
 <li><b>Unzip:</b> one decoding request per segment; a logits processor decodes each step&rsquo;s token from the code and masks all others, so greedy sampling emits it.</li>
 <li><b>Exactness:</b> the integer CDF is built on the GPU from exact operations only (elementwise IEEE arithmetic, int64 cumulative sum); two bounds per token cross to the host, and the C decoder checks every step.</li>

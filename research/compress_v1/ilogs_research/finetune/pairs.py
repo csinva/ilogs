@@ -378,7 +378,7 @@ def c1_rows(cw, ua, ub, sh_x0):
         hg = clamp((G1 U + 2^(t1-1)) >> t1, 0, 127);  v   = ua + ((G2 hg + 2^(T2-1)) >> T2)
         m  = clamp(ceil(max|v| / 127), 1, 63);        w   = clamp(sign(v) ((2 |v| + m) // (2 m)), -127, 127)
     Returns (x int64 [n, d] (input rows in x0 units), w int64 [n, d], m int64 [n]). |F1 U| <= 2048 * 127 * 8001 < 2^31."""
-    from ilogs.intv2_ref import requant, mm
+    from ilogs.engine.intv2_ref import requant, mm
     dev = ua.device
     T = lambda v: torch.tensor(v, device=dev)  # noqa: E731
     U = torch.cat([ua, ub], 1)

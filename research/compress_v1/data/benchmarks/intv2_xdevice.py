@@ -1,5 +1,5 @@
 """Cross-device round trip of ilogs-int-v2: zip on the H100 with the CUDA int-v2 engine (IntV2Engine, fused integer CDF) and
-the native range coder, unzip on another machine (the MacBook) with the int64 reference forward (ilogs/intv2_ref.py)
+the native range coder, unzip on another machine (the MacBook) with the int64 reference forward (ilogs/engine/intv2_ref.py)
 and the same native range coder compiled there; the tokens must come back unchanged.
 
     zip   (GPU): python intv2_xdevice.py zip --model <int-v2 model.safetensors> --cfg <float model dir> --text <file> --n 256 --out x.json
@@ -16,10 +16,10 @@ def zip_(a):
     ROOT = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(ROOT))
     from transformers import AutoTokenizer
-    from ilogs import engine_intv2_coder as IC
+    from ilogs.engine import intv2_coder as IC
     from ilogs import _native
-    from ilogs.engine_intv2 import tiles_for
-    from ilogs.intv2_ref import IntV2
+    from ilogs.engine.intv2 import tiles_for
+    from ilogs.engine.intv2_ref import IntV2
     tok = AutoTokenizer.from_pretrained(a.cfg)
     text = open(a.text, encoding="utf-8", errors="replace").read()
     ids = [tok.eos_token_id] + tok(text[a.offset:a.offset + 40 * a.n], add_special_tokens=False)["input_ids"][:a.n]

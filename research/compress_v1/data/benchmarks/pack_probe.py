@@ -3,7 +3,7 @@
 For SET (first MB MB, data/benchmarks/gb_header_probe.docs) it rebuilds v19's residual token stream exactly as
 gb_archive.compress_archive does before pair packing (hoist 64, fields ("auto", "lnum2"), tokenizer, global copy parse 48/128,
 splice markers; the zip-time copy hints of copy_dp are not applied: they remove another ~3% of residual tokens on PairLogs), then counts:
-  A. event packing: residual tokens, events with the shipped 4,096 pairs (greedy, ilogs/pairs.py), the maximum number of
+  A. event packing: residual tokens, events with the shipped 4,096 pairs (greedy, ilogs/archive/pairs.py), the maximum number of
      non-overlapping pairs (a path matching per run of packable positions: greedy left to right is already optimal), the share
      of packed tokens in even-length runs (the only place another parse with the same event count exists), events with larger
      prefixes of the same corpus ranking (8K .. 65K pairs) and with a second merge level (top event pairs of the 4,096-packed
@@ -21,9 +21,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GH  # noqa: E402
-from ilogs import gb_archive, hoist as hoist_mod, gb_fields, pairs as P  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import hoist as hoist_mod
+from ilogs.archive import fields as gb_fields
+from ilogs.archive import pairs as P  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 gset = sys.argv[1]
 MB = float(sys.argv[2]) if len(sys.argv) > 2 else 64
@@ -136,7 +139,7 @@ def zip_calls(c, evs, emk):
             k = int(np.count_nonzero((m >= a) & (m < b)))
             lens.append(b - a + k); nmk += k
     ring = {}
-    from ilogs import engine_coder as EC
+    from ilogs.engine import coder as EC
     for name, srt in (("grouped", False), ("sorted", True)):  # v19: windowed layers, ring_rows 256 (64 segments per call group)
         c.ring_rows, EC.ZIP_SORT = 256, srt
         cl = EngineCoder._zip_calls(c, lens, 2449)

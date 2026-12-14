@@ -1,7 +1,7 @@
-"""Research tools for the ilogs-int-v2 reference (ilogs/intv2_ref.py): the builder that turns a QAT checkpoint into an
+"""Research tools for the ilogs-int-v2 reference (ilogs/engine/intv2_ref.py): the builder that turns a QAT checkpoint into an
 integer model file, test vectors, and bits against the float model.
 
-    python -m ilogs_research.finetune.intv2_tools build|vector|eval ...   (see ilogs/intv2_ref.py)
+    python -m ilogs_research.finetune.intv2_tools build|vector|eval ...   (see ilogs/engine/intv2_ref.py)
 """
 import argparse
 import hashlib
@@ -12,8 +12,8 @@ import time
 from pathlib import Path
 import numpy as np
 import torch
-from ilogs.intv2_ref import *  # noqa: F401,F403  (the reference this builds, checks and evaluates)
-from ilogs import intv2_ref as _ref  # noqa: E402
+from ilogs.engine.intv2_ref import *  # noqa: F401,F403  (the reference this builds, checks and evaluates)
+from ilogs.engine import intv2_ref as _ref  # noqa: E402
 
 
 # ------------------------------------------------------------------ builder
@@ -149,7 +149,7 @@ def vector(a):
                window=meta.get("window"), window_rule=meta.get("window_rule"), SH=[int(p["SH"]) for p in IntV2(a.model, "cpu").layers], OSH=OSH, POLY=POLY,
                note="rows are segments from position 0 ([EOS] first). residual_after_layers[i] = sha256 of the int64 (little endian) residual "
                     "[rows, T, 1024] after layer i; logits = sha256 of the int32 logits [rows * T, 151936] (Q.10); bounds = sha256 of int64 [2, rows * T] "
-                    "(lo, hi) of the next token of the row (the last position wraps to the row's first token). ilogs/intv2_ref.py",
+                    "(lo, hi) of the next token of the row (the last position wraps to the row's first token). ilogs/engine/intv2_ref.py",
                short=dict(tokens=short), long=dict(tokens=long, note=f"1 row of {n} tokens: crosses the window"))
     for d in a.devices:
         m = IntV2(a.model, d)

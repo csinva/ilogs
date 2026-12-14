@@ -1,4 +1,4 @@
-"""Unit check of token-pair packing (ilogs/pairs.py) on real GB residual streams, CPU only: tokenize SET's first MB megabytes
+"""Unit check of token-pair packing (ilogs/archive/pairs.py) on real GB residual streams, CPU only: tokenize SET's first MB megabytes
 (the v17.4 tokenizer, no hoist), run the GB copy parse (64/192, 4K segments) and the splice-marker rule, then for each
 dictionary (shared 4,096 / 16,384, per-archive 4,096) and each segment mode (tokens, events) check, for every segment:
   - expand(events) == residual tokens (per input and whole stream), with markers and tails;
@@ -14,8 +14,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GH  # noqa: E402
-from ilogs import gb_archive as GA, pairs as P  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.archive import gb as GA
+from ilogs.archive import pairs as P  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
 gset, mb = sys.argv[1], float(sys.argv[2])

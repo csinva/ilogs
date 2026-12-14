@@ -9,7 +9,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--model", default="/data20/chandan.singh/models/ilogs-lm-0.02")
     ap.add_argument("--S", type=int, default=170); ap.add_argument("--P", type=int, default=256)
     ap.add_argument("--split-gemm", action="store_true"); a = ap.parse_args()
-    from ilogs.engine import Qwen3Engine, tiles_for, QPT
+    from ilogs.engine.qwen3 import Qwen3Engine, tiles_for, QPT
     e = Qwen3Engine(a.model, slots=a.S, max_len=a.P + 16, kv_dtype=torch.float8_e4m3fn, fuse=True, split_gemm=a.split_gemm)
     for c in e.kc + e.vc: c.copy_(torch.randn(c.shape, device="cuda").to(c.dtype))
     out = {}

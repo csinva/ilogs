@@ -1,4 +1,4 @@
-"""A/B of the zip prep speed flags on one GPU (prep-speed work, 2026-12-12): ILOGS_FIELDS_PAR (ilogs/fields_par.py),
+"""A/B of the zip prep speed flags on one GPU (prep-speed work, 2026-12-12): ILOGS_FIELDS_PAR (ilogs/archive/fields_par.py),
 ILOGS_PARSE_FAST (ilogs/native/dedup_fast.c) and ILOGS_PAIRS_NB (pairs._pack_nb) and ILOGS_TOKSPEC_SKIP (no tok_seg speculation under the native tokenizer), all off (A) vs all on (B), toggled in
 one process on the same loaded coder (ARMS, default ABAB). Each arm zips SET (first MB MiB, gb_header_probe.docs) as one GB
 archive with VERSION's archive options; the archive sha must be the same in every arm; the first archive is unzipped and
@@ -11,9 +11,11 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive, gb_fields, pairs as P  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import fields as gb_fields
+from ilogs.archive import pairs as P  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 gset, mb = sys.argv[1], float(sys.argv[2])
 arms = sys.argv[3] if len(sys.argv) > 3 else "ABAB"

@@ -1,4 +1,4 @@
-"""Per-layer KV head counts for ilogs/engine.py (v11 co-design; report 01b Sec. 10.2).
+"""Per-layer KV head counts for ilogs/engine/qwen3.py (v11 co-design; report 01b Sec. 10.2).
 
 In the hybrid models (v10: 4 global + 14 windowed layers) the global layers read most of the KV bytes of a long-context
 unzip step (results/v8_engine/engine_prof_S90_P16384_ff_split.json: attention is 88% of a v10 step at 16k context and the
@@ -13,7 +13,7 @@ rows) and give the same bits.
 """
 import json, os
 import torch
-from ilogs import engine as E
+from ilogs.engine import qwen3 as E
 
 
 class GkvEngine(E.Qwen3Engine):

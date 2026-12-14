@@ -1,4 +1,4 @@
-"""ILOGS_IATT_LOC_T8 microbench (unzip step work 2026-12-12): ilogs.engine_int_attn.iattn_loc with the transposed small-tile kernel
+"""ILOGS_IATT_LOC_T8 microbench (unzip step work 2026-12-12): ilogs.engine.int_attn.iattn_loc with the transposed small-tile kernel
 (_iattn_loc_t for tiles of <= LOC_TN rows, _iattn_loc for the rest) against the default single kernel, on the shapes of one steady
 v19.7 unzip step at full batch: 2,449 one-slot tiles, rows per tile from a gate-like histogram (mostly 1), ring caches of the
 windows 53 / 117 (all 8 KV heads) and 245 (4 KV heads, head_windows launch), random K / V / q, OREQ on and off. Exactness:
@@ -9,8 +9,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT)))
-import ilogs.engine_int_attn as IA  # noqa: E402
-from ilogs.engine import ring_sizes  # noqa: E402
+import ilogs.engine.int_attn as IA  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/fk/loc_t8_bench.json"
 POLY = (22671, 7610, 1327)

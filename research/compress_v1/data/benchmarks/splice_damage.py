@@ -30,7 +30,7 @@ from ilogs_research.finetune import heldout_eval as H, qwen3 as Q, prepare as P 
 from ilogs_research.finetune.prepare_zip import zip_tokens  # noqa: E402
 from ilogs_research.finetune.splice import MARKER  # noqa: E402
 from ilogs_research.finetune.kernels import WINDOW  # noqa: E402
-from ilogs.gb_archive import parse  # noqa: E402
+from ilogs.archive.gb import parse  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/v15_splice"
 SETS = ("heldout_agent", "heldout_syslog")

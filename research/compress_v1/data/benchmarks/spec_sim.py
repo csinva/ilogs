@@ -5,7 +5,7 @@ still decodes every token from the target model's exact distribution; the draft 
 forward verifies). So a draft's value is its accuracy on the real token stream, which can be simulated from the text
 alone. The draft never has to match anything at zip time: it may use anything unzip has at that moment.
 
-Setup as in ilogs/vllm_coder.py: the model's tokenizer (no special tokens), independent segments of --segment tokens,
+Setup as in ilogs/engine/vllm_coder.py: the model's tokenizer (no special tokens), independent segments of --segment tokens,
 all segments decoded together; each GPU step runs one round per active segment: draft up to k tokens, verify them in one
 forward (1 + k rows), advance by 1 + the length of the matching draft prefix.
 

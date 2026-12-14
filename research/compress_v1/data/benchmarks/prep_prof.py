@@ -13,9 +13,13 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-from ilogs import gb_archive as GA, gb_fields as F, gb_xforms as X, hoist as H, cpu_par  # noqa: E402
+from ilogs.archive import gb as GA
+from ilogs.archive import fields as F
+from ilogs.archive import xforms as X
+from ilogs.archive import hoist as H
+from ilogs.archive import cpu_par  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.vllm_coder import VllmCoder  # noqa: E402
+from ilogs.engine.vllm_coder import VllmCoder  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 gset, mb = (args[0], float(args[1])) if len(args) > 1 else (None, None)
@@ -81,12 +85,12 @@ def main():
             hs = tm("hoist", lambda: cpu_par.pmap(lambda x: H.hoist(x, th), texts0) if cpu_par.ON or GA.PREP_PROC else [H.hoist(x, th) for x in texts0])
         texts, flags = [o for o, _ in hs], [f for _, f in hs]
         if GA.TOK_NATIVE:  # as gb_archive.compress_archive's prep (ILOGS_TOK_NATIVE=1)
-            from ilogs import tok_native
+            from ilogs.tok import native as tok_native
             ntk = tok_native.start(coder.tok)
         fields = tuple(A.get("fields") or ())
         sgt = None
         if GA.TOK_SEG:  # as gb_archive.compress_archive's prep
-            from ilogs import tok_seg
+            from ilogs_research import tok_seg
             sgt = tok_seg.SegTok(coder.tok)
             if tok_seg.SPEC:
                 tm("tok_spec", sgt.speculate, texts)

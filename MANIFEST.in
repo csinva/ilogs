@@ -1,7 +1,7 @@
 # sdist: the package and its C sources; the research code (research/) and the tests stay in the repo
 include README.md LICENSE pyproject.toml setup.py
 recursive-include ilogs/native *.c *.h
-include ilogs/invariant/kernels.c
+include ilogs/cpu/invariant/kernels.c
 prune research
 prune tests
 global-exclude __pycache__ *.py[cod] *.so

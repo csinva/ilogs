@@ -9,8 +9,8 @@ import triton
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
-from ilogs.engine_intv3 import HEAD8_CFG  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
+from ilogs.engine.intv3 import HEAD8_CFG  # noqa: E402
 
 P = int(sys.argv[1]) if len(sys.argv) > 1 else 67088
 R = int(sys.argv[2]) if len(sys.argv) > 2 else 2048

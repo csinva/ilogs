@@ -41,7 +41,7 @@ def stream_of(name, tok):
         return np.split(y, np.flatnonzero(np.diff(sg)) + 1), int(info["bytes"])
     from ilogs_research.finetune import heldout_eval as H
     from ilogs_research.finetune.prepare_zip import zip_tokens
-    from ilogs.gb_archive import parse
+    from ilogs.archive.gb import parse
     sets = json.loads(H.SETS.read_text())["sets"]
     texts = [t for _, t in H.read_docs(sets["heldout_" + name]["docs"])]
     G = np.concatenate([np.asarray(zip_tokens(tok, t, 8192, 0, 0)[0], np.int64) for t in texts])

@@ -1,5 +1,5 @@
 """Per set and arm of an A/B job (data/benchmarks/results/v15_gb/bench.jsonl): ratio, zip / unzip wall, steady tok/s, unzip
-steps, round trip and the copy-hint zip decomposition (ilogs/copy_dp.py dp_* stats), with changes against the first arm.
+steps, round trip and the copy-hint zip decomposition (ilogs/archive/copy_dp.py dp_* stats), with changes against the first arm.
   .venv/bin/python data/benchmarks/copydp_summary.py JOB [JOB ...]  -> data/benchmarks/results/copydp/summary_JOB.json"""
 import json
 import statistics as st

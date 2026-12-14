@@ -2,10 +2,10 @@
 launch must run over the archive's P present ids only (head weight rows = P, vocabulary width = P), and the round trip exact."""
 import sys, json, collections
 sys.path.insert(0, "/data/chandan.singh/misc/ilogs"); sys.path.insert(0, "/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks")
-import ilogs.engine_intv3 as E, ilogs.engine_intv2_coder as C2
-from ilogs import gb_archive
+import ilogs.engine.intv3 as E, ilogs.engine.intv2_coder as C2
+from ilogs.archive import gb as gb_archive
 from ilogs_research import versions
-from ilogs.engine_coder import EngineCoder
+from ilogs.engine.coder import EngineCoder
 import gb_header_probe as G
 seen = collections.defaultdict(collections.Counter)
 def hook(mod, name, vidx, widx=None):

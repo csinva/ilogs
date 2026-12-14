@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast zip (ilogs/parallel.py), report 00: zip / unzip time, size and model forwards for GPT-2 and SmolLM2-135M,
+# Fast zip (ilogs/cpu/parallel.py), report 00: zip / unzip time, size and model forwards for GPT-2 and SmolLM2-135M,
 # sequential vs induction lookup K=16 vs chunk=16/32/64 on the 8 KB inputs (data/benchmarks/timing.py --set fastzip), then
 # the row-invariance premise sweep over 27 architectures with transformers' default experts and with ilogs_tiled
 # (data/benchmarks/row_invariance.py). One CPU job, one method at a time; no GPU (the codec is CPU-only).

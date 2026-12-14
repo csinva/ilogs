@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 adir, dump, out = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 V = versions.VERSIONS[os.environ["GB_VERSION"]]

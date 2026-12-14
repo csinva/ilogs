@@ -45,7 +45,7 @@ def _logits(m, ids):
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
 def test_patched_file_equals_in_memory_and_cpu_equals_cuda():
-    from ilogs.intv3_ref import IntV3
+    from ilogs.engine.intv3_ref import IntV3
     t, meta = AG.load_int(INT)
     d = _deltas(t, seed=1, amp=500)
     ids = torch.tensor([[151643] + list(range(1000, 1063)), [151643] + list(range(5000, 5063))])

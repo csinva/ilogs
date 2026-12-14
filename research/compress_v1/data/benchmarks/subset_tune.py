@@ -131,8 +131,8 @@ def engine(tensors):
 def run(m, sgs, bias=None, keep=False):
     """Int-exact bits of segments sgs under engine m (as Tuner._bits), the logit bias (int64 [VL] Q.10) added to the head's
     logits before the CDF. keep: also return the final residuals (int32 [n, 1024]) and packed target columns (-1 = marker)."""
-    from ilogs.engine_intv2 import tiles_for
-    from ilogs.intv2_ref import IntV2
+    from ilogs.engine.intv2 import tiles_for
+    from ilogs.engine.intv2_ref import IntV2
     n_all = sum(len(s_) for s_ in sgs)
     Xs = torch.empty(n_all, 1024, dtype=torch.int32, device="cuda") if keep else None
     Ys = torch.empty(n_all, dtype=torch.int64, device="cuda") if keep else None
@@ -166,7 +166,7 @@ def run(m, sgs, bias=None, keep=False):
 
 def bits_of_bias(m, X, Y, bias):
     """Int-exact bits of cached residual rows X / targets Y with bias (same integers as run(..., bias))."""
-    from ilogs.intv2_ref import IntV2
+    from ilogs.engine.intv2_ref import IntV2
     tot = 0.0
     with torch.no_grad():
         for a in range(0, len(X), 512):

@@ -7,8 +7,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine_intv2 import tiles_for  # noqa: E402
-from ilogs.engine_intv3 import IntV3Fast, RES64  # noqa: E402
+from ilogs.engine.intv2 import tiles_for  # noqa: E402
+from ilogs.engine.intv3 import IntV3Fast, RES64  # noqa: E402
 
 S = json.load(open("/data20/chandan.singh/runs/iv3/faildump/seg837_cpu.json"))
 toks = torch.tensor([S["row"]], device="cuda")

@@ -41,7 +41,8 @@ def pick(files):
 
 def main():
     import torch
-    from ilogs import api, gb_archive
+    from ilogs import api
+    from ilogs.archive import gb as gb_archive
     from ilogs_research.versions import VERSIONS
     man = json.loads(Path(os.environ.get("FIN_MANIFEST", RES / "dev_manifest.json")).read_text())
     root = Path(man["root"])

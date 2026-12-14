@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from ilogs_research import archive_scales as AS  # noqa: E402
 from ilogs_research.finetune import archive_gains as AG  # noqa: E402
-from ilogs.intv3_ref import IntV3  # noqa: E402
+from ilogs.engine.intv3_ref import IntV3  # noqa: E402
 
 INT = sys.argv[1] if len(sys.argv) > 1 else "/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors"
 tensors, meta = AG.load_int(INT)
@@ -56,8 +56,8 @@ print("cpu", R["cpu"], flush=True)
 del ref, refp
 
 if torch.cuda.is_available():
-    from ilogs.engine_intv2 import tiles_for
-    from ilogs.engine_intv3 import IntV3Fast
+    from ilogs.engine.intv2 import tiles_for
+    from ilogs.engine.intv3 import IntV3Fast
 
     def fast_logits(e):
         rs, rp, tl_ = tiles_for([0], [0], [48], 16)

@@ -1,9 +1,9 @@
 """Compact head (ILOGS_HGATHER) check: identical logits and row max as the masked full head, and its time per call."""
 import sys, torch, numpy as np
 sys.path.insert(0, "/data/chandan.singh/misc/ilogs")
-import ilogs.engine_intv3 as E
+import ilogs.engine.intv3 as E
 from ilogs_research import versions
-from ilogs.engine_coder import EngineCoder
+from ilogs.engine.coder import EngineCoder
 V = versions.VERSIONS["ilogs-gpu-v15.4"]
 c = EngineCoder(V["model"], **dict(V["coder"], segment=4096, kv_gb=4.0))
 eng = c.eng; g = torch.Generator().manual_seed(0)

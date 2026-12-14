@@ -27,7 +27,8 @@ def _wrapped():
 
 
 P.can_fork = _wrapped  # before any other ilogs module binds it
-from ilogs import api, gb_archive  # noqa: E402
+from ilogs import api
+from ilogs.archive import gb as gb_archive  # noqa: E402
 import gb_header_probe as G  # noqa: E402
 
 

@@ -26,7 +26,7 @@ import torch._dynamo  # noqa: F401  (imported first: later, 'profile' resolved t
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data/benchmarks"))
-from ilogs.intv3_ref import IntV3, H, HD, POLY, F64, I64, OSH, bitlen, requant  # noqa: E402
+from ilogs.engine.intv3_ref import IntV3, H, HD, POLY, F64, I64, OSH, bitlen, requant  # noqa: E402
 
 INT = "/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors"
 MODEL = "/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged"
@@ -136,8 +136,8 @@ def load_segments(name, seg):
 
 def cmd_check(a):
     """Run the engine kernels (_iattn_loc for W <= 249, _iattn otherwise) on layer inputs of the reference; compare o."""
-    from ilogs.engine_int_attn import iattn
-    from ilogs import engine_int_attn as EA
+    from ilogs.engine.int_attn import iattn
+    from ilogs.engine import int_attn as EA
     ref = Probe(INT, "cuda"); ref.stats = None
     segs, eos = load_segments("pairlogs", 8192)
     e = segs[0][:a.T - 1]

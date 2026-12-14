@@ -66,8 +66,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from ilogs.intv2_ref import F64, H, HD, HK, I64, OSH, POLY, SAT, bitlen, file_sha256, l2n, requant, req8, rowscale, sha
-from ilogs.intv3_ref import IntV3, TQ
+from ilogs.engine.intv2_ref import F64, H, HD, HK, I64, OSH, POLY, SAT, bitlen, file_sha256, l2n, requant, req8, rowscale, sha
+from ilogs.engine.intv3_ref import IntV3, TQ
 
 F = 8        # fraction bits of X below the K8 step
 KMUL = 7 * 255

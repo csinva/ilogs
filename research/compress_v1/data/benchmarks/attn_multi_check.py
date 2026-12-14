@@ -80,7 +80,7 @@ def timed(fn, n=10):
 
 
 def main():
-    from ilogs import engine as E
+    from ilogs.engine import qwen3 as E
     NKV, G, D, n, nseg = 8, 2, 128, 8192, 8
     NH = NKV * G
     g = torch.Generator(device="cuda").manual_seed(0)

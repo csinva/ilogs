@@ -7,7 +7,7 @@ PYTHONPATH=<repo> python -P v15_int.py eval8 <model.safetensors> <src merged dir
 import cProfile, json, sys
 import torch
 from ilogs_research.finetune import intv3_tools as R3; from ilogs_research.finetune import intv4_k4_draft as K
-from ilogs.intv2_ref import file_sha256, sha
+from ilogs.engine.intv2_ref import file_sha256, sha
 
 cmd, model = sys.argv[1:3]
 if cmd == "eval8":  # the same reference check on plain int-v3 (int8 global keys, the H100 path); the float side under the spec without g=k4

@@ -125,7 +125,7 @@ def main():
                 for n in ((512 << 10,) if os.environ.get("TP_WARM3") == "1" else ()) + (2 << 20, 6 << 20):
                     api.decompress(api.compress(warm_text(n), coder=coder))
                     if api._cur[2].get("nmix_probe"):  # v20.3: the probe may pick either decode path, so warm the plain one too
-                        from ilogs import gb_archive
+                        from ilogs.archive import gb as gb_archive
                         api._model_call(coder, lambda c, o: gb_archive.decompress_archive(
                             c, gb_archive.compress_archive(c, [warm_text(n).decode()], **dict(o, nmix=None, nmix_probe=False))))
                 WARM[coder] = time.time() - t

@@ -11,10 +11,11 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT)); sys.path.insert(2, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive, vllm_coder as vc  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.engine import vllm_coder as vc  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import engine_intv2_coder as C2  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine import intv2_coder as C2  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 ver, gset, mb = sys.argv[1], sys.argv[2], float(sys.argv[3])
 V = versions.VERSIONS[ver]; A = dict(V.get("archive", {})); A.pop("gains", None)

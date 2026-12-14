@@ -98,7 +98,7 @@ def loghub_segments(tok, pd_model):
     from ilogs_research.finetune import pairs as PP
     from ilogs_research.finetune.prepare_zip import zip_tokens
     from ilogs_research.finetune.splice import MARKER
-    from ilogs.gb_archive import parse
+    from ilogs.archive.gb import parse
     import quality_diag as QD
     raws = [f.read_bytes() for f in sorted(LOGHUB.glob("*.log"))]
     G = np.concatenate([np.asarray(zip_tokens(tok, r.decode("utf-8", "replace"), 8192, 0, 0)[0], np.int64) for r in raws])

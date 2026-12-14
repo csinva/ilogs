@@ -12,7 +12,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine import Qwen3Engine, tiles_for  # noqa: E402
+from ilogs.engine.qwen3 import Qwen3Engine, tiles_for  # noqa: E402
 
 MODELS = ["/data20/chandan.singh/models/ilogs-lm-0.02", "/data20/chandan.singh/runs/lp03_ft/s2_main/merged_step10000"]
 

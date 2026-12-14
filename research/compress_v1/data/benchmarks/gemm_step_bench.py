@@ -10,7 +10,8 @@ from pathlib import Path
 import torch, triton
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine_int as EI, engine_intv3 as E  # noqa: E402
+from ilogs.engine import int_kernels as EI
+from ilogs.engine import intv3 as E  # noqa: E402
 
 m = E.IntV3Fast(sys.argv[1], 8, 64)
 Ms = [int(v) for v in sys.argv[2:]] or [4038, 2019]

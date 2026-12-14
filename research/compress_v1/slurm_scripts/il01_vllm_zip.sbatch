@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Parallel-forward zip on GPU (ilogs/vllm_coder.py): zip in one batch-invariant prefill per segment, unzip by forced
+# Parallel-forward zip on GPU (ilogs/engine/vllm_coder.py): zip in one batch-invariant prefill per segment, unzip by forced
 # decoding; size, zip / unzip time and round trip (data/benchmarks/vllm_zip.py). Qwen3-0.6B, one H100, vLLM 0.31.0
 # enroot image. Submit from research/compress_v1:
 #   sbatch slurm_scripts/il01_vllm_zip.sbatch            # default sets: loghub-8k swe_chat-8k pairlogs-8k loghub-full

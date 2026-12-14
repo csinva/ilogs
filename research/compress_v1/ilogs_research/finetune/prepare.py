@@ -4,7 +4,7 @@
   Each session is first minified losslessly (data/agent_logs/minify.py: whitespace outside JSON strings removed; --no-minify
   keeps the stored text and writes tokens/qwen3), and flagged agentic if it has a tool call or a tool output (audit_traces.py).
   .bin       uint32 token ids of every document of the shard, concatenated (tokenizer.encode(text, add_special_tokens=False),
-             exactly as ilogs/vllm_coder.py encodes a text; documents over 4 MB are encoded in newline-aligned pieces)
+             exactly as ilogs/engine/vllm_coder.py encodes a text; documents over 4 MB are encoded in newline-aligned pieces)
   .docs.npy  one record per document: offset, ntok, nbytes, sha1 (first 8 bytes, int64), secret (bool), split (0 train, 1 val:
              sha1 of the text mod 1000 < 5, i.e. 0.5%), row (row in the parquet shard)
 Duplicates (same sha1 across all sources) and secret-flagged documents are dropped at train time (research/compress_v1/ilogs_research/finetune/data.py).

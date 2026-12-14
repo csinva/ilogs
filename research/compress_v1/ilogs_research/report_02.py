@@ -554,7 +554,7 @@ any of these markers. The {WA1["counts"].get("host", 0):,} pages left on wiki-li
 {tokonly_section()}
 <h2 id=sec-4>4. Fine-tuning pipeline</h2>
 <ul>
-<li><b>Training unit</b>: [EOS] + one coder segment (a session's tokens cut every 8,192 tokens from its start), exactly what <code>ilogs/vllm_coder.py</code> codes: the EOS token is the only context and positions start at 0. Units are packed into rows of 16,512 tokens (two full units fit); positions restart and attention is masked per unit, so a packed row trains the coder's own conditionals. Every segment token is a target.</li>
+<li><b>Training unit</b>: [EOS] + one coder segment (a session's tokens cut every 8,192 tokens from its start), exactly what <code>ilogs/engine/vllm_coder.py</code> codes: the EOS token is the only context and positions start at 0. Units are packed into rows of 16,512 tokens (two full units fit); positions restart and attention is masked per unit, so a packed row trains the coder's own conditionals. Every segment token is a target.</li>
 </ul>
 <details class=more><summary>Model, speed and parity checks</summary><ul><li><b>Model</b> (<code>research/compress_v1/ilogs_research/finetune/qwen3.py</code>): Qwen3-0.6B-Base re-implemented in 200 lines, frozen bf16 weights, LoRA (rank 64, &alpha; 64) on q, k, v, o, gate, up and down of all 28 layers (40.4M parameters, fp32 master, fused AdamW). q/k/v and gate/up run as one matmul each, LoRA included (a block-diagonal B keeps one update per projection, so merging is exact). <code>merge_and_save</code> writes a plain HF checkpoint for the vLLM coder.</li>
 <li><b>Speed</b> (<code>research/compress_v1/ilogs_research/finetune/train.py</code>; round 2 changes in <a href="#sec-4-1">Sec. 4.1</a>): torch.compile of the decoder stack with static shapes, varlen attention over the flattened rows (round 1: torch's cuDNN SM90 flash kernels; round 2: FlashAttention 4), a chunked fused cross-entropy that computes dL/dh in the forward pass and never stores the [tokens, 151,936] logits, one flat all-reduce of the LoRA gradients per step, and a background data thread.</li>
@@ -710,7 +710,7 @@ more than 0.3 points higher). Negative results: strided global memory on v10 (he
 (il02_e8_draft_mlp.sbatch; gate a >= 1.0 agent and PairLogs, 0.6 enwik8), 2 KV heads in v10's global layers (kv_merge --layers, il02_e9_gkv2.sh, against E4's fp8 arm). Integer co-design
 (ilogs-int-v2, data/agent_logs/results/v11_codesign_plan.md): E1 format costs on v9 with research/compress_v1/ilogs_research/finetune/intfmt.py (results/v11/e1_formats.json), E2 integer v9/v10 builds and CUDA/CPU
 test vectors (results/v11/int_v9_*, int_v10_*), E4 integer vs fp8 QAT twins from v10 (il02_e4_intqat.sh, heldout_eval --qat) plus the static int-v2 check (il02_e4_intfmt.sbatch,
-e4_intfmt.jsonl: [bits per byte incl. copies, bits per token] per set), E5-ref exact int64 reference (ilogs/intv2_ref.py, int_v2_test_vector.json). Launch v12 (il02_v12_intqat.sh).
+e4_intfmt.jsonl: [bits per byte incl. copies, bits per token] per set), E5-ref exact int64 reference (ilogs/engine/intv2_ref.py, int_v2_test_vector.json). Launch v12 (il02_v12_intqat.sh).
 Add each job's elapsed time from sacct to the cost section (GPU node-hours = elapsed x GPUs / 8; CPU-only jobs as CPU node-hours) and the median tokens/s per GPU from each run's log.jsonl."</p>
 </details>
 <script>
@@ -1375,7 +1375,7 @@ on a held-out subset; the CUDA and CPU hashes of the test vectors agree ({'yes' 
 <code>k=fp8,v=fp8,w=int8</code>): the integer arm is within {max(abs(x) for x in e4all):.2f}% of the fp8 arm on every set at 8K and 32K (gate: 0.5%). With the static scales and the cubic P
 of int-v2 at eval time (<code>il02_e4_intfmt.sbatch</code>), the integer arm moves {min(sfi):+.2f}% to {max(sfi):+.2f}% from its own float, the fp8 arm {min(sff):+.2f}% to {max(sff):+.2f}%;
 the integer arm in int-v2 is {min(sfx):+.2f}% to {max(sfx):+.2f}% from the fp8 arm's float.</li>
-<li><b>E5-ref, the exact reference</b> (<code>ilogs/intv2_ref.py</code>): the integer arm as an int64 program ({TV2['layers']} layers), with a test vector of {tv2_tok:,} tokens
+<li><b>E5-ref, the exact reference</b> (<code>ilogs/engine/intv2_ref.py</code>): the integer arm as an int64 program ({TV2['layers']} layers), with a test vector of {tv2_tok:,} tokens
 (<code>results/v11/int_v2_test_vector.json</code>; CPU and CUDA agree: {'yes' if TV2['devices_agree'] else 'NO'}). The built model is {min(i2r):+.2f}% to {max(i2r):+.2f}% bits per token from its float
 on the held-out subset. ilogs-main's integer engine matched the reference bit for bit (<code>data/benchmarks/intv2_check.py</code> in ilogs-main).</li>
 </ul>
@@ -1484,7 +1484,7 @@ SPEC_HTML = r'''<ul>
 <details class=more><summary><b id=sec-6-1>6.1 Constraints checked in the code</b></summary>
 
 <ul>
-<li><strong>Exactness.</strong> <code>ilogs/vllm_coder.py</code>: compressed size is the model's cross-entropy; zip codes each segment from one
+<li><strong>Exactness.</strong> <code>ilogs/engine/vllm_coder.py</code>: compressed size is the model's cross-entropy; zip codes each segment from one
   prefill, unzip decodes token by token. Losslessness needs bit-identical logits for a row whether it is computed in a
   prefill, alone in a decode step, or as one of 1 + k verify rows. This comes from vLLM's batch-invariant mode
   (<code>VLLM_BATCH_INVARIANT=1</code>), within one vLLM version, GPU type, model and engine config; <code>fingerprint()</code> hashes the

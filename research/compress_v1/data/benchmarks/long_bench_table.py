@@ -1513,7 +1513,7 @@ def v7_rows(ncol_part):
                     ref="v1 (v7 over v5 in the same job, chained through v5 over v4 and v4 over v1)")
 
 
-V8RES = Path("data/benchmarks/results/v8_full")  # the engine (ilogs/engine_coder.py) against vLLM v7 in the same job
+V8RES = Path("data/benchmarks/results/v8_full")  # the engine (ilogs/engine/coder.py) against vLLM v7 in the same job
 
 
 def load_v8():
@@ -2680,10 +2680,10 @@ def v13_notes():
 
 
 def v8_notes():
-    """Collapsed block under Table 1: the engine (ilogs/engine.py, ilogs/engine_coder.py)."""
+    """Collapsed block under Table 1: the engine (ilogs/engine/qwen3.py, ilogs/engine/coder.py)."""
     return ("<details id=v8-notes><summary>ilogs v8: v7 without vLLM</summary><p>ilogs-lm-0.02 run by "
-            "<code>ilogs/engine.py</code> (bf16 weights, FP8 KV cache, Triton kernels with fixed tiles, so zip, plain unzip and "
-            "speculative verify compute the same bits) and driven by <code>ilogs/engine_coder.py</code> with v7&rsquo;s coder "
+            "<code>ilogs/engine/qwen3.py</code> (bf16 weights, FP8 KV cache, Triton kernels with fixed tiles, so zip, plain unzip and "
+            "speculative verify compute the same bits) and driven by <code>ilogs/engine/coder.py</code> with v7&rsquo;s coder "
             "settings; each unzip step is one CUDA graph, and the engine starts in about 2 s instead of vLLM&rsquo;s 40 s (not "
             "counted here). Speculation uses 3 drafts. Measured against vLLM v7 in the same jobs, so the rows chain onto "
             "v7&rsquo;s chain to v1 (<a href=\"#h-sec-9\">Sec. H9</a>).</p></details>")
@@ -2742,7 +2742,7 @@ def smol_notes():
     """Collapsed block under Table 1: how SmolLM2-135M runs on GPU."""
     return ("<details id=smol-notes><summary>SmolLM2-135M on GPU: how it is made to round-trip</summary><ul>"
             "<li><b>Model:</b> <a href=\"https://huggingface.co/HuggingFaceTB/SmolLM2-135M\">SmolLM2-135M</a> in bf16, and "
-            "in FP8 (weights and activations quantized by vLLM at load, <code>quantization=\"fp8\"</code>), the same coder as ilogs-gpu-v1 (<code>ilogs/vllm_coder.py</code>, vLLM 0.31.0 in batch-invariant mode, "
+            "in FP8 (weights and activations quantized by vLLM at load, <code>quantization=\"fp8\"</code>), the same coder as ilogs-gpu-v1 (<code>ilogs/engine/vllm_coder.py</code>, vLLM 0.31.0 in batch-invariant mode, "
             "independent segments in one batch per part, budget 16,384 tokens, up to 1,024 segments at once, minified JSON).</li>"
             "<li><b>Attention backend:</b> with vLLM&rsquo;s default FlashAttention backend, unzip&rsquo;s decode logits first "
             "differ from zip&rsquo;s prefill logits at 128 tokens of context (every head-dim-64 model of the earlier vLLM model "
@@ -2865,7 +2865,7 @@ def v1_notes():
               "the enwik8 v1 numbers are those of the same coder without minification. Unzip runs the coder, then re-serializes "
               "when the input was minified. The benchmark scripts record the minified bit per input; the coder "
               "containers do not store it yet (one more flag bit). Ratios are always original bytes / compressed bytes.</li>")
-    cpu = ("<li><b>ilogs-cpu-v1</b> (<code>ilogs.codec.ArithmeticCoder</code>; <code>long_bench.py --config cpu_v1</code>):<ul>"
+    cpu = ("<li><b>ilogs-cpu-v1</b> (<code>ilogs.cpu.codec.ArithmeticCoder</code>; <code>long_bench.py --config cpu_v1</code>):<ul>"
            '<li>Model: <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M">SmolLM2-135M</a> (base), fp32 weights and activations, '
            "on CPU with 8 torch threads (Intel Xeon Platinum 8468V in Table 1), one input at a time; its own tokenizer with no special "
            "tokens added; the context starts with the model&rsquo;s <code>bos_token_id</code>.</li>"
@@ -2873,7 +2873,7 @@ def v1_notes():
            "When it is full, the first 4 tokens (attention sink, <code>sink=4</code>) and the last 8,192 &times; 3/4 &minus; 1 &minus; 4 = 6,139 "
            "tokens are kept: the other entries are dropped from the cache and the kept keys are rotated to their new "
            "positions (<code>shift=True</code>, no forward needed).</li>"
-           "<li>Zip: <code>parallel_zip=True</code>: the model is patched with fixed-order CPU kernels (<code>ilogs/invariant</code>) so "
+           "<li>Zip: <code>parallel_zip=True</code>: the model is patched with fixed-order CPU kernels (<code>ilogs/cpu/invariant</code>) so "
            "a prefill gives bit-identical logits to token-by-token decoding, and each context window is scored with one forward. "
            "Unzip: token-by-token decoding with the same cache rules.</li>"
            "<li>Probabilities: CDF profile <code>integer-cdf-2^30-min2-v1</code> (float32 softmax, float64 cumulative sum in "
@@ -2883,7 +2883,7 @@ def v1_notes():
            "sink size, and per stream the token count and bit length as varints, then the payload. Unzip needs the same model, "
            "precision and kernels.</li>"
            "<li>Not included: token match model, induction lookup, chunked zip (other rows of the CPU block).</li></ul></li>")
-    gpu = ("<li><b>ilogs-gpu-v1</b> (<code>ilogs.vllm_coder.VllmCoder</code>, every segment row of the GPU block; "
+    gpu = ("<li><b>ilogs-gpu-v1</b> (<code>ilogs.engine.vllm_coder.VllmCoder</code>, every segment row of the GPU block; "
            "<code>vllm_long_bench.py --minify --quantization fp8</code>):<ul>"
            f'<li>Model: <a href="https://huggingface.co/Qwen/{GPU_BASE}">{GPU_BASE}</a> (revision <code>da87bfb</code>), weights and activations '
            "quantized to FP8 by vLLM at load (<code>quantization=\"fp8\"</code>); vLLM 0.31.0 container in batch-invariant mode "
@@ -2913,8 +2913,8 @@ def v1_notes():
 def v5_notes():
     """Collapsed block under Table 1: what ilogs-gpu-v5 adds to v4 (research/compress_v1/ilogs_research/versions.py)."""
     return ("<details id=v5-notes><summary>ilogs v5: what ilogs-gpu-v5 adds to ilogs-gpu-v4</summary><p>Defined in "
-            "<code>research/compress_v1/ilogs_research/versions.py</code> (code in <code>ilogs/hoist.py</code>, <code>ilogs/dedup.py</code> and "
-            "<code>ilogs/vllm_coder.py</code>). Same model, GPU count and engine as v4, no fine-tuning; the bytes change. "
+            "<code>research/compress_v1/ilogs_research/versions.py</code> (code in <code>ilogs/archive/hoist.py</code>, <code>ilogs/archive/dedup.py</code> and "
+            "<code>ilogs/engine/vllm_coder.py</code>). Same model, GPU count and engine as v4, no fine-tuning; the bytes change. "
             "<b><code>hoist</code></b>: in text whose non-empty lines are all JSON, every string value of at least 64 characters "
             "is replaced by a marker and coded after the structure in decoded form (no JSON escapes); other text is unchanged and "
             "the transform is checked to invert exactly. <b>Columnar copies</b>: the gaps, distances and lengths of "
@@ -2941,8 +2941,8 @@ def v6_notes():
 def v4_notes():
     """Collapsed block under Table 1: what ilogs-gpu-v4 adds to v3 (research/compress_v1/ilogs_research/versions.py)."""
     return ("<details id=v4-notes><summary>ilogs v4: what ilogs-gpu-v4 adds to ilogs-gpu-v3</summary><p>Defined in "
-            "<code>research/compress_v1/ilogs_research/versions.py</code> (code in <code>ilogs/dedup.py</code>, <code>ilogs/native/dedup.c</code> and "
-            "<code>ilogs/vllm_coder.py</code>). Same model, GPU count and engine as v3, no fine-tuning; the bytes change. "
+            "<code>research/compress_v1/ilogs_research/versions.py</code> (code in <code>ilogs/archive/dedup.py</code>, <code>ilogs/native/dedup.c</code> and "
+            "<code>ilogs/engine/vllm_coder.py</code>). Same model, GPU count and engine as v3, no fine-tuning; the bytes change. "
             "<b><code>dedup</code></b>: before segmentation every repeat of at least M tokens (24 at segments of up to 2,048 tokens; "
             "32 at longer ones, or 128 when the source is already in the segment&rsquo;s context) becomes a copy (gap, distance, "
             "length; varints compressed with LZMA2, stored after the input&rsquo;s token count), so the LLM codes fewer tokens. Unzip "
@@ -2957,8 +2957,8 @@ def v3_notes():
     li = lambda name, text: f"<li><b><code>{name}</code></b>: {text}</li>"
     return ("<details id=v3-notes><summary>ilogs v3: what ilogs-gpu-v3 adds to ilogs-gpu-v2, and the shorthands used in "
             '<a href="#tab-1">Table 1</a></summary><p>Defined in <code>research/compress_v1/ilogs_research/versions.py</code> (code in '
-            "<code>ilogs/vllm_coder.py</code>, <code>ilogs/fused_cdf.py</code>, <code>ilogs/gpu_range.py</code>, "
-            "<code>ilogs/gpu_draft.py</code>). Same model, GPU count, bytes and format as v2 (sha256 checked against v1 on every "
+            "<code>ilogs/engine/vllm_coder.py</code>, <code>ilogs/engine/fused_cdf.py</code>, <code>ilogs/engine/gpu_range.py</code>, "
+            "<code>ilogs/engine/gpu_draft.py</code>). Same model, GPU count, bytes and format as v2 (sha256 checked against v1 on every "
             "input). The common thread: in v2 every zip and unzip step copied results to the host and waited for them, so vLLM "
             "could not prepare the next step while the GPU ran this one. v3 keeps the coder&rsquo;s state on the GPU, and no step "
             "waits for the host. Each change was first timed on the first 2 inputs of each part against v2 in the same job "
@@ -2993,7 +2993,7 @@ def v2_notes():
     li = lambda name, text: f"<li><b><code>{name}</code></b>: {text}</li>"
     return ("<details id=v2-notes><summary>ilogs v2: what ilogs-gpu-v2 adds to ilogs-gpu-v1, and the shorthands used in "
             '<a href="#tab-1">Table 1</a></summary><p>Defined in <code>research/compress_v1/ilogs_research/versions.py</code> (code in '
-            "<code>ilogs/vllm_coder.py</code>, <code>ilogs/native/range.c</code>, <code>ilogs/native/draft.c</code>). Same model, "
+            "<code>ilogs/engine/vllm_coder.py</code>, <code>ilogs/native/range.c</code>, <code>ilogs/native/draft.c</code>). Same model, "
             "precision, vLLM version, segment lengths and minification as ilogs-gpu-v1. Every change except <code>eq-rounds</code> "
             "keeps the compressed bytes identical to v1 (sha256 checked on every input), so v1 and v2 decode each other&rsquo;s files. "
             "Each change was first timed alone on the first 2 inputs of each part at 8,192-token segments, against a base run in the "
@@ -3075,7 +3075,7 @@ def profile_notes():
                   "found a bug that also affected preempted requests: a request still in chunked prefill gets a logits row whose "
                   "sample is discarded, and the unzip processor now skips it.</li>")
     return ("<details id=tab-1-notes><summary>Table 1 notes: where the GPU time goes (measured on the 100 KB inputs)</summary><ul>"
-            "<li><b>Coder changes</b> (<code>ilogs/vllm_coder.py</code>), both giving exactly the bounds of the full CDF, so the format "
+            "<li><b>Coder changes</b> (<code>ilogs/engine/vllm_coder.py</code>), both giving exactly the bounds of the full CDF, so the format "
             "is unchanged (<code>tests/test_vllm_coder.py</code>): zip computes only the two bounds of the coded token from the integer "
             "prefix sums (<code>bounds_rows</code>) instead of the whole 151,937-entry CDF in float64; unzip finds the token with a "
             "two-level count over the prefix sums, every 512th entry and then the 512 entries of one block (<code>decode_rows</code>), "
@@ -3248,8 +3248,8 @@ def shift_section(S):
     keep = 3 * WINDOW // 4
     return collapse_h3(f'''<h3 id=sec-1-7>1.7 KV cache shift</h3>
 <ul>
-<li><b>Idea:</b> when the window fills, the codec rebuilds the cache by running the model again over the last {keep - 1:,} tokens it keeps; that rebuild is 53% to 74% of zip time on these inputs (<a href="00_blog_post.html">report 00</a>, next steps). With RoPE a key&rsquo;s position enters only as a rotation, so the kept entries can instead be moved to the front of the cache and rotated back by the number of dropped positions, as StreamingLLM does (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>).</li>
-<li><b>Change:</b> <code>ArithmeticCoder(..., shift=True)</code> (<code>PreallocCache.shift</code> in <code>ilogs/_cache.py</code>; header flag bit 5) drops cache entries [S, start), moves the rest down and rotates their keys by &minus;(start &minus; S) positions; values are unchanged. The rotation runs in float64 with separate elementwise operations, so zip and unzip compute the same bits (<code>tests/test_shift.py</code>: one-forward zip equals the sequential encoder and every round trip passes). RoPE models only; GPT-2 is refused.</li>
+<li><b>Idea:</b> when the window fills, the codec rebuilds the cache by running the model again over the last {keep - 1:,} tokens it keeps; that rebuild is 53% to 74% of zip time on these inputs (<a href="../index.html">report 00</a>, next steps). With RoPE a key&rsquo;s position enters only as a rotation, so the kept entries can instead be moved to the front of the cache and rotated back by the number of dropped positions, as StreamingLLM does (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>).</li>
+<li><b>Change:</b> <code>ArithmeticCoder(..., shift=True)</code> (<code>PreallocCache.shift</code> in <code>ilogs/cpu/_cache.py</code>; header flag bit 5) drops cache entries [S, start), moves the rest down and rotates their keys by &minus;(start &minus; S) positions; values are unchanged. The rotation runs in float64 with separate elementwise operations, so zip and unzip compute the same bits (<code>tests/test_shift.py</code>: one-forward zip equals the sequential encoder and every round trip passes). RoPE models only; GPT-2 is refused.</li>
 <li><b>Not the same model:</b> a kept token&rsquo;s cache entries above layer 0 were computed while it attended to the tokens now dropped, so the shifted cache differs from a fresh rebuild and the probabilities change.</li>
 <li><b>Result (<a href="#tab-1">Table 1</a>):</b> with no sink the ratio falls ({both("shift", 0)}). The likely cause: after a rebuild, whatever token comes first serves as the model&rsquo;s attention sink (<a href="#sec-1-4">Sec. 1.4</a>), while after a shift the first entry is a token computed mid-sequence. Keeping the first 4 tokens (S=4) fixes this: ratio {both("shift_sink", 0)}, zip time {both("shift_sink", 1)}. Unzip gains less ({both("shift_sink", 2)}) because its time is spent on the token-by-token forwards, not on rebuilds.</li>
 <li><b>Keeping 7/8 of the window</b> (S=4, {7 * WINDOW // 8:,} tokens) rebuilds twice as often, which a shift makes cheap: ratio {both("shift_sink_k7", 0)}, zip {both("shift_sink_k7", 1)}, unzip {both("shift_sink_k7", 2)}.</li>
@@ -3449,7 +3449,7 @@ def lever_block():
             '0.28 on enwik8 (the archive already removes exact repeats of 48+ tokens as copies), and each verified draft costs a full row of '
             'model compute.</p></details>\n') if rows[False] else ""
     notes = ('<details id=tab-1e-notes><summary>Table 1e notes</summary><ul>'
-             '<li><b>Packed vocabulary</b> (archive option <code>vpack</code>, header flag 8; <code>ilogs/engine_intv3.py</code> '
+             '<li><b>Packed vocabulary</b> (archive option <code>vpack</code>, header flag 8; <code>ilogs/engine/intv3.py</code> '
              '<code>set_pack</code>): when the archive carries its vocabulary record, the head computes logits only for the present ids '
              '(a dense copy of their weight rows), and the CDF and the decode search run over those ids; a draft of an absent id gets an empty '
              'interval. The present ids&rsquo; logits equal the full head&rsquo;s, only the CDF&rsquo;s 2-unit floor shrinks from 2V to 2P, so '
@@ -3475,7 +3475,7 @@ def main():
     figs = caps_below(figs)
     put(REPORT, START, END, f"{START}\n{figs}\n{END}")
     html = REPORT.read_text()  # Fig. 1 is the blog post's (user, 2026-12-14): every report 01 reference points there
-    REPORT.write_text(html.replace('<a href="#fig-1">Fig. 1</a>', 'Fig. <a href="00_blog_post.html#fig-1">1</a> of the blog post'))
+    REPORT.write_text(html.replace('<a href="#fig-1">Fig. 1</a>', 'Fig. <a href="../index.html#fig-1">1</a> of the blog post'))
     FIG2A_HIDDEN.write_text(json.dumps(HIDDEN_TITLES, indent=0))
     put(PLAN, TSTART, TEND, f"{TSTART}\n{tabs}\n{TEND}")
     put(PLAN, SSTART, SEND, f"{SSTART}\n{shift_section(S or {})}\n{SEND}")

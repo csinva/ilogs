@@ -7,7 +7,7 @@ from pathlib import Path
 import torch, triton
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine_intv3 as E  # noqa: E402
+from ilogs.engine import intv3 as E  # noqa: E402
 
 RING, SLOTS = 320, 256
 nl = len(E.IntV3(sys.argv[1], "cuda").layers)

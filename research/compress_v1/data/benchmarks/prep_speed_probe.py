@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 os.environ.setdefault("BAND_VERSION", "ilogs-gpu-v19.6")
 import band_probe as BP  # noqa: E402  (reads SET MB from argv)
-from ilogs import gb_archive, gb_fields  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import fields as gb_fields  # noqa: E402
 
 
 def digest(S):
@@ -36,7 +37,7 @@ def main():
     kw = {k: v for k, v in BP.AR.items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "m_far", "m_near", "marker", "vmask")}
     prof = os.environ.get("PROFILE")
     if prof == "fields":
-        from ilogs import hoist as H
+        from ilogs.archive import hoist as H
         ht = [H.hoist(x, c.hoist)[0] for x in texts]
         pr = cProfile.Profile(); t = time.time(); pr.enable()
         gb_fields.extract(ht, tuple(kw["fields"]))

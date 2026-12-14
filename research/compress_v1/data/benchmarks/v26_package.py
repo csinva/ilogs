@@ -75,10 +75,10 @@ def main():
             sh(PY, "data/benchmarks/splice_damage.py", "--model", k8, "--name", f"{TAG}_s5000_k8", "--marker", "B", "--S", "4096", "--out", str(OUT))
         sh(PY, "data/benchmarks/v26_probe.py", "table")
     if "build" in steps:
-        assert sh(PY, "-m", "ilogs.intv3_ref", "build", "--src", k8, "--out", str(INT), "--vocab", "151669", "--input-rows", "151669",
+        assert sh(PY, "-m", "ilogs.engine.intv3_ref", "build", "--src", k8, "--out", str(INT), "--vocab", "151669", "--input-rows", "151669",
                   "--note", f"{TAG}: v24w + 5K-step heal on windows {WINDOWS} (mix_s10, data/benchmarks/v26_probe.py) (trained with K4 QAT on stored 3, 10; packaged with K8 keys everywhere)") == 0
     if "vector" in steps:
-        assert sh(PY, "-m", "ilogs.intv3_ref", "vector", "--model", str(INT / "model.safetensors"), "--out", str(VEC), "--devices", "cpu", "cuda") == 0
+        assert sh(PY, "-m", "ilogs.engine.intv3_ref", "vector", "--model", str(INT / "model.safetensors"), "--out", str(VEC), "--devices", "cpu", "cuda") == 0
         v = json.loads(VEC.read_text())
         from safetensors import safe_open
         with safe_open(str(INT / "model.safetensors"), "pt") as f:
@@ -88,7 +88,7 @@ def main():
         v["windows"] = WINDOWS
         v["k4_note"] = ("K8 keys everywhere (no k4_layers in the meta; the heal's K4 QAT on 3, 10 is not shipped: K4 keys measured 7.2% slower "
                         "in the engine); wrap (8,192 tokens) wraps every ring (64 / 128 / 1,024 / 2,048 + 4 sinks) several times")
-        v["spec_sha256"] = {p: fsha(ROOT / p) for p in ("ilogs/intv3_ref.py", "research/compress_v1/ilogs_research/finetune/intv4_k4_draft.py", "ilogs/intv2_ref.py", "ilogs/engine_intv3.py")}
+        v["spec_sha256"] = {p: fsha(ROOT / p) for p in ("ilogs/engine/intv3_ref.py", "research/compress_v1/ilogs_research/finetune/intv4_k4_draft.py", "ilogs/engine/intv2_ref.py", "ilogs/engine/intv3.py")}
         v["git_head"] = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         v["rows_T"] = {k: len(v[k]["tokens"][0]) for k in ("short", "long", "wrap") if k in v}
         VEC.write_text(json.dumps(v, indent=1))

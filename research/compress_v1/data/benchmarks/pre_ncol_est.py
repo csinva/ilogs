@@ -1,4 +1,4 @@
-"""Preprocessing round 4: CPU estimate of the numeric-column side stream (ilogs/gb_numcol.py, kind "ncol") on a pre_score.py
+"""Preprocessing round 4: CPU estimate of the numeric-column side stream (ilogs/archive/numcol.py, kind "ncol") on a pre_score.py
 capture of v19, per MIN_SIG: the real side payload (gb_numcol.extract on the captured transformed texts) against the model
 bits, events and simulated steps of the residual events inside the numbers it takes (pre_numest.spans), plus one placeholder
 event per number (hit, 0.3 bits, 1/8 step, when the previous number of the same column was taken too; else a miss, 3 bits).
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import pre_numest as N  # noqa: E402
 import pre_profile as PP  # noqa: E402
-from ilogs import gb_numcol  # noqa: E402
+from ilogs.archive import numcol as gb_numcol  # noqa: E402
 
 SIGS = [int(s) for s in os.environ.get("SIGS", "8,10,12,14").split(",")]
 

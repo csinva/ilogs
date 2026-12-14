@@ -1,6 +1,6 @@
 """Attention-sink ablation (StreamingLLM, arXiv 2309.17453) for the ilogs codec on long inputs.
 
-When the context window fills, the codec rebuilds it from the last keep - 1 tokens (ilogs/prefill.py). With sink=S it keeps
+When the context window fills, the codec rebuilds it from the last keep - 1 tokens (ilogs/cpu/prefill.py). With sink=S it keeps
 the first S fed tokens (start token and the beginning of the session) plus the last keep - 1 - S. This script compresses
 PairLogsLong (data/benchmarks/datasets.py: the two longest PairLogs sessions of each of OpenCode, Claude Code and Codex) cut to
 the first 100 KB and 1 MB, with SmolLM2-135M on CPU (fp32, parallel_zip: one forward per context window), for one

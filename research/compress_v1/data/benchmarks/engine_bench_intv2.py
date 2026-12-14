@@ -1,4 +1,4 @@
-"""engine_bench.py with ilogs-int-v2 (ilogs/engine_intv2_coder.py; v11 candidate): EngineCoder builds IntV2Engine on the
+"""engine_bench.py with ilogs-int-v2 (ilogs/engine/intv2_coder.py; v11 candidate): EngineCoder builds IntV2Engine on the
 integer checkpoint ILOGS_INTV2 (default /data20/chandan.singh/models/ilogs-int-v2-e4/model.safetensors) and codes with the
 int-v2 CDF; --model gives the float checkpoint directory whose config.json (windows) and tokenizer the coder reads (the
 int-v2 model must come from it). The archive config gains "int": "v2" (other bytes). Same arguments as engine_bench.py."""
@@ -7,8 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import ilogs.engine_coder as EC  # noqa: E402
-from ilogs import engine_intv2_coder as IC  # noqa: E402
+import ilogs.engine.coder as EC  # noqa: E402
+from ilogs.engine import intv2_coder as IC  # noqa: E402
 
 INT = os.environ.get("ILOGS_INTV2", "/data20/chandan.singh/models/ilogs-int-v2-e4/model.safetensors")
 

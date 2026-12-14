@@ -1,5 +1,5 @@
 """Secs. 8-9 of the history (Sec. H) of reports/01b_plan.html: ilogs-gpu-v6 and v7 (fine-tuned, pruned models with v5's coder) and the
-coder without vLLM (ilogs/engine.py, ilogs/engine_coder.py; v8 work), rendered by research/compress_v1/ilogs_research/report_01b.py.
+coder without vLLM (ilogs/engine/qwen3.py, ilogs/engine/coder.py; v8 work), rendered by research/compress_v1/ilogs_research/report_01b.py.
 
 Reads data/benchmarks/results/{v6_full, v7_lm002, v8_engine, v8_full}. Every function returns HTML; tables and figures take
 their number as argument.
@@ -174,7 +174,7 @@ def tab_check(n_tab):
             "<th colspan=3>ms per decode step (1 row per segment)</th><th colspan=2>ms per verify step (8 rows)</th></tr><tr>"
             "<th>170 &times; 256</th><th>170 &times; 1,024</th><th>64 &times; 4,096</th><th>170 &times; 1,024</th><th>64 &times; 4,096</th></tr></thead>")
     return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> Exactness and step time of the engine '
-            '(<code>ilogs/engine.py</code>, ilogs-lm-0.02, bf16 weights) by <code>data/benchmarks/engine_check.py</code> on one H100. '
+            '(<code>ilogs/engine/qwen3.py</code>, ilogs-lm-0.02, bf16 weights) by <code>data/benchmarks/engine_check.py</code> on one H100. '
             'Rows differing: logits rows of 4 segments of 600 tokens computed one token per call (decode) and 1 to 8 tokens per '
             'call (verify, random), each compared bit for bit with the same rows computed in one forward (zip); 0 means zip and '
             'unzip see the same logits. NLL: nats per token on the first segment (transformers in bf16: 2.3218). Step: one '
@@ -190,7 +190,7 @@ def tab_gemm(n_tab):
     f = os.path.join(RES, "v8_engine", "gemm_chunk_check.json")
     if not os.path.exists(f):
         return ""
-    from ilogs.engine import gemm_plan
+    from ilogs.engine.qwen3 import gemm_plan
     R = {(r["N"], r["K"], r["M"]): r for r in json.load(open(f))}
     Ms = (64, 256, 1024, 2048)
     body = []
@@ -413,8 +413,8 @@ vLLM scheduler is about 42% of unzip host time with the small model, which is wh
 {tab_v7sub(t['sub7'])}</details>
 
 <h2 id=sec-9>9. ilogs-gpu-v8: a coder without vLLM</h2>
-<p>With the smaller models, vLLM&rsquo;s host work, not the GPU, sets the unzip time. <code>ilogs/engine.py</code> runs
-ilogs-lm-0.02 (Qwen3 layout) with its own Triton kernels and <code>ilogs/engine_coder.py</code> drives zip and unzip with
+<p>With the smaller models, vLLM&rsquo;s host work, not the GPU, sets the unzip time. <code>ilogs/engine/qwen3.py</code> runs
+ilogs-lm-0.02 (Qwen3 layout) with its own Triton kernels and <code>ilogs/engine/coder.py</code> drives zip and unzip with
 v5&rsquo;s coder kernels (fused CDF, GPU range decoder, GPU n-gram drafter). <b>ilogs-gpu-v8</b> (<code>research/compress_v1/ilogs_research/versions.py</code>) is this engine with v7&rsquo;s model and coder settings, FP8 KV cache, fused kernels and split-K GEMMs; hyperparameters: segment length, drafts per step (0, 2 or 3; speed only) and <code>eq-rounds</code> (0.5 by default, as in v6 and v7).</p>
 <ul>
 <li><b>Exact by construction:</b> every GEMM has a fixed tile configuration per weight shape, and attention works on tiles of

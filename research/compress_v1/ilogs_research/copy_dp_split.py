@@ -15,7 +15,7 @@ from numba import njit, prange
 
 PAR = os.environ.get("ILOGS_DP_PAR", "0") == "1"  # the priced DP over blocks in parallel (priced_par; same rows and costs)
 
-from ilogs.copy_dp import BLOCK, WINDOW, MENU, _seed, _exact_length, _remember, _edge
+from ilogs.archive.copy_dp import BLOCK, WINDOW, MENU, _seed, _exact_length, _remember, _edge
 
 
 @njit(cache=True, nogil=True)

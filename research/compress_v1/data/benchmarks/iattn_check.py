@@ -1,4 +1,4 @@
-"""Integer attention of ilogs-int-v2 (ilogs/engine_int_attn.py): exact against an int64 reference, the same integers for zip
+"""Integer attention of ilogs-int-v2 (ilogs/engine/int_attn.py): exact against an int64 reference, the same integers for zip
 tiles and one-row unzip tiles, global and windowed (W 1,024 + 4 sinks) layers, and its unzip step time against the engine's
 FP8 _attn2 at the same shapes (8 KV heads, G = 2). Synthetic int8 K/V and int16 q, an exp table of 12-bit values with step
 2^SH. Writes data/benchmarks/results/v11_int/iattn_check.json."""
@@ -7,8 +7,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine import BN_ATT, _attn2  # noqa: E402
-from ilogs.engine_int_attn import iattn, iattn_ref  # noqa: E402
+from ilogs.engine.qwen3 import BN_ATT, _attn2  # noqa: E402
+from ilogs.engine.int_attn import iattn, iattn_ref  # noqa: E402
 
 D, NH, NKV = 128, 16, 8
 G = NH // NKV

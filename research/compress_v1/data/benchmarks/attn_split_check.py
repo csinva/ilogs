@@ -1,4 +1,4 @@
-"""Split-K attention for global layers (ilogs/engine.py _attn2s + _attn_comb, Qwen3Engine attn_split): exact and faster?
+"""Split-K attention for global layers (ilogs/engine/qwen3.py _attn2s + _attn_comb, Qwen3Engine attn_split): exact and faster?
 
 Unzip tiles of QPT (8) positions or of 16 / G (16 attention rows, the same MMA class as zip tiles of at most 32 rows).
 Synthetic FP8 K/V caches [slots, L, KV heads, 128] and bf16 queries (16 query heads, G = 16 / KV heads), every slot with
@@ -17,7 +17,7 @@ import triton
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine import BN_ATT, QPT, QZIP, _attn2, _attn2s, _attn_comb  # noqa: E402
+from ilogs.engine.qwen3 import BN_ATT, QPT, QZIP, _attn2, _attn2s, _attn_comb  # noqa: E402
 
 D, NH = 128, 16
 

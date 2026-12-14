@@ -1,4 +1,4 @@
-"""A/B of the fused gated step (ilogs/gate_fused.py, ILOGS_FUSE_GATE) on one GPU, interleaved in one process: zips SET's first
+"""A/B of the fused gated step (ilogs/engine/gate_fused.py, ILOGS_FUSE_GATE) on one GPU, interleaved in one process: zips SET's first
 MB megabytes once as a GB archive (GB_VERSION's mask / vpack / marker, no gains: arm 64/192/mk/g0), then unzips it PAIRS times
 as torch step (A) then fused step (B), each from a cold gate calibration (as a fresh process). Every unzip appends one row to
 data/benchmarks/results/v15_gb/bench.jsonl (gb_archive_bench's fields; arm "gb64/192/marker/nogains [fusegate0|1<GB_TAG>]")
@@ -12,10 +12,10 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
-import ilogs.gate_fused  # noqa: E402,F401  (loaded at start: the arms run the code of the job's start)
+from ilogs.engine.coder import EngineCoder  # noqa: E402
+import ilogs.engine.gate_fused  # noqa: E402,F401  (loaded at start: the arms run the code of the job's start)
 
 gset, mb = sys.argv[1], float(sys.argv[2])
 PAIRS = int(sys.argv[3]) if len(sys.argv) > 3 else 2

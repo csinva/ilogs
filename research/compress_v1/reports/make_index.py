@@ -8,7 +8,7 @@ import glob, html, os, re, subprocess, time
 
 REP = os.path.dirname(os.path.abspath(__file__))
 CARDS = {
-    "00_blog_post.html": "The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every "
+    "../index.html": "The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every "
         "change ilogs made to it, with the measured effect of each on size and zip / unzip time.",
     "01_runs.html": "Figures: compression ratio against zip and unzip time per GB for every ilogs version, the classical "
         "compressors, the original gptzip loop and a plain vLLM coder (tables in report 01b).",
@@ -49,22 +49,11 @@ def card(path):
             f'  <div class="f">{os.path.relpath(path, os.path.dirname(REP))}</div>\n  {d}\n  {h}\n</a>\n')
 
 
-FRONT = "00_blog_post.html"  # served at the folder above (research/compress_v1/index.html = csinva.io/ilogs/research/compress_v1/)
-
-
-def front_page(html):
-    """the blog post as the research folder's index.html: relative links and sources rebased into reports/ (in-page
-    #anchors, absolute URLs and JS template links stay), so the short URL shows the post itself rather than redirecting"""
-    keep = ("#", "http:", "https:", "mailto:", "data:", "/", "${")
-    html = re.sub(r'(\b(?:href|src)=")([^"]*)"', lambda m: m.group(0) if m.group(2).startswith(keep) or not m.group(2)
-                  else f'{m.group(1)}reports/{m.group(2)}"', html)
-    note = (f'<link rel="canonical" href="reports/{FRONT}">\n'
-            f'<!-- Copy of reports/{FRONT} written by reports/make_index.py; edit reports/00_blog_post.md, not this file. -->\n')
-    return html.replace("</head>", note + "</head>", 1)
+FRONT = os.path.normpath(os.path.join(REP, "..", "index.html"))  # the blog post (ilogs_research/report_00.py), the folder's own page
 
 
 def main():
-    reps = sorted(glob.glob(os.path.join(REP, "[0-9]*.html")), reverse=True)
+    reps = sorted(glob.glob(os.path.join(REP, "[0-9]*.html")), reverse=True) + ([FRONT] if os.path.exists(FRONT) else [])
     series = {d: sorted(glob.glob(os.path.join(REP, d, "[0-9]*.html")), reverse=True) for d in SERIES}
     extra = "".join(f"<h2>{SERIES[d]}</h2>\n" + "".join(card(p) for p in ps) for d, ps in series.items() if ps)
     now = subprocess.run(["date", "+%Y-%m-%d %H:%M"], capture_output=True, text=True,
@@ -80,10 +69,6 @@ def main():
 """
     open(os.path.join(REP, "index.html"), "w").write(page)
     print("wrote", os.path.join(REP, "index.html"), len(reps) + sum(map(len, series.values())), "reports")
-    front = os.path.join(REP, FRONT)
-    if os.path.exists(front):
-        open(os.path.join(REP, "..", "index.html"), "w").write(front_page(open(front, encoding="utf-8").read()))
-        print("wrote", os.path.normpath(os.path.join(REP, "..", "index.html")), "(the blog post at the folder URL)")
 
 
 if __name__ == "__main__":

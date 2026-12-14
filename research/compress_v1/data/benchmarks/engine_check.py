@@ -47,7 +47,7 @@ def main():
     ap.add_argument("--zip-qt", type=int, default=0, help="positions per attention tile in the zip layout a) (0: the engine's qzip)")
     ap.add_argument("--attn-split", type=int, default=0, help="split-K attention of global layers over chunks of this many keys")
     a = ap.parse_args()
-    from ilogs.engine import Qwen3Engine, tiles_for, QPT
+    from ilogs.engine.qwen3 import Qwen3Engine, tiles_for, QPT
     from ilogs_research.minify import minify_exact
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(a.model)

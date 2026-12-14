@@ -1,6 +1,6 @@
 """Why v8 zips long segments slower than vLLM, and whether larger attention tiles keep each row's bits (report 01b Sec. 10).
 
-A) ilogs.engine._attn with tiles of QT = 8 (v8), 16, 32, 64 query positions (x G = 2 query heads per KV head) on the same
+A) ilogs.engine.qwen3._attn with tiles of QT = 8 (v8), 16, 32, 64 query positions (x G = 2 query heads per KV head) on the same
    random FP8 cache and queries, one 8,192-token segment per slot: rows that differ from QT = 8 bit for bit, and kernel time
    (CUDA events, median of 10) for one layer.
 B) The whole zip forward of ilogs-lm-0.02 (v8 settings: FP8 KV, fused, split GEMMs) on the same number of rows cut into
@@ -41,7 +41,7 @@ def main():
     ap.add_argument("--n", type=int, default=8192)
     ap.add_argument("--segs", type=int, default=8)
     a = ap.parse_args()
-    from ilogs import engine as E
+    from ilogs.engine import qwen3 as E
     res = dict(model=Path(a.model).name, n=a.n, segs=a.segs, attn=[], zip=[])
     eng = E.Qwen3Engine(a.model, slots=a.segs + 1, max_len=a.n + 16, kv_dtype=torch.float8_e4m3fn, fuse=True, split_gemm=True)
     g = torch.Generator(device="cuda").manual_seed(0)

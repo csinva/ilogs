@@ -25,11 +25,16 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GHP  # noqa: E402
-from ilogs import gb_archive as GA, pairs as P, dedup as D, gpu_range, unzip_stream as US, cpu_par as CP  # noqa: E402
+from ilogs.archive import gb as GA
+from ilogs.archive import pairs as P
+from ilogs.archive import dedup as D
+from ilogs.engine import gpu_range
+from ilogs.archive import unzip_stream as US
+from ilogs.archive import cpu_par as CP  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import gb_fields as F  # noqa: E402
-from ilogs import copy_dp as CDP  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.archive import fields as F  # noqa: E402
+from ilogs.archive import copy_dp as CDP  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v18.5-short-window-model")
 V = versions.VERSIONS[VER]
@@ -56,7 +61,7 @@ def wrap(obj, attr, name):
 
 
 def install():
-    from ilogs import cpu_draft as CD
+    from ilogs.engine import cpu_draft as CD
     for obj, attr, name in [
         (GA, "tune_gains", "gains"), (GA, "parse", "parse"), (GA, "encode_np", "tokenize"), (CP, "pmap", "pmap(hoist)"),
         (CP, "in_child", "fields(child)"), (P, "zip_side", "pairs"), (D, "encode_copies_cols", "copies_enc"),
@@ -103,7 +108,7 @@ def install_forward(c):
     eng.forward = forward
     # the bounds of a zip call end with bounds_rows_block chunks: mark the end of each call's GPU work at its next forward
     # (or the final D2H); simpler: an event after every bounds_rows_block
-    from ilogs import vllm_coder as vc
+    from ilogs.engine import vllm_coder as vc
     br = vc.bounds_rows_block
 
     def brb(*a, **k):

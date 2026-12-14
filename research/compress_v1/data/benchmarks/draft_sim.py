@@ -4,7 +4,7 @@ A draft is accepted when it equals the next token of the input, so acceptance de
 replays unzip's order: the input's minified tokens cut into segments, every segment advancing one token per step, and at
 each step every segment drafts up to D tokens from the tokens decoded so far by all segments. Accepted = the length of the
 draft's prefix equal to the true continuation. Drafters:
-  recent   the engine's rule (ilogs/gpu_draft.py, vllm_coder._NgramDrafter): orders 32, 16, 8, 4, 2, 1, longest first;
+  recent   the engine's rule (ilogs/engine/gpu_draft.py, vllm_coder._NgramDrafter): orders 32, 16, 8, 4, 2, 1, longest first;
            the window's most recent earlier occurrence; draft = the D tokens that followed it;
   chain    as recent, but each drafted token is looked up again with the drafted tokens appended (re-match per token);
   vote     per order, the continuation token seen most often after the window (ties: most recent); chained per token;

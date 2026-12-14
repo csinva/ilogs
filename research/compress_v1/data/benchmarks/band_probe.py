@@ -22,9 +22,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GH  # noqa: E402
-from ilogs import gb_archive, dedup as dedup_mod  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import dedup as dedup_mod  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 gset, MB = sys.argv[1], float(sys.argv[2])
 VER = os.environ.get("BAND_VERSION", "ilogs-gpu-v19.5")

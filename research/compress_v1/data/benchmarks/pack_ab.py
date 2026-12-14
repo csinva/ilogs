@@ -20,9 +20,12 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT)); sys.path.insert(2, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GH  # noqa: E402
-from ilogs import gb_archive, copy_dp, pairs as P, engine_coder  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import copy_dp
+from ilogs.archive import pairs as P
+from ilogs.engine import coder as engine_coder  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 MB = float(sys.argv[1]); SETS = sys.argv[2:]
 ARMS = os.environ.get("PACK_ARMS", "greedy2,zipgraph,dp,dpc").split(",")  # after the greedy reference; "zipsort" = ILOGS_ZIP_SORT A/B

@@ -1,4 +1,4 @@
-"""Step-level exactness of the fused gated step (ilogs/gate_fused.py) against the torch step (engine_coder._graph_gate): zips SET's
+"""Step-level exactness of the fused gated step (ilogs/engine/gate_fused.py) against the torch step (engine_coder._graph_gate): zips SET's
 first MB megabytes as a GB archive (GB_VERSION's mask / vpack / marker, no gains) and unzips it with both step functions built
 for every row bucket; at every EVERY-th replay it snapshots the whole mutable state (slot state, range decoders and their
 token log without its dump slot, drafter tables, gate calibration, marker pointers, index counts), runs the torch step twice (A, A') and the fused
@@ -12,9 +12,9 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import engine_coder as E  # noqa: E402
+from ilogs.engine import coder as E  # noqa: E402
 
 gset, mb = sys.argv[1], float(sys.argv[2])
 EVERY = int(sys.argv[3]) if len(sys.argv) > 3 else 97

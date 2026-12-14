@@ -18,10 +18,10 @@ import triton
 import triton.language as tl
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(1, str(ROOT / "data/benchmarks"))
-import ilogs.engine_int_attn as IA  # noqa: E402
-import ilogs.engine_intv3 as E3  # noqa: E402
-from ilogs.engine_int import _igemm_rq, igemm_rq  # noqa: E402
-from ilogs.engine import ring_sizes  # noqa: E402
+import ilogs.engine.int_attn as IA  # noqa: E402
+import ilogs.engine.intv3 as E3  # noqa: E402
+from ilogs.engine.int_kernels import _igemm_rq, igemm_rq  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
 from iattn_check import timed  # noqa: E402
 
 INT = sys.argv[1] if len(sys.argv) > 1 else "/data20/chandan.singh/models/ilogs-int-v3-pair_v26p4096/model.safetensors"

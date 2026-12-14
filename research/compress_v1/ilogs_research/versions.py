@@ -49,7 +49,7 @@ VERSIONS = {
                                     runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
                          minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
     # ilogs-gpu-v4 plus (report 01b): hoist (JSON lines text: long string values move after the structure, decoded, so
-    # escapes are not coded; ilogs/hoist.py, T = 64 characters; other text is unchanged), columnar copies (gap, distance
+    # escapes are not coded; ilogs/archive/hoist.py, T = 64 characters; other text is unchanged), columnar copies (gap, distance
     # and length streams coded apart) and frame2 (lighter segment framing), and spec_chunk (vLLM's rejection sampler
     # keeps a speculative step's logits in one chunk, so the coder runs once per step; same bytes, needs gpu memory
     # 0.85 for the extra logits copy). No change to the model.
@@ -88,9 +88,9 @@ VERSIONS = {
                                     gpu_memory_utilization=0.85,
                                     runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
                          minify=True, bench_tag="ilogs-lm-0.02@fp8", bench_segment=8192),
-    # ilogs-gpu-v7's model and coder settings without vLLM (report 01b Sec. 9): ilogs/engine.py runs ilogs-lm-0.02 with its
+    # ilogs-gpu-v7's model and coder settings without vLLM (report 01b Sec. 9): ilogs/engine/qwen3.py runs ilogs-lm-0.02 with its
     # own Triton kernels (bf16 weights, fixed tiles, so zip, plain unzip and speculative verify compute the same bits), an
-    # FP8 KV cache, fused norms and split-K GEMMs, and ilogs/engine_coder.py runs each unzip step as one CUDA graph. Full
+    # FP8 KV cache, fused norms and split-K GEMMs, and ilogs/engine/coder.py runs each unzip step as one CUDA graph. Full
     # 1 MB benchmark against v7 in the same jobs (results/v8_full): the same ratio within 0.1%, unzip 1.58x to 2.24x faster
     # without speculation and up to 2.9x with spec3 + n3 0.5; zip 0.63x to 1.17x as fast (slower at long segments); about
     # 2 s to start instead of vLLM's 40 s. Not the bytes of v7 (FP8 KV cache, bf16 weights). Hyperparameters: segment (at
@@ -130,7 +130,7 @@ VERSIONS = {
                                      kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=32768),
     # ilogs-gpu-v12 (2026-12-08): the integer version. ilogs-int-v2-l20h = ilogs-lm-0.04h healed 5,000 more steps with
-    # integer QAT (int8 K/V on a static grid, int8 GEMM inputs, q as int16) and converted by ilogs/intv2_ref.py to
+    # integer QAT (int8 K/V on a static grid, int8 GEMM inputs, q as int16) and converted by ilogs/engine/intv2_ref.py to
     # the ilogs-int-v2 format: every operation of the model and of the CDF is integer arithmetic, so the coded bits are the
     # same on any device. Run by the CUDA int-v2 engine (ilogs/engine_intv2*.py, EngineCoder int_model=); config.json and
     # the tokenizer come from ilogs-lm-0.04h. Against v11 in the same job (results/v12_int, 1 MB parts at 8,192): ratio
@@ -171,7 +171,7 @@ VERSIONS = {
                                        int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",
                                        zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                             minify=True, bench_tag="merged@eng", bench_segment=32768),
-    # v15: v14.1's model and coder; inputs of a chunk (up to 1 GB) go into one archive (ilogs/gb_archive.py): copies of 64+
+    # v15: v14.1's model and coder; inputs of a chunk (up to 1 GB) go into one archive (ilogs/archive/gb.py): copies of 64+
     # tokens (192+ within 32K tokens) found over the whole chunk, the residual of each input coded as in v14.1 without its own
     # dedup, copies expanded after decode (no new dependencies). 64 MB: AgentTrove 23.68 -> 26.02, SWE-smith 36.01 -> 44.24
     "ilogs-gpu-v15": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
@@ -559,7 +559,7 @@ VERSIONS = {
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v17.4p-s4k: v17.4-s4k with token pairs (A): pair_p4096 (v24w + 4K-step heal with the shared 4,096-pair dictionary
-    # p4096_a1bg, untied pair rows; int sha 8d1479bc), 4,096-event segments, pairs never across markers (ilogs/pairs.py, flag 64).
+    # p4096_a1bg, untied pair rows; int sha 8d1479bc), 4,096-event segments, pairs never across markers (ilogs/archive/pairs.py, flag 64).
     "ilogs-gpu-v17.4p-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/pair_p4096/merged",
                           coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-pair_p4096/model.safetensors",
@@ -756,7 +756,7 @@ VERSIONS = {
     # tier's extra zip JIT, +3.2 s cold): recommended v19.10 keeps only the 1 MiB tier. Inputs above 16 MiB code exactly as v19.9 (same bytes and
     # code path), so the per-GB curve is v19.9's. Engine start-up trims on by default with it (same bytes): tokenizer + weights
     # sha in threads during the engine load (ILOGS_INIT_PAR), the transformers tokenizer rebuilt from its cached serialization
-    # without importing transformers (ilogs/tok_light.py), captured row buckets reused in small archives (ILOGS_SMALL_REUSE).
+    # without importing transformers (ilogs/tok/light.py), captured row buckets reused in small archives (ILOGS_SMALL_REUSE).
     "ilogs-gpu-v19.10-cand": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
                           coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
@@ -781,7 +781,7 @@ VERSIONS = {
                                        copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
                                        size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))] ),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
-    # v20.0 candidate (2026-12-12, ngram-mix agent) = v19.10 + the exact n-gram draft mixture (ilogs/ngram_mix.py, table 1 fit on
+    # v20.0 candidate (2026-12-12, ngram-mix agent) = v19.10 + the exact n-gram draft mixture (ilogs/engine/ngram_mix.py, table 1 fit on
     # training / held-out text only): archive version byte 7 wrapper; zip and the gated unzip mix each row's own-segment draft
     # into the integer CDF. Being benchmarked per GB at 8K and 4K (bench_segment); not a shipped version until it wins on J.
     "ilogs-gpu-v20.0-cand": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
@@ -794,7 +794,7 @@ VERSIONS = {
                                        copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
                                        size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))], nmix=1),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
-    # v19.11 (2026-12-13, ngram-mix agent; first named v20.0, renamed: v20 is reserved for the pruned-model round) = v19.10 + the exact n-gram draft mixture (ilogs/ngram_mix.py; = v20.0-cand). Each segment
+    # v19.11 (2026-12-13, ngram-mix agent; first named v20.0, renamed: v20 is reserved for the pruned-model round) = v19.10 + the exact n-gram draft mixture (ilogs/engine/ngram_mix.py; = v20.0-cand). Each segment
     # keeps a deterministic draft table over its own coded events (orders 32..1, last occurrence, hash-verified), and zip and the
     # gated unzip mix the draft into the integer CDF, Q' = A - (A L >> 16) + 2j + [j > d] (Bq L >> 16), L from table 1 (fit on
     # held-out / training text only). Archive version byte 7 wraps the archive; without it the bytes equal v19.10 (64 MB shas
@@ -857,8 +857,8 @@ VERSIONS = {
                                        copy_dp_on=False),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v19.4 (2026-12-12) = v19.3 with faster zip CPU prep by default (same archives; preprocessing agent, jobs 2678200/04):
-    # ILOGS_FIELDS_SCAN=nb (numba candidate scan for ts/hex/id fields, ilogs/fields_scan.py), ILOGS_TOK_SEG=1 (tokenize repeated
-    # line segments once, ilogs/tok_seg.py), ILOGS_HOIST_LEAN=1. Prep -1.5 to -1.8 s per 64 MB (about -19%), 256 MB enwik9 zip -4.1 s.
+    # ILOGS_FIELDS_SCAN=nb (numba candidate scan for ts/hex/id fields, ilogs/archive/fields_scan.py), ILOGS_TOK_SEG=1 (tokenize repeated
+    # line segments once, research/compress_v1/ilogs_research/tok_seg.py), ILOGS_HOIST_LEAN=1. Prep -1.5 to -1.8 s per 64 MB (about -19%), 256 MB enwik9 zip -4.1 s.
     "ilogs-gpu-v19.4": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
                           coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
@@ -931,7 +931,7 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2), copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
-    # v18.12 = v18.11 + zip-time copy hints on (ilogs/copy_dp.py, archive option copy_dp_on; gate ILOGS_COPY_DP_GATE 0.05 skips the
+    # v18.12 = v18.11 + zip-time copy hints on (ilogs/archive/copy_dp.py, archive option copy_dp_on; gate ILOGS_COPY_DP_GATE 0.05 skips the
     # DP when few events could gain). A/B 2677671 (v18.8, 4K): PairLogs ratio +2.02%, unzip -2.6%, zip +10.8%; enwik8 skipped (zip +2%);
     # agent +0.84%, syslog +0.10%; 1 GB enwik9 2677766: skipped, zip +2.4%. Same decoder.
     "ilogs-gpu-v18.12-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw2_B/merged",
@@ -1289,18 +1289,18 @@ def build(name, model_path=None):
 # results data/benchmarks/results/type_panel/fin_*.json). Each is ilogs-gpu-v21-cand-w53b-v203 with one archive rule changed (same
 # coder, so the bench switches arms without reloading); names have the candidate's length, so the format-3 header (coder named in
 # full: no registry id) costs the same bytes. tier8m / tier32: the 8K full-vocabulary tier reaches up to 8 / 32 MiB instead of 4 MiB
-# (16K above). wcol-a / wcol-c: table integer columns to a side stream (ilogs/gb_wcol.py), tab / space tables, or also comma.
+# (16K above). wcol-a / wcol-c: table integer columns to a side stream (ilogs/archive/wcol.py), tab / space tables, or also comma.
 _C21 = VERSIONS["ilogs-gpu-v21-cand-w53b-v203"]
 for _n, _mx in (("tier8m", 8 << 20), ("tier32", 32 << 20)):
     VERSIONS[f"ilogs-gpu-v21-fin-arm-{_n}"] = dict(_C21, archive=dict(_C21["archive"], size_tiers=[
         (1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40)), (_mx, dict(segment=8192, vfull_max_tokens=1 << 40))]))
 for _n, _f in (("wcol-a", "wcol"), ("wcol-c", "wcolc")):
     VERSIONS[f"ilogs-gpu-v21-fin-arm-{_n}"] = dict(_C21, archive=dict(_C21["archive"], fields=tuple(_C21["archive"]["fields"]) + (_f,)))
-# b64run: base64 runs whose decoded bytes are incompressible go to a byte side stream (ilogs/gb_b64.py, field option "b64").
+# b64run: base64 runs whose decoded bytes are incompressible go to a byte side stream (ilogs/archive/b64.py, field option "b64").
 VERSIONS["ilogs-gpu-v21-fin-arm-b64run"] = dict(_C21, archive=dict(_C21["archive"], fields=tuple(_C21["archive"]["fields"]) + ("b64",)))
 # v21-cand-final-eng (2026-12-13, final engineering agent) = ilogs-gpu-v21-cand-w53b-v203 + the last-round levers that passed the
 # DEV gate: base64 runs whose decoded bytes LZMA cannot shrink by 5% leave the text for a byte side stream (field option "b64",
-# ilogs/gb_b64.py; side-blob kind byte 24, decoded by the same gb_fields restore path, so older archives are unchanged and still
+# ilogs/archive/b64.py; side-blob kind byte 24, decoded by the same gb_fields restore path, so older archives are unchanged and still
 # read). Lever sweep on DEV (fin_b64.json): Base64 / binary-ish ratio +1.01%, J -43%; fires on no other DEV file and on no Table 1
 # set. Not adopted: table integer columns (wcol: DEV logs -2.1% ratio) and the 8K tier up to 8 / 32 MiB (CSV ghcn -3.3% ratio).
 # Also nmix_skip_seg 1024 (main's request, from the full v21 curve): segments of <= 1K tokens skip the per-archive mixture probe and

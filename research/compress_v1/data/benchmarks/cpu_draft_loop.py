@@ -1,4 +1,4 @@
-"""CPU drafter health and threshold checks (ilogs/cpu_draft.py, engine_coder._cpu_drafter), one GPU, one process.
+"""CPU drafter health and threshold checks (ilogs/engine/cpu_draft.py, engine_coder._cpu_drafter), one GPU, one process.
 
 loop: N rounds of zip + unzip of a 2 KB input (and a 2 MB one every 10th round) with the version's coder and archive options
       (as ilogs.api does); per call: seconds, exact round trip, live child processes, /dev/shm segments of this user. A per-call
@@ -11,9 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 mode, VER = sys.argv[1], sys.argv[2]
 NARG = int(sys.argv[3]) if len(sys.argv) > 3 else (50 if mode == "loop" else 2)

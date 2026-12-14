@@ -218,7 +218,7 @@ class ScaleTuner:
         if T.pairs is not None and sinfo.get("pair_events"):  # held-out events -> stream tokens (archive_gains.net_gain_pct scale)
             info.update(heldout_events=info["heldout_tokens"], heldout_tokens=int(round(info["heldout_tokens"] * len(st) / sinfo["pair_events"])))
         if held:
-            from ilogs.gb_archive import _set_gains
+            from ilogs.archive.gb import _set_gains
             torch.cuda.synchronize(); t0 = time.time()
             e = T._engine(S, tmp_dir)
             b0 = T._bits(e, held, S)

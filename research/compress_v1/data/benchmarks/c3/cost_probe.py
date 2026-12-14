@@ -38,12 +38,13 @@ if A.win_cap:  # same weights, every window > cap capped (an unhealed speed prob
     cfg0 = json.load(open(os.path.join(A.model_dir, "config.json")))
     os.environ["ILOGS_WIN_LIST"] = ",".join(str(min(int(w), A.win_cap) if int(w) else A.win_cap) for w in cfg0["ilogs_windows"])
 
-from ilogs import engine_intv2_coder as IC, vllm_coder as vc  # noqa: E402
-from ilogs import engine_intv3 as E3  # noqa: E402
-from ilogs.engine_intv3 import IntV3Engine  # noqa: E402
-from ilogs.engine import tiles_for  # noqa: E402
-from ilogs.engine_int import igemm_rq  # noqa: E402
-from ilogs.engine_intv2_fused import _norm8  # noqa: E402
+from ilogs.engine import intv2_coder as IC
+from ilogs.engine import vllm_coder as vc  # noqa: E402
+from ilogs.engine import intv3 as E3  # noqa: E402
+from ilogs.engine.intv3 import IntV3Engine  # noqa: E402
+from ilogs.engine.qwen3 import tiles_for  # noqa: E402
+from ilogs.engine.int_kernels import igemm_rq  # noqa: E402
+from ilogs.engine.intv2_fused import _norm8  # noqa: E402
 
 SEG, SPEC = 4096, 7
 S = A.slots

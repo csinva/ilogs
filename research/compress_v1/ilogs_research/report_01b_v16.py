@@ -34,7 +34,7 @@ def tab_probe(n):
                      f"<td>{a['unzip_s']:.1f}</td><td>{b['unzip_s']:.1f} {_dd(b['unzip_s'], a['unzip_s'], higher=False)}</td><td>{ok}</td></tr>")
     if not rows:
         return ""
-    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> The int-v3 engine for v14 (ilogs/engine_intv3.py) end to end against v13, '
+    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> The int-v3 engine for v14 (ilogs/engine/intv3.py) end to end against v13, '
             'with v13&rsquo;s coder settings, on one H100 in the same job (1 MB benchmark parts, minified; ratio = input / output '
             'bytes; zip and unzip in seconds, model load excluded, one run). The model is the provisional int-v3 probe: v12 remapped to '
             'the pruned vocabulary with an int8 head, static int8 inputs of the norms and attention output and int8 q, with no heal, '
@@ -97,7 +97,7 @@ def section(n0, plan_html=""):
     """HTML of Sec. 10.5; tables n0 .. n0 + 5."""
     tp, tg, t14, ten, tdm, tar = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5
     return f"""<h3 id=sec-10-5>10.5 The v14 engine, and a plan for v16: a header per GB</h3>
-<p><b>The int-v3 engine.</b> v14&rsquo;s integer format (int-v3) runs on a new CUDA engine (ilogs/engine_intv3.py): the LM head is
+<p><b>The int-v3 engine.</b> v14&rsquo;s integer format (int-v3) runs on a new CUDA engine (ilogs/engine/intv3.py): the LM head is
 one int8 dot (1.15 ms per 2,048 rows against 4.0 ms for v13&rsquo;s int16 head), norms and attention outputs use static
 power-of-two scales, and q is int8 per row so attention scores are one int8 dot. With the provisional (unhealed) model it zips
 14-19% faster than v13 at the same coder settings, with exact round trips (<a href="#tab-{tp}">Table {tp}</a>); its ratio is
@@ -329,7 +329,7 @@ the MacBook session measured host time at under 2% of a step.</p>"""
 
 
 ARCHIVE = """<p><b>ilogs-gpu-v15: one archive per chunk.</b> v15 keeps v14.1&rsquo;s model and coder and puts the inputs of a chunk (up to
-1 GB) into one archive (ilogs/gb_archive.py): one dedup parse over the chunk&rsquo;s whole token stream finds copies of 64 or more
+1 GB) into one archive (ilogs/archive/gb.py): one dedup parse over the chunk&rsquo;s whole token stream finds copies of 64 or more
 tokens from anywhere earlier in the chunk (192 or more within 32K tokens, where the model predicts repeats well), the rest of each
 input is coded as in v14.1 without its own dedup, and the decoder expands the copies after all inputs are decoded, so no input waits
 on another. The header holds the copy list (LZMA columns, about 4% of the output). On 64 MB it improves the ratio by 10% on

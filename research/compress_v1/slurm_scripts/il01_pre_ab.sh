@@ -1,6 +1,6 @@
 #!/bin/bash
 # Preprocessing round 4 A/B (2026-12-12): ilogs-gpu-v19 at 16K segments, 64 MB per set, 48/128/mk, same job, one GPU.
-# Arms: base (v19 fields auto+lnum2), ncol14 (+ numeric-column side stream, ilogs/gb_numcol.py, MIN_SIG 14), ncol10 (MIN_SIG 10).
+# Arms: base (v19 fields auto+lnum2), ncol14 (+ numeric-column side stream, ilogs/archive/numcol.py, MIN_SIG 14), ncol10 (MIN_SIG 10).
 # Usage: SNAP=<clean HEAD snapshot> sbatch ... slurm_scripts/il01_pre_ab.sh   (results land in $SNAP/data/benchmarks/results/v15_gb/bench.jsonl)
 set -x
 cd "$SNAP"

@@ -221,7 +221,7 @@ def stream_of_texts(tok, texts, S=8192, m_far=64, m_near=192, sources=None):
     sources (one label per text) adds info["src"] (label index of every stream token) and info["names"]."""
     from ilogs_research.finetune.prepare_zip import zip_tokens
     from ilogs_research.finetune.splice import MARKER
-    from ilogs.gb_archive import parse
+    from ilogs.archive.gb import parse
     toks = [np.asarray(zip_tokens(tok, t, S, 0, 0)[0], np.int64) for t in texts]
     G = np.concatenate(toks) if toks else np.zeros(0, np.int64)
     keep, _ = parse(G.astype(np.int32), S, m_far, m_near)
@@ -270,10 +270,10 @@ def pair_option(meta):
 
 
 def pair_segments(st, S, opt, meta, starts=None):
-    """Residual stream with markers -> (segments of events, pairs int32 [N, 2]) as the archive packs it (ilogs/pairs.py,
+    """Residual stream with markers -> (segments of events, pairs int32 [N, 2]) as the archive packs it (ilogs/archive/pairs.py,
     canonical rule): regions start at the texts' starts (and, seg "tokens", at every S-token cut); dictionary: the int file's
     ("model"), a shared pairs.npy (path) or the stream's own top n ("archive")."""
-    from ilogs import pairs as P
+    from ilogs.archive import pairs as P
     st = np.asarray(st, np.int64)
     n = int(opt.get("n", 4096))
     cuts = [np.zeros(1, np.int64)] + ([np.asarray(starts, np.int64)] if starts is not None else [])
@@ -380,7 +380,7 @@ class Tuner:
 
     def _fast(self, path, S):
         """engine_intv3.IntV3Fast of path (1 slot, S + 8 rows) with self.head_windows applied (none: as before)."""
-        from ilogs.engine_intv3 import IntV3Fast
+        from ilogs.engine.intv3 import IntV3Fast
         m = IntV3Fast(path, 1, S + 8)
         if self.head_windows:
             m.set_head_windows(self.head_windows)
@@ -405,7 +405,7 @@ class Tuner:
         present (packed columns: ids < V in order, then the pairs), as pairs.full_pack; no-op without pairs."""
         if self.pairs is None:
             return
-        from ilogs import pairs as P
+        from ilogs.archive import pairs as P
         P.set_engine(m, self.pairs, self.pair_opt.get("rule", "file"), self.int_path)
         present = np.zeros(m.V, dtype=bool); present[:m._pair_base[0]] = True; present[P.BASE:] = True
         m.set_pack(present)
@@ -445,8 +445,8 @@ class Tuner:
     def _bits(self, m, segs, S):
         """Int-exact bits of residual-stream segments under engine m (each segment its own row from position 0, fed after
         EOS; MARKER positions fed, not coded): -log2((hi - lo) / 2^30) per token, summed per segment in float64."""
-        from ilogs.engine_intv2 import tiles_for
-        from ilogs.intv2_ref import IntV2
+        from ilogs.engine.intv2 import tiles_for
+        from ilogs.engine.intv2_ref import IntV2
         from ilogs_research.finetune.splice import MARKER
         BASE_PAIR = 151936
         self._pair_engine(m)
@@ -504,7 +504,7 @@ class Tuner:
     def heldout_check(self, segs, deltas, S, tmp_dir="/tmp"):
         """The held-out guard: int-exact bits of segs with the base gains and with deltas added in place to the engine's G
         tensors (gb_archive._set_gains, as the archive codes). -> (bits_base, bits_tuned)."""
-        from ilogs.gb_archive import _set_gains
+        from ilogs.archive.gb import _set_gains
         m = self._engine(S, tmp_dir)
         base = self._bits(m, segs, S)
         _set_gains(m, deltas, 1)

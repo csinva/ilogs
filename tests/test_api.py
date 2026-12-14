@@ -14,7 +14,7 @@ from ilogs import api, cli
 @pytest.fixture
 def fake(monkeypatch):
     """the model coder as the identity (UTF-8 bytes of the text), counting calls"""
-    from ilogs import gb_archive
+    from ilogs.archive import gb as gb_archive
     calls = []
     monkeypatch.setattr(api, "_coder", lambda name: (None, {}))
     monkeypatch.setattr(api, "_ids", lambda name: (b"W" * 8, b"T" * 8))
@@ -47,7 +47,7 @@ def test_modes(fake):
 
 def test_xz_pick(fake, monkeypatch):
     """archive option xz_pick: a frame goes to LZMA2 only when that beats the model frame; xz_pick never reaches gb_archive"""
-    from ilogs import gb_archive
+    from ilogs.archive import gb as gb_archive
     seen = []
     monkeypatch.setattr(gb_archive, "compress_archive", lambda c, texts, **o: seen.append(o) or texts[0].encode("utf-8"))
     monkeypatch.setattr(api, "SMALL", 1 << 10)
@@ -210,7 +210,7 @@ def test_coder_mismatch(fake, monkeypatch):
 
 
 def test_verify_catches_engine_fault(fake, monkeypatch):
-    from ilogs import gb_archive
+    from ilogs.archive import gb as gb_archive
     monkeypatch.setattr(gb_archive, "decompress_archive", lambda c, b: [bytes(b).decode("utf-8")[:-1]])
     with pytest.raises(RuntimeError, match="did not decode"):
         ilogs.compress(b"hello world\n" * 10, verify=True)
@@ -269,7 +269,7 @@ def test_progress(fake, monkeypatch, tmp_path):
 
 def test_progress_engine_hook(fake, monkeypatch):
     """a coder with the engine hook: progress inside a frame, never past the frame, hook cleared afterwards"""
-    from ilogs import gb_archive
+    from ilogs.archive import gb as gb_archive
 
     class C:
         progress = None

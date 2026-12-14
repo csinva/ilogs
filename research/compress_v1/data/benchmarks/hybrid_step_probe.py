@@ -8,7 +8,8 @@ import torch
 from torch.profiler import profile, ProfilerActivity
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine as E, vllm_coder as vc  # noqa: E402
+from ilogs.engine import qwen3 as E
+from ilogs.engine import vllm_coder as vc  # noqa: E402
 
 MODELS = {"v9": "/data20/chandan.singh/models/ilogs-lm-0.03", "v10": "/data20/chandan.singh/models/ilogs-lm-0.03h", "v11": "/data20/chandan.singh/models/ilogs-lm-0.04h"}
 U = 130

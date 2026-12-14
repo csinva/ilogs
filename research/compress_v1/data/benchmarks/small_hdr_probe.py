@@ -41,9 +41,9 @@ def texts(name):
 def gpu(sets):
     t0 = time.time()
     import torch
-    from ilogs import gb_archive
+    from ilogs.archive import gb as gb_archive
     from ilogs_research import versions
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.engine.coder import EngineCoder
     V = versions.VERSIONS[VER]
     AR = {k: v for k, v in V["archive"].items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "m_far", "m_near", "marker", "vmask", "vfull_max_tokens", "compact_max_bytes")}
     if os.environ.get("SMALL_VFULL"):  # the archive option vfull_max_tokens (full vocabulary below this many tokens)
@@ -82,9 +82,9 @@ def gpu(sets):
 def parse_archive(blob):
     """{component: bytes} of a fmt-0 v19.7 archive (no gains / scales): every header field and, per input and per segment, the
     framing bytes vs the range-coded payload (with the bits of padding in the last byte)."""
-    from ilogs import gb_archive as GA
-    from ilogs.vllm_coder import _read_varint
-    from ilogs import pairs as P
+    from ilogs.archive import gb as GA
+    from ilogs.engine.vllm_coder import _read_varint
+    from ilogs.archive import pairs as P
     b = blob
     br = {}
     def add(k, n):
@@ -161,7 +161,7 @@ def stub_coder(fp):
     """an EngineCoder without a model (fingerprint from the archive; segment, hoist and frame2 from the version)"""
     from types import SimpleNamespace
     from ilogs_research import versions
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.engine.coder import EngineCoder
     CO = versions.VERSIONS[VER]["coder"]
     c = object.__new__(EngineCoder)
     c.fp, c.segment, c.hoist, c.frame2 = fp, CO["segment"], CO["hoist"], CO["frame2"]
@@ -173,7 +173,9 @@ def recode(sets):
     """CPU: v2 archive -> compact (gb_compact.to_compact) -> the decoder's parse (gb_compact.read) equals the v2 parse:
     counts, coder containers, copies, marker pair counts, vocabulary set, field payloads; sizes and times."""
     import numpy as np
-    from ilogs import gb_archive as GA, gb_compact as GC, pairs as P
+    from ilogs.archive import gb as GA
+    from ilogs.archive import compact as GC
+    from ilogs.archive import pairs as P
     d = SDIR / "fmt0"
     out = {}
     for f in sorted(d.glob("*.ilgb")):

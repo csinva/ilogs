@@ -14,9 +14,10 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive, ngram_mix as NM  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.engine import ngram_mix as NM  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import engine_coder as EC  # noqa: E402
+from ilogs.engine import coder as EC  # noqa: E402
 
 gset, mb = sys.argv[1], float(sys.argv[2])
 VER = sys.argv[3] if len(sys.argv) > 3 else "ilogs-gpu-v19.10"

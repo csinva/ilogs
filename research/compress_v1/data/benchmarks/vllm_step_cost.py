@@ -15,7 +15,7 @@ OUT = ROOT / "data/benchmarks/results/vllm_step_cost"
 
 
 def _processor(mode):
-    """A logits processor shaped like ilogs' unzip processor (ilogs/vllm_coder.py _force_processor) without the coder."""
+    """A logits processor shaped like ilogs' unzip processor (ilogs/engine/vllm_coder.py _force_processor) without the coder."""
     import torch
     from vllm.v1.worker.gpu.sample.logits_processor.interface import LogitsProcessor
 

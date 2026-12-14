@@ -3,7 +3,7 @@ config (default ilogs-gpu-v17.6-s4k: token pairs, fields auto, copies 48/128, ma
 OFF, which only nudges bits) and save everything needed to profile the coder's event stream by content family:
 per-event model bits (log2 of the integer CDF interval; markers excluded), the events (ids >= 151936 are pairs), segment
 lengths in events, the pair dictionary, the global token stream G after hoist + fields (+ the variant's transforms), the
-copy-parse keep mask, and the transformed texts. VARIANTs: "base" (the version's fields) or extra kinds of ilogs/gb_xforms.py
+copy-parse keep mask, and the transformed texts. VARIANTs: "base" (the version's fields) or extra kinds of ilogs/archive/xforms.py
 joined by "+", appended to the version's fields (e.g. "lnum" or "lnum2+jkeys"); a part "hN" sets the hoist threshold to N.
 Writes /data20/chandan.singh/runs/gbhdr2/<SET>_<MB>_<VARIANT>.npz (+ _texts.pkl for base) and appends a JSON line to
 data/benchmarks/results/gb_header2/score.jsonl (ratio, side bytes, residual tokens, events, bits, simulated steps).
@@ -16,9 +16,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-from ilogs import gb_archive, pairs as P  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import pairs as P  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 from gb_fields_probe import load_texts, rounds  # noqa: E402
 
 OUTD = Path("/data20/chandan.singh/runs/gbhdr2"); OUTD.mkdir(parents=True, exist_ok=True)
