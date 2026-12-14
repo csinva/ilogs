@@ -20,6 +20,7 @@ from ilogs import versions, gb_archive  # noqa: E402
 from ilogs.engine_coder import EngineCoder  # noqa: E402
 
 mode, gset, ver, seg, rep = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+API_OPTS = ("xz_pick",)  # archive options only ilogs/api.py reads (api.API_OPTS; the xz pick never fires on a 1 GB model archive)
 ARCH_DIR = Path(os.environ.get("ARCH_DIR", "/data20/chandan.singh/runs/real_gb_v202"))
 OUT = ROOT / "data/benchmarks/results/real_gb_v202"
 ARCH_DIR.mkdir(parents=True, exist_ok=True); OUT.mkdir(parents=True, exist_ok=True)
@@ -44,7 +45,7 @@ if mode == "zip":
     read_s = time.time() - t
     nb = sum(len(s.encode()) for s in x)
     torch.cuda.synchronize(); t = time.time()
-    a = gb_archive.compress_archive(c, x, **V.get("archive", {}))
+    a = gb_archive.compress_archive(c, x, **{k: v for k, v in V.get("archive", {}).items() if k not in API_OPTS})
     torch.cuda.synchronize(); zip_s = time.time() - t
     arch.write_bytes(a)
     total = time.time() - T0

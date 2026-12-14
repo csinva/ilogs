@@ -69,6 +69,12 @@ ZIP_STREAM_EVERY = int(os.environ.get("ILOGS_ZIP_STREAM_EVERY", "32"))
 ZIP_UP32 = os.environ.get("ILOGS_ZIP_UP32", "0") == "1"
 NMIX_CHOICE_THREADS = 4  # v20.3 _zip_nmix_choice: CPU threads deriving and range-coding the mixed bounds (same bytes for any count)
 NMIX_PROBE_BATCHED = 2  # archive option nmix_probe=2 (v21.1): the probe's mixed bounds derived in batches (_NmixBatcher; same bytes)
+# _NmixBatcher starts its encoder child only once the archive has spent this long range-coding mixed bounds in the worker thread
+# (ski rental: rent until the rent paid equals the price of buying). The price is the child's whole cost per archive, measured
+# on H100 (2026-12-14): 1,000 tiny API round trips took 297 ms each with a child started per archive vs 169 ms without, i.e.
+# about 0.13 s per child (fork of the GPU process, copy-on-write faults, exit). The thread encodes about 12 M tokens/s, so the
+# child starts after about 1.5 M tokens of an archive (about 6 MB of text); smaller archives never fork. Same bytes either way.
+NMIX_FORK_AFTER_S = float(os.environ.get("ILOGS_NMIX_FORK_AFTER_S", "0.13"))  # 0: start the child with the first batch (as before)
 
 
 class _NmixBatcher:
@@ -81,11 +87,12 @@ class _NmixBatcher:
     released, segments in parallel on NMIX_CHOICE_THREADS threads), one vectorized mixed_bounds_np and the per-segment range
     coding. zip_rows resets its tables per segment (starts), so its rows equal the per-segment calls', and every other step is
     elementwise: the same mixed bounds, the same code lengths, the same decision and bytes as v20.3.
-    The range coding of the mixed bounds (the native encode_bounds holds the GIL: about 80 ns per token, 1.3 s per 64 MB) runs
-    in one forked child process (_nmix_enc_child, started before the GPU pass): the worker sends each batch's segment lengths
-    and int32 bounds (every bound is <= 2^30) through a pipe and the child returns every segment's (bytes, padding) at the end.
-    Where this process may not fork (procs.can_fork: a daemonic process, ILOGS_NO_FORK=1) the worker range-codes them itself
-    (the same encoder, the same bytes)."""
+    The range coding of the mixed bounds (the native encode_bounds holds the GIL: about 80 ns per token, 1.3 s per 64 MB) moves
+    to one forked child process (_nmix_enc_child) once the worker has spent NMIX_FORK_AFTER_S encoding in this archive: from
+    then on the worker sends each batch's segment lengths and int32 bounds (every bound is <= 2^30) through a pipe and the
+    child returns those segments' (bytes, padding) at the end. Small archives never fork. Where this process may not fork
+    (procs.can_fork: a daemonic process, ILOGS_NO_FORK=1) the worker range-codes everything itself (the same encoder, the
+    same bytes)."""
 
     def __init__(self, coder, segs, segm, lam, Bq, col, enc, enc_m, cpu):
         import threading
@@ -93,19 +100,19 @@ class _NmixBatcher:
             coder, segs, segm, lam, Bq, col, enc, enc_m, cpu
         self.cv = threading.Condition()
         self.q, self.done, self.err, self.nb, self.tail = [], False, None, 0, 0.0
-        self.proc, self.sent, self.fork_s = None, [], 0.0
-        if can_fork():
-            import multiprocessing as mp
-            t = time.time()
-            ctx = mp.get_context("fork")
-            self.conn, cc = ctx.Pipe(duplex=True)
-            self.proc = ctx.Process(target=_nmix_enc_child, args=(cc,), daemon=True)
-            self.proc.start()
-            cc.close()
-            self.fork_s = time.time() - t
-        self.child = self.proc is not None
+        self.proc, self.sent, self.fork_s, self.enc_s, self.child = None, [], 0.0, 0.0, False
         self.th = threading.Thread(target=self._run, daemon=True)
         self.th.start()
+
+    def _start_child(self):
+        import multiprocessing as mp
+        t = time.time()
+        ctx = mp.get_context("fork")
+        self.conn, cc = ctx.Pipe(duplex=True)
+        self.proc = ctx.Process(target=_nmix_enc_child, args=(cc,), daemon=True)
+        self.proc.start()
+        cc.close()
+        self.fork_s, self.child = time.time() - t, True
 
     def put(self, k, lo, hi):
         with self.cv:
@@ -148,17 +155,20 @@ class _NmixBatcher:
         d = np.where(okd, d, -1)
         L = np.where(okd, LL, 0)
         mlo, mhi = NM.mixed_bounds_np(lo, hi, x, d, L, self.Bq)
+        if self.proc is None and self.enc_s >= NMIX_FORK_AFTER_S and can_fork():
+            self._start_child()
         if self.proc is not None:  # range-coded in the child (int32 on the wire: every bound is <= 2^30)
             assert len(mlo) == 0 or (int(mlo.min()) >= 0 and int(mhi.max()) < (1 << 31)), "nmix bounds out of int32 range"
             self.conn.send_bytes(np.array([len(l_) for _, l_, _ in b], np.int64).tobytes())
             self.conn.send_bytes(np.stack([mlo, mhi]).astype(np.int32))
             self.sent += [k for k, _, _ in b]
         else:
-            a = 0
+            a, te = 0, time.time()
             for k, l_, _ in b:
                 n = len(l_)
                 self.enc_m[k] = self.enc(mlo[a:a + n], mhi[a:a + n])
                 a += n
+            self.enc_s += time.time() - te
         self.nb += 1
         self.cpu[0] += time.time() - t
 
@@ -187,16 +197,22 @@ class _NmixBatcher:
             self.cv.notify()
         self.th.join()
         if self.proc is not None:
+            import threading
+            pr, self.proc = self.proc, None
             try:
                 self.conn.close()
-            finally:
-                self.proc.join(5)
-                if self.proc.is_alive():
-                    self.proc.kill()
-                self.proc = None
+            finally:  # the child exits on its own after the pipe closes: reap it off the zip's critical path
+
+                def _reap():
+                    pr.join(5)
+                    if pr.is_alive():
+                        pr.kill()
+                        pr.join()
+                threading.Thread(target=_reap, daemon=True).start()
 
     def stats(self):
-        return dict(batches=self.nb, tail_s=round(self.tail, 3), child=self.child, fork_s=round(self.fork_s, 3))
+        return dict(batches=self.nb, tail_s=round(self.tail, 3), child=self.child, fork_s=round(self.fork_s, 3),
+                    enc_thread_s=round(self.enc_s, 3), child_segs=len(self.sent))
 
 
 def _nmix_enc_child(conn):

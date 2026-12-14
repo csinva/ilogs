@@ -1,0 +1,60 @@
+[
+ {
+  "coder": "ilogs-gpu-v21",
+  "n": 1000,
+  "timed": 980,
+  "mean_ms": 171.1,
+  "sha": "ebed9a70315b92f2",
+  "roundtrip": true,
+  "job": "2688305"
+ },
+ {
+  "coder": "ilogs-gpu-v21.1",
+  "n": 1000,
+  "timed": 980,
+  "mean_ms": 166.6,
+  "sha": "ebed9a70315b92f2",
+  "roundtrip": true,
+  "job": "2688305"
+ },
+ {
+  "coder": "ilogs-gpu-v21.1",
+  "n": 1000,
+  "timed": 980,
+  "mean_ms": 140.4,
+  "sha": "ebed9a70315b92f2",
+  "roundtrip": true,
+  "job": "2688332",
+  "fork_after_s": null
+ },
+ {
+  "coder": "ilogs-gpu-v21.1",
+  "n": 1000,
+  "timed": 980,
+  "mean_ms": 165.2,
+  "sha": "ebed9a70315b92f2",
+  "roundtrip": true,
+  "job": "2688332",
+  "fork_after_s": "0"
+ },
+ {
+  "coder": "ilogs-gpu-v21.1",
+  "n": 1000,
+  "timed": 980,
+  "mean_ms": 158.8,
+  "sha": "ebed9a70315b92f2",
+  "roundtrip": true,
+  "job": "2688332",
+  "fork_after_s": "0"
+ },
+ {
+  "coder": "ilogs-gpu-v21.1",
+  "n": 1000,
+  "timed": 980,
+  "mean_ms": 128.4,
+  "sha": "ebed9a70315b92f2",
+  "roundtrip": true,
+  "job": "2688332",
+  "fork_after_s": null
+ }
+]

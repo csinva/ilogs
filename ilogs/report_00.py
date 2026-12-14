@@ -203,11 +203,11 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
     "lstmcompress": ("lstm-compress", "https://github.com/byronknoll/lstm-compress", (
         "Trains an LSTM as it compresses: cmix's LSTM alone, official code", "8 single-thread processes")),
     "hybridllm": ("Hybrid-LLM", "https://arxiv.org/abs/2603.25526", (
-        "Codes text with a pretrained LLM", "Author's code with Llama-3.1-8B-Instruct on one H100",
+        "Codes text with a pretrained LLM", "Author's code with Llama-3.1-8B-Instruct on one H100", "On Wikipedia, its model may have seen the same articles in training",
         "Time extrapolated from the first 128 KB of each file")),
     "llamazip": ("llama-zip", "https://github.com/AlexBuz/llama-zip", (
         "Codes text with a pretrained LLM in llama.cpp", "Author's code in llama.cpp with 8-bit weights, one H100; the line sweeps Phi-3.1-mini, Llama-3.1-8B & Qwen3.5-35B-A3B (32K-token context)",
-        "2 files per set, first 256 KB of each; time extrapolated")),
+        "2 files per set, first 256 KB of each; time extrapolated", "On Wikipedia, its large models may have seen the same articles in training")),
     "alphazip": ("AlphaZip", "https://arxiv.org/abs/2409.15046", (
         "Codes each token's rank under a pretrained LLM", "Authors' encoder (token ranks under GPT-2 XL, then Brotli-11) & our decoder, as theirs has none",
         "2 files per set, 64 KB of each; time extrapolated")),
@@ -218,7 +218,7 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
         "Codes text with Llama, from the paper that estimated an upper bound on the entropy of English", "Authors' code with Llama-2-7b & a 511-token window, one H100",
         "A subset of files; time extrapolated")),
     "adams": ("Adams et al.", "https://arxiv.org/abs/2610.17586", (
-        "Speeds up LLM coding by batching many chunks on the GPU", "Authors' code: Qwen2.5-0.5B, 512-token context, batch 256", "Exact only with cuDNN attention turned off")),
+        "Speeds up LLM coding by batching many chunks on the GPU", "Authors' code: Qwen2.5-0.5B, 512-token context (the paper's best-ratio setting), batch 256", "Exact only with cuDNN attention turned off")),
     "yan": ("Yan et al.", "https://arxiv.org/abs/2611.05871", (
         "Speeds up LLM coding with batching & arithmetic coding on the GPU", "Authors' code: arithmetic coding on the GPU",
         "Qwen2.5-0.5B-Instruct at batch 1,024 & 256 (the paper's setting), & Qwen2.5-7B at 256")),
@@ -386,8 +386,8 @@ def benchmark_charts(overview, ablations):
             desktop = better(desktop)  # desktop only: the phone chart has no free corner
         return f'<div class="chart-desktop">{desktop}</div><div class="chart-mobile">{mobile}</div>'
 
-    hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time per GB", 780, 270)
-    zoom = panel(ablations, "Unzip detail for selected ilogs versions", "Unzip time per GB (detail)", 760, 275, zoom=True)
+    hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time for 1 GB", 780, 270)
+    zoom = panel(ablations, "Unzip detail for selected ilogs versions", "Unzip time for 1 GB (detail)", 760, 275, zoom=True)
     series = {p["key"]: p for p in ablations}
     legend = "".join(f'<span>{legend_icon(p["color"], p["marker"], p["key"])}{E(p["series_name"])}</span>'
                      for p in series.values())
@@ -443,14 +443,14 @@ def benchmark_charts(overview, ablations):
                                 f'{"every file restored exactly" if ok == len(fs) else f"{ok} of {len(fs)} files restored exactly"}'))
         LOGHUB_PTS[:] = out  # for the text's Loghub numbers (values())
         return out
-    views = (("zip", "Zip", zip_, "Zip time per GB"),  # no zip + unzip view: Fig. 1 shows it (user, 2026-12-13)
-             ("unzip", "Unzip", unzip, "Unzip time per GB"),
-             ("maczip", "Mac zip", [dict(p, x=p["zip"]) for p in mac if p.get("zip")], "Zip time per GB on a Mac"),
-             ("macunzip", "Mac unzip", [dict(p, x=p["unzip"]) for p in mac if p.get("unzip")], "Unzip time per GB on a Mac"),
+    views = (("zip", "Zip", zip_, "Zip time for 1 GB"),  # no zip + unzip view: Fig. 1 shows it (user, 2026-12-13)
+             ("unzip", "Unzip", unzip, "Unzip time for 1 GB"),
+             ("maczip", "Mac zip", [dict(p, x=p["zip"]) for p in mac if p.get("zip")], "Zip time for 1 GB on a Mac"),
+             ("macunzip", "Mac unzip", [dict(p, x=p["unzip"]) for p in mac if p.get("unzip")], "Unzip time for 1 GB on a Mac"),
              ("mb10", "10 MB", ten_mb(overview), "Zip + unzip time per 10 MB archive"),
-             ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time per GB, Wikipedia only"),
-             ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"),
-             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (about 10 of 14 systems unseen in training)"))
+             ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time for 1 GB, Wikipedia only"),
+             ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time for 1 GB, agent logs only"),
+             ("loghub", "Loghub", loghub(), "Zip + unzip time for 1 GB, Loghub system logs (about 10 of 14 systems unseen in training)"))
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
@@ -532,6 +532,115 @@ def measured_factors(tag):
     return out
 
 
+def abl21(knob, seg=8192):
+    """The final release's ablation <knob> (ilogs/versions.py "ilogs-gpu-v21.1-abl-<knob>") against the v21.1 control of the same
+    job (reports/slurm_scripts/il00_ablate21.sh; bench.jsonl rows "[abl21-<knob>]" / "[abl21-ref]", the control the geometric mean of
+    the job's first and last run): {"enwik8" / "pairlogs" / "mix": (ratio, zip, unzip) factors, arm over control; "slots": (arm,
+    control)}, the mix weighted 1/4 enwik8, 3/4 PairLogs (geometric); None until both sets have a round-tripped arm."""
+    import json
+    import math
+    arm, ref = {}, {}
+    for line in (Path(__file__).resolve().parents[1] / "data/benchmarks/results/v15_gb/bench.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        a = r.get("arm", "")
+        if r.get("segment") != seg or not r.get("roundtrip") or r.get("set") not in ("rate_enwik8", "rate_pairlogs"):
+            continue
+        if a.endswith(f"[abl21-{knob}]"):
+            arm[r["set"]] = r  # the latest
+        elif a.endswith("[abl21-ref]"):
+            ref.setdefault((r["set"], r.get("job")), []).append(r)
+    out, mix = {}, [0.0, 0.0, 0.0]
+    for st, part, w in (("rate_enwik8", "enwik8", 0.25), ("rate_pairlogs", "pairlogs", 0.75)):
+        a = arm.get(st)
+        refs = ref.get((st, a.get("job"))) if a else None
+        if not refs:
+            return None
+        f = tuple(a[k] / math.exp(sum(math.log(x[k]) for x in refs) / len(refs)) for k in ("ratio", "zip_s", "unzip_s"))
+        out[part] = f
+        for i in range(3):
+            mix[i] += w * math.log(f[i])
+        out.setdefault("slots", (a.get("slots"), refs[0].get("slots")))
+    out["mix"] = tuple(math.exp(x) for x in mix)
+    return out
+
+
+ABL21_KNOBS = (  # the ablation table under Fig. 3: knob, what is turned off (the final release, one change each, 8K)
+    ("noengine", "the whole compression engine (copies, side streams, hoisting, drafts, n-gram mixture, CPU pipeline)"),
+    ("basemodel", "our model: the stock Qwen3-0.6B-Base (28 layers, not fine-tuned) in its place"),
+    ("w53b", "the last fine-tune: the model before it (same architecture)"),
+    ("nmix", "the n-gram mixture in the coding distribution"),
+    ("nocopies", "copies of long repeats"),
+    ("nofields", "typed-field side streams (timestamps, IDs, numbers)"),
+    ("nohoist", "hoisting of repeated lines & columns"),
+    ("vmask", "the per-archive vocabulary mask"),
+    ("nospec", "speculative unzip (all drafts)"),
+    ("nocpudraft", "the CPU drafts (GPU drafts kept)"),
+    ("nopipe", "pipelined zip edges"))
+
+
+def ablation_chart21(overview):
+    """Fig. 3 on the final release: the ilogs curves (ilogs-gpu-v21.1 and its long-window line) and, per group of GROUPS, one point
+    at 8K, the final release with that group taken out, measured against a same-job v21.1 control (abl21). Kernels: ilogs-v0.5
+    (vLLM on the base model) over the base model in our engine without the compression engine (abl21 "basemodel-noengine"),
+    times only. Returns (chart html, {group: (ratio %, zip x, unzip x, measured)}, table rows), or None until the runs exist."""
+    import long_bench_table as bench
+    from svg_scatter import scatter
+    from long_bench_table import fmt, tick
+    F = {k: abl21(k) for k in ("noengine", "basemodel", "basemodel-noengine")}
+    if not all(F.values()):
+        return None
+    ours = [p for p in overview if p["src"][0] == "v197sgb"]
+    longw = [p for p in overview if p["src"][0] == "v197lgb"]
+    o8 = next(p for p in ours if p["src"][1].endswith(" 8K"))
+    v05 = next(p for p in overview if p["src"][0] == "gpu" and p["src"][1].startswith("8,192"))
+    ab = F["basemodel-noengine"]["mix"]
+    meas = {"model": F["basemodel"]["mix"], "engine": F["noengine"]["mix"],
+            "kernels": (1.0, v05["zip"] / (o8["zip"] * ab[1]), v05["unzip"] / (o8["unzip"] * ab[2]))}
+    pts, factors = [], {}
+    for grp, kind in ((ours, "main model"), (longw, "long-window model")):
+        for p in grp:
+            pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs (ours)" if grp is ours else None, label=None, marker="circle",
+                            mr=6, noleader=True, lsolid=True, gwidth=2.6,
+                            tip=f'ilogs (ours), {kind}, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
+                                f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
+    for key, name, what, kinds, color, _ in GROUPS:
+        fr, fz, fu = meas[key]
+        factors[key] = (100 * (1 / fr - 1), fz, fu, True)
+        r, z, u = o8["y"] * fr, o8["zip"] * fz, o8["unzip"] * fu
+        pts.append(dict(label=name, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, marker="circle", mr=6, key=key, group=(key,),
+                        glabel=None, lpos="right", noleader=True, tbold=False, src=(key, "8K"),
+                        tip=f'Measured, {what}, 8K segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
+                            f'zip + unzip {duration(z + u)} per GB'))
+    pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]
+    chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
+                    bold_first="Zip + unzip")
+    rows = []  # the table: (what is off, ratio %, zip x, unzip x, J at 8K in min, J change %)
+    J0 = (1.2 * o8["zip"] + o8["unzip"]) / 60
+    for knob, what in ABL21_KNOBS:
+        f = abl21(knob)
+        if not f:
+            continue
+        fr, fz, fu = f["mix"]
+        if knob == "nospec":  # measured on the mixture-free build: over the "nmix" arm, which differs only in speculation
+            g = abl21("nmix")
+            if not g:
+                continue
+            fr, fz, fu = fr / g["mix"][0], fz / g["mix"][1], fu / g["mix"][2]
+        J = (1.2 * o8["zip"] * fz + o8["unzip"] * fu) / 60
+        rows.append((what, 100 * (fr - 1), fz, fu, J, 100 * (J / J0 - 1), f["enwik8"][0], f["pairlogs"][0]))
+    return f'<div class="benchmark-hero">{chart}</div>', factors, (rows, J0, F)
+
+
+def ablation_table21(caption, rows, J0):
+    """The ablation table under Fig. 3 (one row per knob of ABL21_KNOBS that ran)."""
+    tr = "".join(f'<tr><td>{E(w)}</td><td>{r:+.1f}%</td><td>{e:+.1f}%</td><td>{p:+.1f}%</td><td>{z:.2f}×</td><td>{u:.2f}×</td>'
+                 f'<td>{j:.1f} ({dj:+.0f}%)</td></tr>' for w, r, z, u, j, dj, e, p in
+                 ((w, r, z, u, j, dj, 100 * (e - 1), 100 * (p - 1)) for w, r, z, u, j, dj, e, p in rows))
+    return (f'<div class="wide"><table id="tab-ablate"><caption>{caption}</caption><thead><tr><th>Turned off</th><th>Ratio</th>'
+            f'<th>Wikipedia</th><th>Agent logs</th><th>Zip time</th><th>Unzip time</th><th>J, min per GB (ilogs: {J0:.1f})</th></tr></thead>'
+            f'<tbody>{tr}</tbody></table></div>')
+
+
 LOGHUB_PTS = []  # Fig. 2's Loghub view points, kept for the text
 ABL_OVERVIEW = None  # data(): the v19.7 points for Fig. 3 while Fig. 1 shows the final release (bench.FIG1_FINAL)
 
@@ -595,7 +704,7 @@ def ablation_chart(overview):
                             f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     # ilogs-v0.5 is not drawn in the blog's figures (user, 2026-12-13); its runs still set the kernel factor above
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # Fig. 1's dotted join only within ilogs-v1
-    chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
+    chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")
     return f'<div class="benchmark-hero">{chart}</div>', factors
 
@@ -756,15 +865,22 @@ def values(series=None, segment_k=8):
     lg = next(p for p in overview if p["src"][0] == "v197lgb" and p["src"][1].endswith(" 8K"))  # as long_logs / long_wiki
     beat = min((p for p in overview if p["src"][0] in __import__("long_bench_table").NEURAL_KINDS + ("yan",) and p["y"] > pq["y"]), key=lambda p: p["zip"] + p["unzip"])
     nums.update(beat_paq_h=(beat["zip"] + beat["unzip"]) / 3600, beat_paq_name=CARDS.get(card_key(beat), (beat["src"][1],))[0])  # the fastest LM baseline above paq8px -8
-    nums.update(long_x=(lg["zip"] + lg["unzip"]) / 3600 / nums["ilogs_h"])  # the long-window model's time over the main model's
+    nums.update(long_x=(lg["zip"] + lg["unzip"]) / 3600 / nums["ilogs_h"])
+    at10 = lambda kinds: min(p["zip"] + p["unzip"] for p in overview if p["src"][0] in kinds and p["y"] >= 10)  # noqa: E731 cheapest point at >= 10x
+    nums.update(yan10_x=at10(("yan",)) / at10(("v197sgb", "v197lgb")))  # Sec. 2: to reach 10x, ilogs over Yan et al. (the fastest baseline that does)  # the long-window model's time over the main model's
     nums["lh"] = dict(ilogs=lh("v197sgb", " 8K"), long=lh("v197lgb", " 32K"), paq=lh("classical", "paq8px -8"), cmix=lh("cmix", ""),
                       llz=lh("llamazip", "Qwen3.5-35B-A3B"), denum=lh("logtools", "Denum"), logshrink=lh("logtools", "LogShrink"),
                       zstd=lh("classical", "zstd -19 --long"))
     nums["gptzipb"] = {p["src"][1].split(", ")[-1]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600) for p in overview if p["src"][0] == "gptzipb"}  # baselines named in the text
-    ablate, factors = ablation_chart(overview)
+    a21 = ablation_chart21(overview) if PORTED else None  # the final release's ablations once measured; v19.7's until then
+    ablate, factors = a21[:2] if a21 else ablation_chart(overview)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
     nums.update({f'{k}_{m}': v for k, f in factors.items() for m, v in zip(('ratio', 'zip', 'unzip'), f)})
     tables = {}
+    if a21:
+        rows, J0, F = a21[2]
+        tables["ablate21"] = lambda cap: ablation_table21(cap, rows, J0)
+        nums.update(abl21=F, abl_slots=F["basemodel"]["slots"])
     return nums, graphics, tables
 
 
@@ -998,7 +1114,7 @@ def page(series=None, segment_k=8):
 </article>
 {side_contents(body)}
 {SIDE_TOC_JS}
-{CARD_JS % json.dumps(CARDS)}
+{CARD_JS % json.dumps({k: v for k, v in CARDS.items() if k != "gpu"})}
 {REVEAL}
 </body></html>
 """

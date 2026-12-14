@@ -1071,7 +1071,7 @@ def fig1_mac(pts):
         for f in sorted(kd.glob("*.json")):
             m = re.match(r"^(enwik8|pairlogs)(?:_(\w+))?$", f.stem)
             g = json.loads(f.read_text()) if m else {}
-            if not (g.get("done") or (kd.name in ("finezip",) and g.get("ratio_from"))) or m[1] not in PARTS:  # FineZip: a 2-file subset per part, as on Linux
+            if not (g.get("done") or (kd.name in ("finezip", "llamazip") and g.get("ratio_from") and g.get("roundtrip"))) or m[1] not in PARTS:  # FineZip, llama-zip: a 2-file subset per part, as on Linux
                 continue
             if kd.name == "paq8px":  # enwik8_8 / _8L / _8LT: the classical point and the two LSTM points
                 key = ("classical", f"paq8px -{m[2]}")
@@ -1807,12 +1807,18 @@ def gb_estimate(r, rate=None):
 GAINS_OOS = {"pairlogs": (1 - 0.0019) / 1.018, "enwik8": (1 + 0.0244) / 1.030}
 
 
+VERSION_META = Path("data/benchmarks/results/version_meta.json")  # frozen from ilogs/versions.py (2026-12-14): per version m_far, m_near,
+# gains, so the reports build from results files alone once old VERSIONS entries are deleted
+
+
+def _vmeta(ver):
+    if not hasattr(_vmeta, "d"):
+        _vmeta.d = json.loads(VERSION_META.read_text()) if VERSION_META.exists() else {}
+    return _vmeta.d.get(ver, {})
+
+
 def _tuned(ver):
-    try:
-        from ilogs.versions import VERSIONS as _V
-        return bool(_V.get(ver, {}).get("archive", {}).get("gains"))
-    except Exception:
-        return False
+    return bool(_vmeta(ver).get("gains"))
 
 
 # Fig. 2a lower panels: zip / unzip time and ratio for ONE 10 MB archive (a tiebreaker to the per-GB panels; user, 2026-12-12).
@@ -3269,8 +3275,7 @@ def _pt_files(r):
 
 def _varm(ver):
     """A version's own GB arm prefix: its archive copy thresholds (64/192 unless the version sets m_far / m_near)."""
-    from ilogs.versions import VERSIONS
-    a = (VERSIONS.get(ver) or {}).get("archive") or {}
+    a = _vmeta(ver)
     return f"gb{a.get('m_far', 64)}/{a.get('m_near', 192)}/marker"
 
 
