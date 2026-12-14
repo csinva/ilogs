@@ -71,9 +71,10 @@ OLD_SUFFIXES = (".ilg",)
 DEFAULT_CODER = "ilogs-gpu-v21"
 # released weights on the Hugging Face Hub: coder -> (repo, revision, sha256 of the integer weights). The repo holds the flat
 # layout of `python -m ilogs.bundle --hf`; revision None (before the upload) means the coder is not downloadable yet
-HUB = {"ilogs-gpu-v21": ("imodels/ilogs-v21", None, "eed7f465bab11ea8bc4ea005ce86589458ed7f547754e710f8166f318a5673ff"),
-       "ilogs-gpu-v21-long-window": ("imodels/ilogs-v21-long-window", None,
-                                     "c4fe32c50b8f37def42144fb23f3f5e01c49c2ecccc829112be329c0169ea60e")}
+HUB = {"ilogs-gpu-v21": ("imodels/ilogs-lm", None, "eed7f465bab11ea8bc4ea005ce86589458ed7f547754e710f8166f318a5673ff"),
+       "ilogs-gpu-v21-long-window": ("imodels/ilogs-lm-long", None,
+                                     "cd1a215bdb54b344139565221c614de83f1c803f386b36b39199604510b86a09")}
+LONG_CODER = "ilogs-gpu-v21-long-window"  # `ilogs --long`: higher ratio, about 6x slower
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PUA = 0.05  # a frame with more non-UTF-8 bytes than this fraction goes to xz (binaries, legacy CJK encodings, UTF-16)
@@ -93,9 +94,9 @@ SELFTEST = {
     "ilogs-gpu-v21": ("61dcfb0f60acfc57", ("1b70b54a67842367", "87cece7cf34326fe", "f4b9ed14b6d4c2df",  # probe decides
                                        "9e8671a603bc6832", "4623820b9e1344e6", "d61c22c9b96d5f14",  # mixture forced
                                        "db50820bc9bd15fa+xz")),  # _selftest_xz_text: the model archive, and LZMA2 wins
-    "ilogs-gpu-v21-long-window": ("1cb7ddb5648d420b", ("ea66d0ad31c98243", "974d5d128f3d8aff", "8ad299328ef46028",
-                                                   "57e6950d14a00782", "c2a4ed9c4b88ce88", "bb60773493effb63",
-                                                   "80d81940f1c5353c")),  # xz text: the engine copies the repeats, model wins
+    "ilogs-gpu-v21-long-window": ("3c3fa8bb899a29d1", ("a46d0f421aae2927", "39131fdfa89a1909", "e7a3f2eb9e2bf678",
+                                                   "f9f31d62b55928c6", "00fe6e631fad48e2", "8e91c2fd9ce9e3e4",
+                                                   "98959f584965383d")),  # xz text: the engine copies the repeats, model wins
     "ilogs-gpu-v20.3": ("e14407681ee0c5b8", ("845b6e212061bcf8", "81c456b773ce17f3", "4b850c23c0636e7d",  # probe: mixture off
                                          "f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # forced = v20.2
     "ilogs-gpu-v20.2": ("b3546ae8a853aff4", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # = v20.1 bytes

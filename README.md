@@ -41,6 +41,7 @@ Needs Linux, Python 3.11+ and an NVIDIA GPU with about 12 GB free (an H100 runs 
 pip install .                 # from a clone; builds three small C extensions
 ilogs large_text.txt          # writes large_text.txt.ilog and keeps large_text.txt
 ilogs -d large_text.txt.ilog  # restores large_text.txt byte for byte
+ilogs --long large_text.txt   # the long-window model: higher ratio (14.6 vs 12.7), about 6x slower
 ilogs -l large_text.txt.ilog  # coder, sizes and ratio
 cat large_text.txt | ilogs > large_text.txt.ilog
 ```

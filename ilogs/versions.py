@@ -1361,4 +1361,7 @@ VERSIONS["ilogs-gpu-v21.1"] = dict(VERSIONS["ilogs-gpu-v21"], archive=dict(VERSI
 # layers, v18wc_long's windows, healed on the decontaminated mix v7) with the final engine rules. FINAL v1 look #3 (pre-registered
 # 1b8dad10) passed every criterion vs ilogs-gpu-v21-cand-long-window: type-mean ratio +1.25%, J -4.8%, exact and deterministic.
 # Per GB: 8K 14.08, 16K 14.60, 32K 15.04 at the control's J (data/benchmarks/results/v15_gb/prn_gb_table_v21_final_long.json).
-VERSIONS["ilogs-gpu-v21-long-window"] = dict(VERSIONS["ilogs-gpu-v21-cand-v7l"])
+VERSIONS["ilogs-gpu-v21-long-window"] = dict(
+    VERSIONS["ilogs-gpu-v21-cand-v7l"],  # the release file (2026-12-14, ilogs-api): the v7l_lr6 int with the same tensors and
+    coder=dict(VERSIONS["ilogs-gpu-v21-cand-v7l"]["coder"],  # its metadata's local paths scrubbed, as uploaded to imodels/ilogs-lm-long
+               int_model="/data20/chandan.singh/models/ilogs-lm-long/model.safetensors"))
