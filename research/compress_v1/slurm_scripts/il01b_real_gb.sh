@@ -8,6 +8,7 @@
 # sbatch -J il01b-rgb-<set>-r<rep> -p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=240G --time=.. --exclude=.. \
 #   -o slurm_scripts/slurm_logs/%x_%j.out --export=ALL,SET=gb_enwik9,T1=t1_enwik8,RATE=rate_enwik8,REP=1,EST=1,ARMS="..." \
 #   slurm_scripts/il01b_real_gb.sh
+# UNZIP_ONLY=1 skips the zip and unzips the archive an earlier job left on /data20 (e.g. after a time-out in unzip).
 set -eu
 cd /data/chandan.singh/misc/ilogs/research/compress_v1
 PY=/data/chandan.singh/misc/ilogs/.venv/bin/python
@@ -37,7 +38,7 @@ done
 echo "estimator inputs done $(TZ=America/New_York date)"
 for a in $ARMS; do
   v=${a%%:*}; s=${a##*:}
-  $PY data/benchmarks/real_gb.py zip $SET $v $s $REP 2>&1 | tee -a $SNAP/full.log | grep -E '^\{|Error|error' | cut -c1-400
+  [ "${UNZIP_ONLY:-0}" = 1 ] || $PY data/benchmarks/real_gb.py zip $SET $v $s $REP 2>&1 | tee -a $SNAP/full.log | grep -E '^\{|Error|error' | cut -c1-400
   $PY data/benchmarks/real_gb.py unzip $SET $v $s $REP 2>&1 | tee -a $SNAP/full.log | grep -E '^\{|Error|error' | cut -c1-400
   echo "arm $a done $(TZ=America/New_York date)"
 done
