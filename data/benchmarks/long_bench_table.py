@@ -262,6 +262,7 @@ BOLD.add("v20gb")
 # its control in the w53b jobs (control_for "v21w53b"); the other three candidates are in the candidate line's hover (V21_NOTE)
 V21GB = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21.json")
 V21FINAL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json")  # prn_gb_table.py --final --r128: ilogs-gpu-v21 (model v21v7s), 512-32K
+V21FINAL_LONG = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_final_long.json")  # prn_gb_table_long.py: ilogs-gpu-v21-long-window (model v21v7l), 8K-32K
 V21FULL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_full.json")  # prn_gb_table.py --full: w53b on v20.3 rules at 512-2K and 32K, the long-window model
 V21_NAME = {"v21s22500": "v21-cand-s22500", "v21s30000": "v21-cand-s30000", "v21w53": "v21-cand-w53", "v21w53b": "v21-cand-w53b"}
 
@@ -284,8 +285,10 @@ NEWGB += [("v202gb", "ilogs-gpu-v20.2", "v20.2 (the default): v20&rsquo;s bytes 
 NEWGB += [("v21w53bgb", "ilogs-gpu-v21-cand-w53b", "candidate, not promoted (failed its pre-registered FINAL look: type-mean ratio +0.16% against the +0.3% bar): v20.2 / v20.3 on the mix-v6 13-layer model (stored layer 7 dropped, window 53, 9K heal steps), 512-32K, dashed", "#f59f00", [])]
 NEWGB += [("v21gb", "ilogs-gpu-v21", "v21 (the final release, short-window line): v21-cand-v7s, the v7 short-window model with the final-eng + xz_pick rules, 512-32K (prn_gb_table_v21_final.json); bold", "#2b8a3e", [])]
 BOLD.add("v21gb")
+NEWGB += [("v21lgb", "ilogs-gpu-v21-long-window", "v21 long-window line (the final release): v21-cand-v7l, the v7 long-window model with the final-eng + xz options, 8K-32K (prn_gb_table_v21_final_long.json)", "#2b8a3e", [])]
 FINAL_MB10 = {}  # (slot kind, label) -> {part: 10 MB row}: the release's 10 MB rows under Fig. 1's slots (report 00's 10 MB view)
-FINAL_RUNS = {"v21gb": dict(ver="ilogs-gpu-v21-cand-v7s", file=V21FINAL, model="v21v7s")}  # FIG1_FINAL kinds: their bench.jsonl version (Loghub rows) and 10 MB rows
+FINAL_RUNS = {"v21gb": dict(ver="ilogs-gpu-v21-cand-v7s", file=V21FINAL, model="v21v7s"),
+              "v21lgb": dict(ver="ilogs-gpu-v21-cand-v7l", file=V21FINAL_LONG, model="v21v7l")}  # FIG1_FINAL kinds: their bench.jsonl version (Loghub rows) and 10 MB rows
 CAND_GB = {"v21w53bgb"}
 ZOOM_KINDS = {"v21gb", "v20gb", "v202gb", "v21w53bgb", "v199sgb", "v1911sgb"}  # Fig. 2a zoom panels frame these lines at 4K-16K  # candidates: dashed lines in Fig. 2a
 NEWGB += [("v1911sgb", "ilogs-gpu-v19.11", "v19.11: v19.10 + exact n-gram draft mixture in the coding CDF (own-segment draft tables, integer mixture), 4K and 8K", "#0f766e", ["ilogs-gpu-v20.0-cand"])]
@@ -306,15 +309,15 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
         "v189bsgb": ("v18.9b", 0, (2048, 8192)),
         "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768)),
-        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v196sgb": ("v19.6", 0, (2048, 16384)), "v197sgb": ("v19.7", 0, (2048, 16384)), "v197lgb": ("v19.7", -10**6, (8192, 32768)), "v199sgb": ("v19.9", 0, (2048, 16384)), "v1911sgb": ("v19.11", 0, (4096, 8192)), "v20gb": ("v20", 0, (512, 32768)), "v199lgb": ("v19.9", -10**6, (8192, 32768)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v19.6": "#1c7ed6", "v19.7": "#1864ab", "v19.9": "#0b2e5e", "v19.11": "#0f766e", "v20": "#c92a2a", "v20-13": "#9c36b5", "v18.9b": "#d9480f"}
+        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v196sgb": ("v19.6", 0, (2048, 16384)), "v197sgb": ("v19.7", 0, (2048, 16384)), "v197lgb": ("v19.7", -10**6, (8192, 32768)), "v21gb": ("v21", 0, (512, 32768)), "v21lgb": ("v21", -10**6, (8192, 32768)), "v199sgb": ("v19.9", 0, (2048, 16384)), "v1911sgb": ("v19.11", 0, (4096, 8192)), "v20gb": ("v20", 0, (512, 32768)), "v199lgb": ("v19.9", -10**6, (8192, 32768)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
+JOINCOL = {"v21": "#2b8a3e", "v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v19.6": "#1c7ed6", "v19.7": "#1864ab", "v19.9": "#0b2e5e", "v19.11": "#0f766e", "v20": "#c92a2a", "v20-13": "#9c36b5", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
 # The final release in Fig. 1 (Linux panel) and report 00: (short-window kind, long-window kind or None), kinds as in NEWGB.
 # None: v19.7. Set, its per-GB rows take the v19.7 slots ("v197sgb" / "v197lgb"), so every Fig. 1 consumer follows. Dry runs:
 # ILOGS_FIG1_FINAL=v21w53bgb (or "short,long") without editing this line.
-FIG1_FINAL = ("v21gb", None)  # final release: v21 short line; long slot stays v19.7 until ilogs-gpu-v21-cand-v7l passes its checks
+FIG1_FINAL = ("v21gb", "v21lgb")  # the final release: ilogs-gpu-v21 (short line) and ilogs-gpu-v21-long-window
 if os.environ.get("ILOGS_FIG1_FINAL"):
     FIG1_FINAL = tuple((os.environ["ILOGS_FIG1_FINAL"].split(",") + [None])[:2])
 FIG1_WHO = ("ilogs-gpu-v21 (the final release)" + ("" if (FIG1_FINAL[1] if len(FIG1_FINAL) > 1 else None) else ", with ilogs-gpu-v19.7's long-window line") if FIG1_FINAL else "ilogs-gpu-v19.7")
@@ -333,7 +336,7 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
               "v176gb",       # v17.6 13.11 > v17.1 13.02 > v17.4p 12.57
               "v185sgb", "v185lgb",  # v18.5 (user, 2026-12-12)
               "v1811ngsgb",   # v18: the no-gains ablation
-              "v21gb", "v20gb", "v202gb", "v21w53bgb", "v1911sgb", "v199sgb", "v199lgb", "v197sgb", "v197lgb", "v196sgb", "smol"}  # v19: the newest few (v19.9 and v19.7 with their long-window models, v19.6; user, 2026-12-12)
+              "v21gb", "v21lgb", "v20gb", "v202gb", "v21w53bgb", "v1911sgb", "v199sgb", "v199lgb", "v197sgb", "v197lgb", "v196sgb", "smol"}  # v19: the newest few (v19.9 and v19.7 with their long-window models, v19.6; user, 2026-12-12)
 HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
 FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
@@ -1061,7 +1064,7 @@ def fig1_mac(pts):
         tz_own[part] = bool(h) and nb(g) >= nb(h) > 0
         r = g["ratio_gm"] if tz_own[part] or not h else h["ratio_gm"]
         mac.setdefault(("tufazip", "tufazip v2"), {})[part] = (r, g["zip_s_per_GB"], g["unzip_s_per_GB"], g.get("roundtrip", False))
-    mac_dp, mac_base = set(), []  # Mac baselines (ilogs-mac: copies of xplat/results/mac_baselines/<kind>/<part>[_<tag>].json, Linux schema)
+    mac_dp, mac_base, mac_est = set(), [], set()  # Mac baselines (ilogs-mac: copies of xplat/results/mac_baselines/<kind>/<part>[_<tag>].json, Linux schema)
     for kd in sorted(q for q in MAC.iterdir() if q.is_dir() and q.name not in ("tufazip", "v05")) if MAC.exists() else []:
         for f in sorted(kd.glob("*.json")):
             m = re.match(r"^(enwik8|pairlogs)(?:_(\w+))?$", f.stem)
@@ -1088,6 +1091,8 @@ def fig1_mac(pts):
             mac.setdefault(key, {})[m[1]] = (g.get("ratio", g["ratio_gm"]), z, u, bool(g.get("roundtrip")))
             if g.get("decode_path_only"):
                 mac_dp.add(key)
+            if g.get("unzip_measured") is False:  # unzip estimated (LMIC): hollow in the unzip panel through the Linux point's uest, and said in the tip
+                mac_est.add(key)
             if key not in mac_base:
                 mac_base.append(key)
     mac_cant = json.loads((MAC / "cannot_run.json").read_text()).get("methods", {}) if (MAC / "cannot_run.json").exists() else {}
@@ -1105,6 +1110,8 @@ def fig1_mac(pts):
                    "tufazip": ", " + ("the Mac's own" if all(tz_own.values()) else "from the H100 runs (the Mac coded a small slice)")}.get(kind, ", of the Mac archives")
             tip = (f"Mac ({MAC_HW}), {lab}: ratio {r:.2f}{src}, zip about {fmt(z)} and unzip about {fmt(u)} per GB "
                    f"(H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])}); " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
+            if (kind, lab) in mac_est:
+                tip += "; the Mac unzip time is an estimate (as on Linux), the round trip checked on a 2 KB slice"
             if (kind, lab) in mac_dp:  # only the token-by-token decode path round-trips on MPS: hollow, as ilogs-v0.5
                 tip += "; only the token-by-token decode path restores the input on the Mac (MPS batches are not batch-invariant)"
             mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip, **({"hollow": True} if (kind, lab) in mac_dp else {})))
@@ -1944,6 +1951,10 @@ def gb_points(V15):
             if r["model"] == "v21v7s":
                 sl = f"{r['segment'] // 1024}K" if r["segment"] >= 1024 else str(r["segment"])
                 out[("v21gb", f"v21 {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
+    if V21FINAL_LONG.exists():  # ilogs-gpu-v21-long-window, the final release's long-window line (FIG1_FINAL: "v21lgb")
+        for r in json.load(open(V21FINAL_LONG))["rows"]:
+            if r["model"] == "v21v7l":
+                out[("v21lgb", f"v21-long-window-model {r['segment'] // 1024}K")] = {k: tuple(v) for k, v in r["parts"].items()}
     return out
 
 

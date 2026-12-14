@@ -45,7 +45,7 @@ def byline():
             f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time></p>')
 
 
-PORTED = False  # report 00 follows long_bench_table.FIG1_FINAL only once its text is ported to the final release (all at once, user)
+PORTED = True  # report 00 follows long_bench_table.FIG1_FINAL only once its text is ported to the final release (all at once, user)
 
 
 def data(series=None, segment_k=8):
@@ -58,6 +58,9 @@ def data(series=None, segment_k=8):
         if len(preferred) != 1:
             raise ValueError(f"Choose a release with --series. Available overview series: {sorted(candidates)}")
         series = next(iter(preferred))
+    slot = series  # Fig. 1's slot ("v197sgb"); FIG1_FINAL fills it with the final release
+    if PORTED and bench.FIG1_FINAL and series == "v197sgb":  # the final release's main line ("v21gb") gives the headline numbers
+        series = bench.FIG1_FINAL[0]
     default = next((key for key in releases if key[0] == series and key[1].endswith(f" {segment_k}K")), None)
     if default is None:
         raise ValueError(f"No {segment_k}K operating point for {series}")
@@ -85,19 +88,19 @@ def data(series=None, segment_k=8):
                        row["load_s"] + row["batch"]["zip_s"] * scale,
                        row["load_s"] + row["batch"]["unzip_s"] * scale)
     rows["ilogs v1"] = bench.wmean(stock)
-    small = bench.MB10.get(default, {})
-    small_times = bench.wmean(small)[1:] if set(small) == set(bench.PARTS) else None
     if not PORTED:  # until the port: v19.7 everywhere in report 00, whatever report 01 shows
         bench.FIG1_FINAL = None
-    overview, _, _ = bench.figure_points({}, gb=releases, overview_series=series)
+    overview, _, _ = bench.figure_points({}, gb=releases, overview_series=slot)
+    small = bench.FINAL_MB10.get((slot, default[1]), {}) if series in bench.FINAL_RUNS else bench.MB10.get(default, {})  # FINAL_MB10 fills in figure_points
+    small_times = bench.wmean(small)[1:] if set(small) == set(bench.PARTS) else None
     global ABL_OVERVIEW
     if bench.FIG1_FINAL:  # Fig. 3's ablations were measured on v19.7: keep its v19.7 points when Fig. 1 shows the final release
         final, bench.FIG1_FINAL = bench.FIG1_FINAL, None
         try:
-            ABL_OVERVIEW = bench.figure_points({}, gb=releases, overview_series=series)[0]
+            ABL_OVERVIEW = bench.figure_points({}, gb=releases, overview_series=slot)[0]
         finally:
             bench.FIG1_FINAL = final
-    return rows, current, small_times, version, overview, ablation_points(bench, releases, series, version)
+    return rows, current, small_times, version, overview, ablation_points(bench, releases, slot, "v19.7" if slot != series else version)
 
 
 def ablation_points(bench, releases, current, version):
@@ -221,7 +224,7 @@ CARDS = {  # hover cards in Figs. 1 & 2: (name, paper or code link, two or three
     "ilogs": ("ilogs (ours)", f"https://github.com/{REPO}", (
         "Qwen3-0.6B-Base pruned & healed on logs & prose, with copies for long repeats & drafts for short ones, in our own integer GPU kernels",
         "Two models: the main model (lower line) & a model whose attention looks further back (upper line), which is slower & compresses more",
-        "Each point is one segment length (2K to 16K events for the main model, 8K to 32K for the other): longer segments give "
+        "Each point is one segment length (512 to 32K events for the main model, 8K to 32K for the other): longer segments give "
         "the model more context, raising the ratio & the time",
         "One H100 with 8 CPU cores (16 threads); every archive restored exactly")),
     "gpu": ("ilogs-v0.5 (our early version)", f"https://github.com/{REPO}", (
@@ -366,7 +369,8 @@ def benchmark_charts(overview, ablations):
         points = [p for p in points if p.get("src", ("",))[0] not in ("gpu", "gptzip")]  # no ilogs-v0.5 and no unbatched gptzip in the blog's figures (user, 2026-12-13)
         points = [dict(p, **{k: "gptzip" for k in ("glabel", "label") if p.get(k) and "batched" in p[k]}) for p in points]  # batched gptzip is the only gptzip: plain name
         points = [dict(p, **{k: p[k].replace("ilogs-v1", "ilogs") for k in ("glabel", "label", "tip") if isinstance(p.get(k), str) and "ilogs-v1" in p[k]}) for p in points]  # "ilogs", no version (user, 2026-12-13)
-        points = [dict(p, gord=p["y"]) if p.get("src", ("",))[0] == "llamazip" else p for p in points]  # llama-zip's line bottom to top, by ratio (no fold in any view)
+        points = [dict(p, gord=p["y"]) if p.get("src", ("",))[0] == "llamazip" else p for p in points]
+        points = [dict(p, marker="circle") if p.get("marker") == "star" and p.get("src", ("",))[0] in ("v197sgb", "v197lgb") else p for p in points]  # report 01 stars the final release; report 00 keeps circles  # llama-zip's line bottom to top, by ratio (no fold in any view)
         desktop = scatter(points, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                           W=width, H=height, xfmt=fmt, left=58 if zoom else 46,
                           notes=() if zoom else notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
@@ -784,6 +788,8 @@ def analysis(overview, ratio, zip_s, unzip_s, small_times):
         long_logs=w(long_, "pairlogs"), long_wiki=w(long_, "enwik8"), long_total=duration(long_["zip"] + long_["unzip"]),
         zstd_zip=duration(zstd["zip"]), zstd_ratio=zstd["y"], zstd_mb=1000 / zstd["y"], ilogs_mb=1000 / ratio,
         mac_zip=duration(mi["zip"]) if mi.get("zip") else "pending", mac_unzip=duration(mi["unzip"]) if mi.get("unzip") else "pending",
+        mac_clause=f" & {duration(mi['unzip'])} on a laptop" if mi.get("unzip") else "",  # no laptop time until the release has Mac runs
+        mac_ilogs_note="" if mi.get("unzip") else "; its timed Mac runs are still in progress, so its line is not shown yet",
         mac_slower=(mi["unzip"] / unzip_s) if mi.get("unzip") else float("nan"),
         mac_paq_zip=duration(mp["zip"]) if mp.get("zip") else "pending",
         mb10_total=sum(small_times), mb10_fixed=sum(small_times) - (zip_s + unzip_s) / 100,
