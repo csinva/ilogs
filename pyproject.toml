@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "pdoc3"]  # pdoc3: docs/build.py
 
 [project.scripts]
 ilogs = "ilogs.cli:main"

@@ -120,7 +120,8 @@ def cli_options(parser):
         if n.get("example"):
             body += f'<div class="ex">{code_block(n["example"], "bash")}</div>'
         default = ""
-        if act.option_strings and act.default not in (None, False, argparse.SUPPRESS) and act.nargs != 0:
+        if (act.option_strings and act.default not in (None, False, argparse.SUPPRESS) and act.nargs != 0
+                and "default" not in (act.help or "")):
             default = f'<span class="dflt">default: <code>{html.escape(friendly(str(act.default)))}</code></span>'
         groups[n["group"]].append(f'<tr id="{aid}"><td class="flag"><a href="#{aid}"><code>{html.escape(_flags(act))}</code></a>{default}</td>'
                                   f"<td>{body}</td></tr>")
@@ -170,6 +171,8 @@ def api_block(name):
     elif kind == "exception":
         base = obj.__mro__[1].__name__
         out.append(f'<pre class="sig"><code>class ilogs.{name}({base})</code></pre>')
+    if kind == "constant":
+        doc = ""  # a constant's getdoc() is its type's docstring
     lead = n.get("summary") or _lead(friendly(doc))
     if lead:
         out.append(f'<p class="lead">{md(lead, inline=True)}</p>')
@@ -214,7 +217,7 @@ def models():
             n = {}
         repo = api.HUB[cid][0]
         rows.append(f"<tr><td><code>{name}</code></td><td><a href=\"https://huggingface.co/{repo}\">{repo}</a></td>"
-                    f"<td>{n.get('size', '')}</td><td>{md(n.get('use', ''), inline=True)}</td></tr>")
+                    f"<td class='nw'>{n.get('size', '')}</td><td>{md(n.get('use', ''), inline=True)}</td></tr>")
     for k in notes:
         if k not in api.NAMES.values():
             problem("args.toml [models]", f"entry {k} is not a model name in ilogs.api.NAMES")

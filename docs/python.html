@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python · ilogs docs</title>
+<link rel="stylesheet" href="assets/docs.css"><link rel="stylesheet" href="assets/pygments.css">
+</head><body>
+<header class="top"><a class="brand" href="index.html"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo_dark.svg">
+<img src="assets/logo.svg" alt="ilogs"></picture><span>docs</span></a><nav><a href="index.html">Guide</a><a href="cli.html">Command line</a><a href="python.html" class=on>Python</a></nav>
+<span class="ver">ilogs 0.1.0rc1 · <a href="https://github.com/voyage-ai/ilogs">GitHub</a></span></header>
+<div class="layout"><aside class="side"><ul><li class="h2"><a href="#in-memory">In memory</a></li><li class="h2"><a href="#files">Files</a></li><li class="h2"><a href="#inspect-and-check">Inspect and check</a></li><li class="h2"><a href="#errors">Errors</a></li><li class="h2"><a href="#constants">Constants</a></li><li class="h2"><a href="#recipes">Recipes</a></li></ul></aside><main><h1 id="python-api">Python API</h1>
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">ilogs</span>
+
+<span class="n">blob</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">compress</span><span class="p">(</span><span class="sa">b</span><span class="s2">"..."</span><span class="p">)</span>                 <span class="c1"># bytes or str in, archive bytes out</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">decompress</span><span class="p">(</span><span class="n">blob</span><span class="p">)</span>                 <span class="c1"># the original bytes, exactly</span>
+<span class="n">ilogs</span><span class="o">.</span><span class="n">compress_file</span><span class="p">(</span><span class="s2">"app.log"</span><span class="p">)</span>                <span class="c1"># app.log.ilog (streams; any size)</span>
+<span class="n">ilogs</span><span class="o">.</span><span class="n">decompress_file</span><span class="p">(</span><span class="s2">"app.log.ilog"</span><span class="p">)</span>         <span class="c1"># app.log</span>
+</code></pre></div>
+
+<p>The first call loads the model onto the GPU; later calls in the same process reuse it. A process holds one model at a
+time, so alternating between <code>"default"</code> and <code>"long"</code> reloads it.</p>
+<h2 id="in-memory">In memory</h2>
+<section class="api function" id="api-compress"><h3><a href="#api-compress"><code>ilogs.compress</code></a><span class="kind">function</span></h3>
+<pre class="sig"><code>ilogs.compress(data, *, coder=&#x27;default&#x27;, verify=False, progress=None)</code></pre>
+<p class="lead">Compress bytes (or a str, taken as UTF-8) losslessly; returns the archive.</p>
+<table class="params"><thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead><tbody><tr><td><code>data</code></td><td><span class="req">required</span></td><td><code>bytes</code> or <code>str</code> (a <code>str</code> is encoded as UTF-8). Any size; held in memory, so use <code>compress_file</code> for large files.</td></tr><tr><td><code>coder</code> <span class="kwo">keyword</span></td><td><code>&#x27;default&#x27;</code></td><td><code>"default"</code> or <code>"long"</code> (or <code>"imodels/ilogs-lm"</code>, <code>"imodels/ilogs-lm-long"</code>). <code>long</code> gives a higher ratio at about 7x the time.</td></tr><tr><td><code>verify</code> <span class="kwo">keyword</span></td><td><code>False</code></td><td>Decode the archive before returning it and raise if it does not round-trip. Costs one extra decode.</td></tr><tr><td><code>progress</code> <span class="kwo">keyword</span></td><td><code>None</code></td><td>Optional <code>callable(done_bytes, total_bytes)</code>, called as the input is coded.</td></tr></tbody></table>
+<dl class="facts"><dt>Returns</dt><dd><code>bytes</code>: the archive.</dd></dl>
+<div class="ex"><div class="hl"><pre><span></span><code><span class="n">blob</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">compress</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="s2">"app.log"</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
+</code></pre></div></div>
+<details class="doc"><summary>Docstring</summary><pre>Compress bytes (or a str, taken as UTF-8) losslessly; returns the archive. verify=True decodes each frame before
+returning (it costs a decode), so a faulty engine raises instead of handing out an unreadable archive. progress: an
+optional callable(done_bytes, total_bytes), called as the input is coded (the CLI draws its progress bar with it).
+coder: &quot;default&quot; (Hugging Face imodels/ilogs-lm) or &quot;long&quot; (imodels/ilogs-lm-long: higher ratio, about 7x slower).</pre></details>
+</section>
+<section class="api function" id="api-decompress"><h3><a href="#api-decompress"><code>ilogs.decompress</code></a><span class="kind">function</span></h3>
+<pre class="sig"><code>ilogs.decompress(blob, *, progress=None)</code></pre>
+<p class="lead">The exact bytes compress() was given (checked against the archive's lengths and CRC32s).</p>
+<table class="params"><thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead><tbody><tr><td><code>blob</code></td><td><span class="req">required</span></td><td>An archive from <code>compress</code> or <code>compress_file</code> (<code>bytes</code>).</td></tr><tr><td><code>progress</code> <span class="kwo">keyword</span></td><td><code>None</code></td><td>Optional <code>callable(done_bytes, total_bytes)</code>, counting decoded bytes.</td></tr></tbody></table>
+<dl class="facts"><dt>Returns</dt><dd><code>bytes</code>: exactly the original input.</dd><dt>Raises</dt><dd><code>FormatError</code> (not an archive, truncated or corrupted), <code>CoderMismatch</code> (weights or tokenizer differ from the ones that wrote it).</dd></dl>
+<div class="ex"><div class="hl"><pre><span></span><code><span class="n">data</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">decompress</span><span class="p">(</span><span class="n">blob</span><span class="p">)</span>
+</code></pre></div></div>
+<details class="doc"><summary>Docstring</summary><pre>The exact bytes compress() was given (checked against the archive&#x27;s lengths and CRC32s). progress: as in
+compress(), counting decoded bytes.</pre></details>
+</section>
+<h2 id="files">Files</h2>
+<section class="api function" id="api-compress_file"><h3><a href="#api-compress_file"><code>ilogs.compress_file</code></a><span class="kind">function</span></h3>
+<pre class="sig"><code>ilogs.compress_file(src, dst=None, *, coder=&#x27;default&#x27;, force=False, verify=False, progress=None)</code></pre>
+<p class="lead">Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst.</p>
+<table class="params"><thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead><tbody><tr><td><code>src</code></td><td><span class="req">required</span></td><td>Path of the file to compress.</td></tr><tr><td><code>dst</code></td><td><code>None</code></td><td>Output path (default: <code>src + ".ilog"</code>).</td></tr><tr><td><code>coder</code> <span class="kwo">keyword</span></td><td><code>&#x27;default&#x27;</code></td><td>As in <code>compress</code>.</td></tr><tr><td><code>force</code> <span class="kwo">keyword</span></td><td><code>False</code></td><td>Overwrite <code>dst</code> if it exists; otherwise <code>FileExistsError</code>.</td></tr><tr><td><code>verify</code> <span class="kwo">keyword</span></td><td><code>False</code></td><td>As in <code>compress</code>.</td></tr><tr><td><code>progress</code> <span class="kwo">keyword</span></td><td><code>None</code></td><td>As in <code>compress</code>.</td></tr></tbody></table>
+<dl class="facts"><dt>Returns</dt><dd>The output path.</dd></dl>
+<p class="note">Streams the file in frames of up to 1 GiB (cut after a newline), so memory stays bounded whatever the file size. Writes to <code>dst.part</code> and renames it on success, so an interrupted run never leaves a partial archive under the final name.</p>
+<div class="ex"><div class="hl"><pre><span></span><code><span class="n">ilogs</span><span class="o">.</span><span class="n">compress_file</span><span class="p">(</span><span class="s2">"app.log"</span><span class="p">)</span>                 <span class="c1"># app.log.ilog</span>
+<span class="n">ilogs</span><span class="o">.</span><span class="n">compress_file</span><span class="p">(</span><span class="s2">"app.log"</span><span class="p">,</span> <span class="n">coder</span><span class="o">=</span><span class="s2">"long"</span><span class="p">,</span> <span class="n">verify</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div></div>
+<details class="doc"><summary>Docstring</summary><pre>Compress a file to dst (default src + &quot;.ilog&quot;), streaming frame by frame; returns dst. coder, verify and progress as
+in compress().</pre></details>
+</section>
+<section class="api function" id="api-decompress_file"><h3><a href="#api-decompress_file"><code>ilogs.decompress_file</code></a><span class="kind">function</span></h3>
+<pre class="sig"><code>ilogs.decompress_file(src, dst=None, *, force=False, progress=None)</code></pre>
+<p class="lead">Decompress a file to dst (default: src without ".ilog"); returns dst.</p>
+<table class="params"><thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead><tbody><tr><td><code>src</code></td><td><span class="req">required</span></td><td>Path of an <code>.ilog</code> archive.</td></tr><tr><td><code>dst</code></td><td><code>None</code></td><td>Output path (default: <code>src</code> without <code>.ilog</code>; required if <code>src</code> does not end in <code>.ilog</code>).</td></tr><tr><td><code>force</code> <span class="kwo">keyword</span></td><td><code>False</code></td><td>Overwrite <code>dst</code> if it exists; otherwise <code>FileExistsError</code>.</td></tr><tr><td><code>progress</code> <span class="kwo">keyword</span></td><td><code>None</code></td><td>As in <code>decompress</code>.</td></tr></tbody></table>
+<dl class="facts"><dt>Returns</dt><dd>The output path.</dd></dl>
+<div class="ex"><div class="hl"><pre><span></span><code><span class="n">ilogs</span><span class="o">.</span><span class="n">decompress_file</span><span class="p">(</span><span class="s2">"app.log.ilog"</span><span class="p">)</span>          <span class="c1"># app.log</span>
+</code></pre></div></div>
+<details class="doc"><summary>Docstring</summary><pre>Decompress a file to dst (default: src without &quot;.ilog&quot;); returns dst. progress as in
+decompress().</pre></details>
+</section>
+<h2 id="inspect-and-check">Inspect and check</h2>
+<section class="api function" id="api-info"><h3><a href="#api-info"><code>ilogs.info</code></a><span class="kind">function</span></h3>
+<pre class="sig"><code>ilogs.info(archive)</code></pre>
+<p class="lead">dict(coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes or a path); reads headers only.</p>
+<table class="params"><thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead><tbody><tr><td><code>archive</code></td><td><span class="req">required</span></td><td>Archive as <code>bytes</code>, or a path.</td></tr></tbody></table>
+<dl class="facts"><dt>Returns</dt><dd><code>dict</code> with <code>coder</code>, <code>frames</code>, <code>modes</code>, <code>raw_bytes</code>, <code>archive_bytes</code>, <code>ratio</code>, <code>weights</code>, <code>tokenizer</code>, <code>written_by</code>.</dd></dl>
+<p class="note">Reads headers only: no model and no GPU, so it is fast on any machine. <code>coder</code> is the model's internal name; <code>ilogs.api.coder_label</code> turns it into a readable one. <code>written_by</code> lists the ilogs, torch, Triton and GPU versions that wrote each frame.</p>
+<div class="ex"><div class="hl"><pre><span></span><code><span class="n">i</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"app.log.ilog"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s2">"ratio"</span><span class="p">],</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">coder_label</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s2">"coder"</span><span class="p">]))</span>   <span class="c1"># 12.7 default (imodels/ilogs-lm)</span>
+</code></pre></div></div>
+<details class="doc"><summary>Docstring</summary><pre>dict(coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes
+or a path); reads headers only.</pre></details>
+</section>
+<section class="api function" id="api-doctor"><h3><a href="#api-doctor"><code>ilogs.doctor</code></a><span class="kind">function</span></h3>
+<pre class="sig"><code>ilogs.doctor(coder=&#x27;default&#x27;, selftest=True)</code></pre>
+<p class="lead">[(check, ok, detail)]: whether this machine can run ilogs (versions against the tested set, C compiler, native extensions, research flags, weights, GPU and free memory, and the coder self-test).</p>
+<table class="params"><thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead><tbody><tr><td><code>coder</code></td><td><code>&#x27;default&#x27;</code></td><td>Which model to check (<code>"default"</code> or <code>"long"</code>).</td></tr><tr><td><code>selftest</code></td><td><code>True</code></td><td>Also run the self-test (loads the model on the GPU and codes a fixed text).</td></tr></tbody></table>
+<dl class="facts"><dt>Returns</dt><dd><code>list</code> of <code>(check, ok, detail)</code> tuples.</dd></dl>
+<div class="ex"><div class="hl"><pre><span></span><code><span class="k">for</span> <span class="n">check</span><span class="p">,</span> <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="ow">in</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">doctor</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"ok  "</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="s2">"FAIL"</span><span class="p">,</span> <span class="n">check</span><span class="p">,</span> <span class="n">detail</span><span class="p">)</span>
+</code></pre></div></div>
+<details class="doc"><summary>Docstring</summary><pre>[(check, ok, detail)]: whether this machine can run ilogs (versions against the tested set, C compiler, native
+extensions, research flags, weights, GPU and free memory, and the coder self-test).</pre></details>
+</section>
+<h2 id="errors">Errors</h2>
+<section class="api exception" id="api-FormatError"><h3><a href="#api-FormatError"><code>ilogs.FormatError</code></a><span class="kind">exception</span></h3>
+<pre class="sig"><code>class ilogs.FormatError(ValueError)</code></pre>
+<p class="lead">Not an ilogs archive, a truncated or corrupted one, or a newer format.</p>
+<p class="note">Raised by <code>decompress</code>, <code>decompress_file</code>, <code>info</code> and <code>ilogs -d/-t/-l</code>. A subclass of <code>ValueError</code>.</p>
+<details class="doc"><summary>Docstring</summary><pre>Not an ilogs archive, a truncated or corrupted one, or a newer format.</pre></details>
+</section>
+<section class="api exception" id="api-CoderMismatch"><h3><a href="#api-CoderMismatch"><code>ilogs.CoderMismatch</code></a><span class="kind">exception</span></h3>
+<pre class="sig"><code>class ilogs.CoderMismatch(RuntimeError)</code></pre>
+<p class="lead">The archive's coder weights or tokenizer differ from the ones installed here.</p>
+<p class="note">A subclass of <code>RuntimeError</code>, raised before decoding starts, so you find out at once. Install the ilogs version and weights that wrote the archive (<code>ilogs -l -v FILE</code> shows them).</p>
+<details class="doc"><summary>Docstring</summary><pre>The archive&#x27;s coder weights or tokenizer differ from the ones installed here.</pre></details>
+</section>
+<p>Missing files and existing outputs raise the usual <code>FileNotFoundError</code> and <code>FileExistsError</code>.</p>
+<h2 id="constants">Constants</h2>
+<section class="api constant" id="api-DEFAULT_CODER"><h3><a href="#api-DEFAULT_CODER"><code>ilogs.DEFAULT_CODER</code></a><span class="kind">constant</span></h3>
+<p class="note">The internal name of the default model. You never need it: pass <code>"default"</code> or <code>"long"</code>.</p>
+</section>
+<h2 id="recipes">Recipes</h2>
+<details><summary>A progress bar with tqdm</summary>
+
+
+<div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ilogs</span><span class="o">,</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="n">src</span> <span class="o">=</span> <span class="s2">"big.log"</span>
+<span class="k">with</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">total</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">getsize</span><span class="p">(</span><span class="n">src</span><span class="p">),</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">unit_scale</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">bar</span><span class="p">:</span>
+    <span class="n">ilogs</span><span class="o">.</span><span class="n">compress_file</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="k">lambda</span> <span class="n">done</span><span class="p">,</span> <span class="n">total</span><span class="p">:</span> <span class="n">bar</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">done</span> <span class="o">-</span> <span class="n">bar</span><span class="o">.</span><span class="n">n</span><span class="p">))</span>
+</code></pre></div>
+
+
+</details>
+
+<details><summary>Many files in one process</summary>
+
+The model loads once per process, so loop in one process rather than calling the CLI per file:
+
+
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">glob</span><span class="o">,</span><span class="w"> </span><span class="nn">ilogs</span>
+<span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">glob</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"logs/*.log"</span><span class="p">):</span>
+    <span class="n">ilogs</span><span class="o">.</span><span class="n">compress_file</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">verify</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+
+
+</details>
+
+<details><summary>Several processes on one GPU</summary>
+
+Use the `spawn` start method (or import and call ilogs only inside the workers): CUDA cannot be shared across `fork`, and
+ilogs raises an error if a model loaded in the parent is used in a forked child.
+
+Each process needs about 8 GB of GPU memory. Cap each one with `ILOGS_GPU_GB` before importing ilogs; the archives do not
+change:
+
+
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ILOGS_GPU_GB"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"8"</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ilogs</span>
+</code></pre></div>
+
+
+</details>
+
+<details><summary>Check archives without a GPU</summary>
+
+
+<div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">glob</span><span class="o">,</span><span class="w"> </span><span class="nn">ilogs</span>
+<span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">glob</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.ilog"</span><span class="p">):</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">coder_label</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s2">"coder"</span><span class="p">]),</span> <span class="n">i</span><span class="p">[</span><span class="s2">"raw_bytes"</span><span class="p">],</span> <span class="s2">"-&gt;"</span><span class="p">,</span> <span class="n">i</span><span class="p">[</span><span class="s2">"archive_bytes"</span><span class="p">],</span> <span class="s2">"ratio"</span><span class="p">,</span> <span class="n">i</span><span class="p">[</span><span class="s2">"ratio"</span><span class="p">])</span>
+</code></pre></div>
+
+
+</details>
+
+<details><summary>Handle bad archives</summary>
+
+
+<div class="hl"><pre><span></span><code><span class="k">try</span><span class="p">:</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">decompress</span><span class="p">(</span><span class="n">blob</span><span class="p">)</span>
+<span class="k">except</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">FormatError</span><span class="p">:</span>
+    <span class="o">...</span>   <span class="c1"># not an archive, or truncated / corrupted</span>
+<span class="k">except</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">CoderMismatch</span><span class="p">:</span>
+    <span class="o">...</span>   <span class="c1"># written with other weights: install the version that wrote it</span>
+</code></pre></div>
+
+
+</details></main></div>
+<footer>Generated from the ilogs source by <code>docs/build.py</code>.</footer>
+<script>
+document.querySelectorAll("pre").forEach(function (pre) {
+  if (pre.closest(".sig") || pre.closest("details.doc")) return;
+  var b = document.createElement("button"); b.className = "copy"; b.textContent = "copy";
+  b.onclick = function () { navigator.clipboard.writeText(pre.innerText.replace(/\s+$/, "")); b.textContent = "copied";
+    setTimeout(function () { b.textContent = "copy"; }, 1200); };
+  pre.style.position = "relative"; pre.appendChild(b);
+});
+function openTarget() { var t = location.hash && document.getElementById(location.hash.slice(1));
+  for (var e = t; e; e = e.parentElement) if (e.tagName === "DETAILS") e.open = true; }
+window.addEventListener("hashchange", openTarget); openTarget();
+</script>
+</body></html>
