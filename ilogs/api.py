@@ -64,15 +64,17 @@ FORMAT = 3  # written; READ_FORMATS are read
 READ_FORMATS = (2, 3)
 # coder ids of format 3 (append-only: an id is never reused or renumbered)
 CODER_IDS = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
-             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21", 9: "ilogs-gpu-v21-long-window"}
+             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21", 9: "ilogs-gpu-v21-long-window",
+             10: "ilogs-gpu-v21.1"}
 NO_CODER, NAMED = 0, 255
 SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
 OLD_SUFFIXES = (".ilg",)
-DEFAULT_CODER = "ilogs-gpu-v21"
+DEFAULT_CODER = "ilogs-gpu-v21.1"
 # released weights on the Hugging Face Hub: coder -> (repo, revision, sha256 of the integer weights). The repo holds the flat
 # layout of `python -m ilogs.bundle --hf`; revision None (before the upload) means the coder is not downloadable yet
 HUB = {"ilogs-gpu-v21": ("imodels/ilogs-lm", None, "eed7f465bab11ea8bc4ea005ce86589458ed7f547754e710f8166f318a5673ff"),
-       "ilogs-gpu-v21-long-window": ("imodels/ilogs-lm-long", None,
+       "ilogs-gpu-v21.1": ("imodels/ilogs-lm", None, "eed7f465bab11ea8bc4ea005ce86589458ed7f547754e710f8166f318a5673ff"),
+       "ilogs-gpu-v21-long-window": ("imodels/ilogs-lm-long", "f755ced74cff1f6497822f7afc640b9ed0be18fe",
                                      "cd1a215bdb54b344139565221c614de83f1c803f386b36b39199604510b86a09")}
 LONG_CODER = "ilogs-gpu-v21-long-window"  # `ilogs --long`: higher ratio, about 6x slower
 FRAME = 1 << 30  # max raw bytes per frame
@@ -91,6 +93,8 @@ TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", nu
 # with the xz pick the archive of _selftest_xz_text() marked "+xz" when LZMA2 is smaller, as it must be). An
 # entry whose identity no longer matches (a version redefined) is ignored, and the self-test then checks the round trip only.
 SELFTEST = {
+    "ilogs-gpu-v21.1": ("d0ac49a4324466f9", ("1b70b54a67842367", "87cece7cf34326fe", "f4b9ed14b6d4c2df",  # = v21 bytes
+                                         "9e8671a603bc6832", "4623820b9e1344e6", "d61c22c9b96d5f14", "db50820bc9bd15fa+xz")),
     "ilogs-gpu-v21": ("61dcfb0f60acfc57", ("1b70b54a67842367", "87cece7cf34326fe", "f4b9ed14b6d4c2df",  # probe decides
                                        "9e8671a603bc6832", "4623820b9e1344e6", "d61c22c9b96d5f14",  # mixture forced
                                        "db50820bc9bd15fa+xz")),  # _selftest_xz_text: the model archive, and LZMA2 wins

@@ -184,9 +184,9 @@ def test_malformed_format3(fake):
 
 
 def test_coder_ids_registry():
-    """CODER_IDS is append-only: ids 1..8 keep their names (archives store only the id)"""
+    """CODER_IDS is append-only: ids 1..10 keep their names (archives store only the id)"""
     first = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
-             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21"}
+             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21", 9: "ilogs-gpu-v21-long-window", 10: "ilogs-gpu-v21.1"}
     assert all(api.CODER_IDS[k] == v for k, v in first.items())
     assert len(set(api.CODER_IDS.values())) == len(api.CODER_IDS) and api.NO_CODER not in api.CODER_IDS
     assert api.NAMED not in api.CODER_IDS
