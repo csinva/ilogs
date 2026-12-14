@@ -23,9 +23,36 @@ def _skip(pkg, mod):
     return pkg == "ilogs" and (mod in SKIP or mod.startswith("report_"))
 
 
+RELEASED = {"ilogs-gpu-v21.1": "ilogs-lm", "ilogs-gpu-v21-long-window": "ilogs-lm-long"}  # = ilogs.api.CODER_IDS
+
+
+def released_versions(src="ilogs/versions.py"):
+    """the wheel's ilogs/versions.py: the released coders' entries only (the research registry stays in the repo), with
+    their weight paths cut to the directory names the archive fingerprint uses (the API finds the weights on the Hub)"""
+    import runpy
+    from pathlib import Path
+    allv = runpy.run_path(src)["VERSIONS"]
+    out = {}
+    for name, hub_dir in RELEASED.items():
+        v = dict(allv[name])
+        assert Path(v["coder"]["int_model"]).parent.name == hub_dir, name
+        v["model"] = Path(v["model"]).name
+        v["coder"] = dict(v["coder"], int_model=f"{hub_dir}/{Path(v['coder']['int_model']).name}")
+        out[name] = v
+    return ('"""The released ilogs coders (generated from the repo\'s ilogs/versions.py by setup.py; weights: api.HUB)."""\n'
+            f"VERSIONS = {out!r}\n")
+
+
 class RuntimeOnly(build_py):
     def find_package_modules(self, package, package_dir):
         return [m for m in super().find_package_modules(package, package_dir) if not _skip(m[0], m[1])]
+
+    def build_module(self, module, module_file, package):
+        out = super().build_module(module, module_file, package)
+        if package in ("ilogs", ["ilogs"]) and module == "versions":
+            from pathlib import Path
+            Path(self.get_module_outfile(self.build_lib, ["ilogs"], "versions")).write_text(released_versions(module_file))
+        return out
 
 
 C11 = ["-O3", "-std=c11", "-Wall", "-Wextra", "-Werror=implicit-function-declaration"]

@@ -113,7 +113,7 @@ def main(argv=None):
     p.add_argument("-t", "--test", action="store_true", help="decompress and check archives, write nothing")
     p.add_argument("-v", "--verbose", action="store_true", help="print ratio and time per file")
     p.add_argument("-q", "--quiet", action="store_true", help="no progress bar (it is drawn only on a terminal)")
-    p.add_argument("--coder", default=api.DEFAULT_CODER, help=f"coder version (default {api.DEFAULT_CODER})")
+    p.add_argument("--coder", default=api.DEFAULT_CODER, help=f"coder: {', '.join(api.CODERS)} (default {api.DEFAULT_CODER})")
     p.add_argument("--long", action="store_true",
                    help=f"compress with the long-window model ({api.LONG_CODER}): higher ratio, about 6x slower")
     p.add_argument("-V", "--version", action="version", version=f"ilogs {__version__}")

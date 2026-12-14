@@ -1,7 +1,7 @@
 """Write a coder version's model bundle, the files ilogs.api needs on machines without the original paths.
 
-    python -m ilogs.bundle ilogs-gpu-v19.9 DEST       # then ILOGS_HOME=DEST
-    python -m ilogs.bundle --hf ilogs-gpu-v21 DEST    # the flat layout of the version's Hugging Face Hub repo
+    python -m ilogs.bundle ilogs-gpu-v21.1 DEST       # then ILOGS_HOME=DEST (e.g. for machines without internet)
+    python -m ilogs.bundle --hf ilogs-gpu-v21.1 DEST  # the flat layout of the version's Hugging Face Hub repo
 
 Copies the tokenizer and config files (not the float weights), the integer model file and the token-pair dictionary,
 keeping the directory names: they are part of the archive fingerprint, so archives come out byte-identical. The --hf layout
@@ -18,18 +18,35 @@ from safetensors import safe_open
 from .versions import VERSIONS
 
 
+def _dict_dir(pd):
+    """the token-pair dictionary dir named in the weights' metadata (relative in released files: under pairs.PAIRS_DIR)"""
+    if pd and not Path(pd).is_absolute():
+        from .pairs import PAIRS_DIR
+        pd = str(Path(PAIRS_DIR) / Path(pd).name)
+    return pd
+
+
+def _locate(version):
+    """(model dir, int file, pairs dict dir or None) of an installed coder (api._paths: local paths, a bundle, or the Hub)"""
+    from . import api
+    model, imodel, pairs_dir = api._paths(version)
+    pd = (json.loads(safe_open(str(imodel), "pt").metadata()["ilogs"]).get("pairs") or {}).get("dict_path")
+    if pd and pairs_dir is not None:
+        pd = str(Path(pairs_dir) / Path(pd).name)
+    return Path(model), Path(imodel), _dict_dir(pd)
+
+
 def write(version, dest):
     v = VERSIONS[version]
-    model, imodel = Path(v["model"]), Path(v["coder"]["int_model"])
-    root = Path(dest) / imodel.parent.name
-    (root / model.name).mkdir(parents=True, exist_ok=True)
+    model, imodel, pd = _locate(version)
+    root = Path(dest) / Path(v["coder"]["int_model"]).parent.name  # the names in versions.py: part of the fingerprint
+    mname, iname = Path(v["model"]).name, Path(v["coder"]["int_model"]).parent.name
+    (root / mname).mkdir(parents=True, exist_ok=True)
     for f in model.iterdir():
         if f.is_file() and f.suffix != ".safetensors" and not f.name.endswith(".sha256"):
-            shutil.copy2(f, root / model.name / f.name)
-    (root / imodel.parent.name).mkdir(exist_ok=True)
-    shutil.copy2(imodel, root / imodel.parent.name / imodel.name)
-    meta = json.loads(safe_open(str(imodel), "pt").metadata()["ilogs"])
-    pd = (meta.get("pairs") or {}).get("dict_path")
+            shutil.copy2(f, root / mname / f.name)
+    (root / iname).mkdir(exist_ok=True)
+    shutil.copy2(imodel, root / iname / Path(v["coder"]["int_model"]).name)
     if pd:
         (root / "pairs" / Path(pd).name).mkdir(parents=True, exist_ok=True)
         shutil.copy2(Path(pd) / "pairs.npy", root / "pairs" / Path(pd).name / "pairs.npy")
@@ -39,15 +56,13 @@ def write(version, dest):
 def write_hf(version, dest):
     """the flat Hub layout of a released version (api.HUB): the files the API needs, plus ilogs.json describing them"""
     from . import __version__, api
-    v = VERSIONS[version]
-    model, imodel = Path(v["model"]), Path(v["coder"]["int_model"])
+    model, imodel, pd = _locate(version)
     root = Path(dest)
     root.mkdir(parents=True, exist_ok=True)
     for f in api.FLAT[1:]:
         shutil.copy2(model / f, root / f)
     shutil.copy2(imodel, root / "model.safetensors")
     meta = json.loads(safe_open(str(imodel), "pt").metadata()["ilogs"])
-    pd = (meta.get("pairs") or {}).get("dict_path")
     if pd:
         (root / "pairs" / Path(pd).name).mkdir(parents=True, exist_ok=True)
         shutil.copy2(Path(pd) / "pairs.npy", root / "pairs" / Path(pd).name / "pairs.npy")

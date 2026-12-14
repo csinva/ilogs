@@ -1356,6 +1356,9 @@ VERSIONS["ilogs-gpu-v21"] = dict(VERSIONS["ilogs-gpu-v21-cand-v7s"])
 # v21 control, both orders): identical archives at every segment and on DEV / API inputs; zip per GB 7.79 / 7.88 / 8.06 / 8.17 /
 # 8.18 / 8.19 / 8.19 min at 512-32K (v21: 7.75 / 7.92 / 9.20 / 8.64 / 8.64 / 8.64 / 8.64), J -1.34 at 2K and about -0.48 at 4K-32K.
 VERSIONS["ilogs-gpu-v21.1"] = dict(VERSIONS["ilogs-gpu-v21"], archive=dict(VERSIONS["ilogs-gpu-v21"]["archive"], nmix_probe=2))
+# the release file of ilogs-gpu-v21.1 (2026-12-14, ilogs-api): the v7s_lr12 int with the same tensors and its metadata's local
+# paths scrubbed (pairs dict_path relative), as uploaded to imodels/ilogs-lm; ilogs-gpu-v21 keeps the original file
+VERSIONS["ilogs-gpu-v21.1"]["coder"] = dict(VERSIONS["ilogs-gpu-v21.1"]["coder"], int_model="/data20/chandan.singh/models/ilogs-lm/model.safetensors")
 
 # ilogs-gpu-v21-long-window (2026-12-13, final release, long-window line) = ilogs-gpu-v21-cand-v7l: the v7l_lr6 int model (20
 # layers, v18wc_long's windows, healed on the decontaminated mix v7) with the final engine rules. FINAL v1 look #3 (pre-registered

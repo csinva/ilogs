@@ -67,11 +67,13 @@ The CLI draws a progress bar on stderr when it is a terminal (`-q` turns it off)
   `ILOGS_RESEARCH=1`. Several processes can share one GPU (each needs about 8 GB; `multiprocessing` workers take a
   smaller share by default); `ILOGS_GPU_GB` caps one process's KV cache (same bytes). Zipping 1 GB uses about 33 GB of host
   memory, unzipping about 40 GB.
-- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v21`, `ilogs/versions.py`), and
-  decompress loads that coder.
-- **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
-  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v21 DIR` writes one, and archives
-  are byte-identical with either. The weights are not published yet.
+- **Two models.** `ilogs-gpu-v21.1` (the default; weights [imodels/ilogs-lm](https://huggingface.co/imodels/ilogs-lm),
+  405 MB) and `ilogs-gpu-v21-long-window` (`--long`; [imodels/ilogs-lm-long](https://huggingface.co/imodels/ilogs-lm-long),
+  508 MB). An archive names the model that wrote it, and decompress loads that one. Archives of ilogs before 1.0 are not read
+  (use `pip install "ilogs<1.0"` for them).
+- **Weights.** Downloaded from the Hugging Face Hub on first use (pinned revision, sha256 checked), or found in a bundle under
+  `$ILOGS_HOME` (default `~/.cache/ilogs`; `python -m ilogs.bundle ilogs-gpu-v21.1 DIR` writes one from a machine that has
+  them); archives are byte-identical either way.
 - **Speed.** On one H100, 1.2 x zip time + unzip time is about 23 min per GB at ratio 12.75; a 1 MB file zips in under
   1 s and unzips in about 3 s, a 40 MB file in 17 s and 42 s ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
 
@@ -80,8 +82,8 @@ LM on the CPU (fp32; `parallel_zip` needs AVX-512 and gcc, and compiles its kern
 GPU engine and its archives are not `.ilog` files.
 
 **Research code** (`pip install -e ".[dev,reports]"`): the vLLM coder `ilogs.vllm_coder.VllmCoder`, finetuning
-(`ilogs/finetune/`) and the report generators stay in the repo but are left out of the wheel. Run the tests with
-`python -m pytest`.
+(`ilogs/finetune/`), the report generators and the research coders of `ilogs/versions.py` stay in the repo but are left out
+of the wheel; the API runs a research coder only with `ILOGS_RESEARCH=1`. Run the tests with `python -m pytest`.
 
 ## Research side projects
 
