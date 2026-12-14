@@ -846,6 +846,7 @@ def ablation_chart(overview):
 CSS = """body {padding-block:1.25rem 3rem}
 article {max-width:82ch; margin-inline:auto; line-height:1.5}
 article p, article p.lead {max-width:none; margin-block:.65rem}
+article p, article li {text-align:justify; hyphens:auto; -webkit-hyphens:auto}  /* justified, not ragged right (user) */
 article > h2 {margin-block:1.2rem .45rem}
 article > h3 {margin-block:1rem .35rem}
 article details.more {margin-block:.7rem}
