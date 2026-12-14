@@ -108,7 +108,7 @@ def _load(repo):
         model = AutoModelForCausalLM.from_pretrained(repo, local_files_only=True, dtype=torch.float32).eval()
     except OSError:
         pytest.skip(f"{repo} is not in the local Hugging Face cache (set HF_HOME)")
-    ids = tok(open(ROOT / "data/sample_texts/Apache_2k.log").read())["input_ids"][:N_TOKENS]
+    ids = tok(open(str(Path(__file__).resolve().parent / "fixtures" / "Apache_2k.log")).read())["input_ids"][:N_TOKENS]
     return model, ids
 
 

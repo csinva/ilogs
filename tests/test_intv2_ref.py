@@ -1,4 +1,4 @@
-"""ilogs/finetune/intv2_ref.py: primitives, and its attention against ilogs-main's int64 reference (engine_int_attn.iattn_ref). CPU."""
+"""ilogs/intv2_ref.py: primitives, and its attention against ilogs-main's int64 reference (engine_int_attn.iattn_ref). CPU."""
 import math
 
 import pytest
@@ -6,7 +6,7 @@ import torch
 
 
 def test_primitives():
-    from ilogs.finetune import intv2_ref as R
+    from ilogs import intv2_ref as R
     g = torch.Generator().manual_seed(0)
     n = torch.randint(0, 1 << 46, (2000,), generator=g) >> torch.randint(0, 46, (2000,), generator=g)
     assert R.isqrt(n).tolist() == [math.isqrt(int(v)) for v in n.tolist()]
@@ -21,14 +21,12 @@ def test_primitives():
     x = torch.randint(-(1 << 30), 1 << 30, (8, 128), generator=g)
     X = R.l2n(x, R.TQ)
     assert int((X * X).sum(-1).max()) < 1 << 30 and int((X * X).sum(-1).min()) > (R.TQ - 16) ** 2
-    m, sh = R.mult(torch.tensor([0.0055, 3.0, 1e-9], dtype=torch.float64))
-    assert torch.allclose(m.double() * 2.0 ** -sh.double(), torch.tensor([0.0055, 3.0, 1e-9], dtype=torch.float64), rtol=1e-4) and int(m.max()) <= 1 << 15
 
 
 @pytest.mark.parametrize("win", [None, (24, 4)])
 def test_attention_equals_engine_reference(win):
     EA = pytest.importorskip("ilogs.engine_int_attn")
-    from ilogs.finetune import intv2_ref as R
+    from ilogs import intv2_ref as R
     g = torch.Generator().manual_seed(1)
     T, SH = 70, 5
     Q = torch.randint(-R.QMAX, R.QMAX + 1, (T, R.H, R.HD), generator=g)

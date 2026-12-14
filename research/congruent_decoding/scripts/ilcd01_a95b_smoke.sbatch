@@ -13,7 +13,7 @@
 #SBATCH --exclusive
 #SBATCH --time=02:30:00
 #SBATCH --exclude=voyage-gpu-[1-2],voyage-gpu-13,voyage-gpu-19,voyage-gpu-31,voyage-gpu-41,voyage-gpu-42
-#SBATCH --output=/data/chandan.singh/misc/ilogs/reports/slurm_scripts/slurm_logs/%x_%j.out
+#SBATCH --output=/data20/chandan.singh/runs/slurm_logs/%x_%j.out
 set -euo pipefail
 LC=/data/chandan.singh/misc/ilogs
 export SQSH="${SQSH:-/data19/chengchengpei/vllm-openai-v0.31.0.sqsh}"

@@ -1,4 +1,4 @@
-"""ilogs-int-v3 (v14) on CUDA: the integer program of ilogs/finetune/intv3_ref.py on the kernels of ilogs-int-v2
+"""ilogs-int-v3 (v14) on CUDA: the integer program of ilogs/intv3_ref.py on the kernels of ilogs-int-v2
 (engine_intv2_fused.py, engine_int.py, engine_int_attn.py) plus what v3 changes:
   embedding   x0 = requant(head.w[t] * head.m[t], -(16 + E)) from the tied int8 head (no embedding tensor)
   static      norm8 / A8 / D8 sites with a fixed power-of-two step (_norm8s, _oreq3, _silureq3 with STATIC): no row max,
@@ -32,8 +32,8 @@ ZWARPS = int(_os.environ.get("ILOGS_IZWARPS", "8"))
 ZSTAGES = int(_os.environ.get("ILOGS_IZSTAGES", "3"))
 from .engine_intv2_fused import (_bitlen, _isqrt, _norm8, _req8_rows, QKR_WARPS, RECOMP, SPLIT, SPLIT_T, SATV, SATV_)
 from . import engine_intv2_coder as C2
-from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requant as rq_ref
-from .finetune.intv3_ref import IntV3
+from .intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requant as rq_ref
+from .intv3_ref import IntV3
 
 
 # ILOGS_GEMM_EPI (report 01b Table 0b row 12): GEMM epilogues of static sites (rowscale 1 / 0) with per-column shifts and, in the
@@ -867,7 +867,7 @@ class IntV3Fast(IntV3):
         # the v15 draft), False / None (meta "k4_layers", else none). v17.5: K4 also on windowed layers (ring caches; v24w 3, 10)
         super().__init__(path, "cuda", k4=k4)
         assert not self.k4_layers or self.q8, "K4 keys need int8 q"
-        self.k4 = bool(self.k4_layers)  # ilogs/finetune/intv4_k4_draft.py: K4 layers keep K4 + m (4 per key head) + E
+        self.k4 = bool(self.k4_layers)  # research/compress_v1/ilogs_research/finetune/intv4_k4_draft.py: K4 layers keep K4 + m (4 per key head) + E
         from safetensors import safe_open
         with safe_open(path, "pt", device="cuda") as f:
             for i, p in enumerate(self.layers):

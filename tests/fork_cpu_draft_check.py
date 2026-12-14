@@ -1,8 +1,8 @@
-# Fork-safety check for ilogs.specx.cpu_draft (run: .venv/bin/python tests/fork_cpu_draft_check.py): a forked child that drops its
+# Fork-safety check for ilogs.cpu_draft (run: .venv/bin/python tests/fork_cpu_draft_check.py): a forked child that drops its
 # inherited CpuDrafter and exits must not stop the parent's workers or unlink its shared memory.
 import os, sys, gc, numpy as np
 sys.path.insert(0, '.')
-from ilogs.specx.cpu_draft import CpuDrafter
+from ilogs.cpu_draft import CpuDrafter
 d = CpuDrafter(L=4096, S=2, off=np.array([0, 2048, 4096], np.int64), W=2, tbits=12, DR=1024)
 pid = os.fork()
 if pid == 0:

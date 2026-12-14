@@ -1,6 +1,7 @@
 """Fast zip (chunk=C, ilogs/parallel.py): round trips, one encoder forward per chunk, and the bitwise row-invariance
 premise on real models (rows 0..r of a fixed-shape forward must not depend on inputs after r)."""
 
+from pathlib import Path
 import random
 from types import SimpleNamespace
 
@@ -82,7 +83,7 @@ def test_rows_ignore_later_inputs_bitwise(repo, chunk):
     """The premise of parallel.py: same shape and cache, inputs after row r randomized -> rows 0..r bitwise equal."""
     from ilogs._cache import PreallocCache
     model, tok = _load(repo)
-    ids = tok.encode(open("data/sample_texts/Apache_2k.log").read()[:6000])
+    ids = tok.encode(open(str(Path(__file__).resolve().parent / "fixtures" / "Apache_2k.log")).read()[:6000])
     rng = random.Random(0)
     with torch.inference_mode():
         for prefix in (0, 37, 300, 700):
@@ -126,7 +127,7 @@ def test_round_trip_across_architectures(arch):
     pytest.importorskip("transformers")
     import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data" / "benchmarks"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "research" / "compress_v1" / "data" / "benchmarks"))
     from row_invariance import build
     model = build(arch)
     codec = ArithmeticCoder(model, chunk=16)

@@ -25,6 +25,7 @@ coder's own float64 scaling (scaled(b) = floor(b / 2^30 * width), range.c) again
 Needs VLLM_ENABLE_V1_MULTIPROCESSING=0 and one GPU, so the engine and worker share this process and its registries.
 """
 
+from . import _research  # research options only (ilogs/_research.py)
 import bisect, collections, json
 import hashlib
 import itertools
@@ -534,7 +535,7 @@ class _CDrafter:
 
 
 _GPU = {"g": None, "d": None, "gslot": None}
-# gpu-head (v6 experiment, ilogs/gpu_head.py): the learned draft head of the trunk, batched per request slot. "m": the model
+# gpu-head (v6 experiment, research/compress_v1/ilogs_research/gpu_head.py): the learned draft head of the trunk, batched per request slot. "m": the model
 # whose compute_logits ran last (the target: the spec stub never runs), "hid": that call's final-norm hidden states (one per
 # logits row), "h": the GpuHead (made on first use, kept across batches; slot max_num_seqs is a scratch slot for masked writes)
 _HEAD = {"m": None, "hid": None, "h": None}
@@ -560,7 +561,7 @@ def _head():
     if not _OPT.get("draft_head") or _HEAD["m"] is None:
         return None
     if _HEAD["h"] is None:
-        from .gpu_head import GpuHead
+        GpuHead = _research.load('gpu_head').GpuHead
         _HEAD["h"] = GpuHead(_OPT["draft_head"], _HEAD["m"].model.embed_tokens.weight, slots=_OPT["head_slots"] + 1,
                              W=_OPT["head_w"])
     return _HEAD["h"]
@@ -1013,7 +1014,7 @@ class VllmCoder:
             import vllm.v1.worker.gpu.spec_decode.rejection_sampler as _rs
             _rs.MAX_CHUNK_BYTES = int(spec_chunk)
         if attn_sink:  # sink experiment: sliding-window layers also attend to the first attn_sink positions (Triton backend)
-            from . import attn_sink as _sink
+            _sink = _research.load('attn_sink')
             _sink.install(attn_sink)
         import vllm
         self.SamplingParams = SamplingParams

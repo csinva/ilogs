@@ -18,6 +18,7 @@ varint len(body) | body = the coder's single-input container without its 12-byte
 
     blob = compress_archive(coder, texts); texts == decompress_archive(coder, blob)
 """
+from . import _research  # research options only (ilogs/_research.py)
 import os
 import time
 
@@ -164,7 +165,7 @@ def markers(keep, offs):
 
 
 def _set_gains(eng, deltas, sign):
-    """v16: add (sign=1) or remove (-1) per-archive norm-gain deltas in place (ilogs/finetune/archive_gains.py names: l{i}.G1/G2/
+    """v16: add (sign=1) or remove (-1) per-archive norm-gain deltas in place (research/compress_v1/ilogs_research/finetune/archive_gains.py names: l{i}.G1/G2/
     Gq/Gk, Gf), in the reference int64 G and the engine's int32 copies, so tensors keep their addresses."""
     import torch
     for n, d in (deltas or {}).items():
@@ -181,11 +182,11 @@ def _set_gains(eng, deltas, sign):
 
 
 def _set_scales(coder, ks, sign, st=None):
-    """archive version 4: fold (sign 1) / restore (-1) per-archive channel scales (ilogs/archive_scales.py) in the engine's
+    """archive version 4: fold (sign 1) / restore (-1) per-archive channel scales (research/compress_v1/ilogs_research/archive_scales.py) in the engine's
     multipliers, before graph capture; st: also record which fast epilogues stayed on (epi3, qkr32)."""
     if ks is None:
         return
-    from . import archive_scales as AS
+    AS = _research.load('archive_scales')
     AS.set_scales(coder.eng, ks, sign)
     if st is not None:
         st["scale_flags"] = AS.engine_flags(coder.eng)
@@ -193,7 +194,7 @@ def _set_scales(coder, ks, sign, st=None):
 
 def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0, sample_texts=None):
     """v16 zip side: tune the int model's norm gains on the first sample_bytes of the archive's texts (one Tuner per coder)."""
-    from .finetune import archive_gains as AG
+    AG = _research.load('finetune.archive_gains')
     if getattr(coder, "_gtuner", None) is None:
         coder._gtuner = AG.Tuner(coder.int_model, head_windows=getattr(getattr(coder, "eng", None), "head_windows", None) or None)  # tune under the windows the archive codes with
     src = list(sample_texts or texts)
@@ -355,9 +356,9 @@ def _compress_archive_t(coder, texts, *args, size_tiers=None, **kw):
 def _compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
                      vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None,
                      scales=None, prep_only=False, prepped=None, fmt=0, vfull_max_tokens=0, compact_max_bytes=0):
-    """prep_only / prepped (ilogs/gb_multi.py pipelining; plain archives only: no gains, scales, select_thr or copy hints):
+    """prep_only / prepped (research/compress_v1/ilogs_research/gb_multi.py pipelining; plain archives only: no gains, scales, select_thr or copy hints):
     prep_only returns the CPU state up to the GPU (a dict, picklable); prepped=that dict codes it, giving the same bytes.
-    scales (ilogs/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
+    scales (research/compress_v1/ilogs_research/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
     sample_bytes=16e6, seed=0, sample_texts=None); alone, or tuned jointly with the norm gains when gains is set too. The k blob
     follows the (optional) gains blob in the header; kept only if the tuner's held-out estimate pays for it (GAINS_DROP_PCT).
     copy_dp_on: zip-time copy hints (ilogs/copy_dp.py, gated); None = env ILOGS_COPY_DP (default off), True/False = the version's choice.
@@ -381,7 +382,7 @@ def _compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask
     def tune_g(texts):
         nonlocal sd
         if scales:
-            from . import archive_scales as AS
+            AS = _research.load('archive_scales')
             o = dict(scales)
             if gains:
                 for k_ in ("sample_bytes", "sample_texts"):
@@ -447,7 +448,7 @@ def _compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask
     tun = bool(gains or scales)
     if tun:  # v16: per-archive norm gains (and / or channel scales), tuned on a sample of this archive's texts; the deltas travel in the header.
         # ILOGS_PREP_OVERLAP (default on): the CPU prep runs in a worker thread while the GPU tunes the gains (same bytes)
-        from .finetune import archive_gains as AG
+        AG = _research.load('finetune.archive_gains')
         if PREP_OVERLAP:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(1) as ex:
@@ -463,7 +464,7 @@ def _compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask
         gb = AG.serialize(gd) if gd is not None else b""
         st["gains_bytes"] = len(gb); t = time.time()
         if sd is not None:
-            from . import archive_scales as AS
+            AS = _research.load('archive_scales')
             sb = AS.serialize(sd, len(coder.eng.layers))
             st["scales_bytes"] = len(sb)
     if (prep_only or prepped is not None) and (tun or select_thr is not None):
@@ -479,7 +480,7 @@ def _compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask
             texts, flags, counts, offs, G, keep, copies, pst = prep(texts)
         st.update(pst); t = time.time()
     if gd is not None or sd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
-        from .finetune import archive_gains as AG
+        AG = _research.load('finetune.archive_gains')
         ng = AG.net_gain_pct(ginfo, int(keep.sum()))
         st["gains_net_pct"] = ng
         if ng is not None and ng >= GAINS_DROP_PCT:
@@ -578,13 +579,13 @@ def _read_v2(coder, blob):
         marker, pos = _read_varint(blob, pos)
     gd = None
     if fl & 4:  # v16 (archive version 3): per-archive norm-gain deltas
-        from .finetune import archive_gains as AG
+        AG = _research.load('finetune.archive_gains')
         L, pos = _read_varint(blob, pos)
         gd = {n: v for n, v in AG.deserialize(bytes(blob[pos:pos + L])).items() if np.any(v)}
         pos += L
     sd = None
     if blob[4] == VERSION + 2:  # archive version 4: per-archive channel scales (archive_scales), after the gains blob
-        from . import archive_scales as AS
+        AS = _research.load('archive_scales')
         L, pos = _read_varint(blob, pos)
         sd = AS.deserialize(bytes(blob[pos:pos + L]))
         pos += L

@@ -55,10 +55,12 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
 - **Keep datasets separate** so adding or dropping one never forces a rerun: define inputs in `data/benchmarks/datasets.py` (set ids like `loghub-10k`), write one result file per dataset and cut (`results/<experiment>/<set>.json`), never batch or time files of different datasets together, skip sets whose result exists, and have table generators read whichever set files exist
 
 # Layout
-- `ilogs/`: the package
-- `research/<project>/`: side projects (`hutter_prize/`, `congruent_decoding/`), each with its code, `results/`, `scripts/` (slurm) and its own numbered `reports/` series, listed on the index by `reports/make_index.py` (`SERIES`)
-- `reports/`: HTML reports, `theme.css`, `make_index.py`; `reports/slurm_scripts/`: slurm jobs (`slurm_logs` is a symlink into `/data20`)
-- `data/`: sample texts and benchmark scripts/results
+- `ilogs/`: the package, only what a user needs to run ilogs (API, CLI, released coders, engine, CPU coder). Research code must not live here; research options reach their code through `ilogs/_research.py` only
+- `tests/`: the package's tests (fixtures in `tests/fixtures/`)
+- `research/compress_v1/`: the research behind ilogs 1.0; run its scripts from this directory (`.venv` there links to the repo venv)
+    - `ilogs_research/`: research package (finetuning `finetune/`, speculation studies `specx/`, the research coder registry `versions.py`, report generators), installed with `uv pip install -e research/compress_v1`
+    - `data/`: sample texts and benchmark scripts/results; `reports/`: HTML reports, `theme.css`, `make_index.py`; `slurm_scripts/`: slurm jobs (`slurm_logs` is a symlink into `/data20`); `tests/`: research tests
+- `research/<project>/`: other side projects (`hutter_prize/`, `congruent_decoding/`), each with its code, `results/`, `scripts/` (slurm) and its own numbered `reports/` series, listed on the index by `research/compress_v1/reports/make_index.py` (`SERIES`)
 
 # Times
 - Report all times and timezones in ET (America/New_York), in reports, status updates and job checks. Prefix shell commands that print times with `TZ=America/New_York` (e.g. `date`, `squeue`, `sacct`) since the machines run on UTC

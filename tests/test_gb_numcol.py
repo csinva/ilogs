@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "research" / "compress_v1" / "data" / "benchmarks"))
 from ilogs import gb_fields, gb_numcol, hoist  # noqa: E402
 
 

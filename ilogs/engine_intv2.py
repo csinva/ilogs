@@ -1,4 +1,4 @@
-"""ilogs-int-v2 on CUDA kernels (v11, E5): the finetune session's exact int64 reference forward (ilogs/finetune/intv2_ref.py)
+"""ilogs-int-v2 on CUDA kernels (v11, E5): the finetune session's exact int64 reference forward (ilogs/intv2_ref.py)
 with its matmuls replaced by the integer kernels: int8 GEMMs with the (rs, m, sh) requant epilogue (ilogs/engine_int.py)
 and the two-pass integer attention with the cubic P (ilogs/engine_int_attn.py). The elementwise steps (norms, RoPE, SiLU,
 int8 rounding of rows) stay int64 torch for now. Every value is an integer, so the result must equal the reference bit for
@@ -9,7 +9,7 @@ bit; data/benchmarks/intv2_check.py compares the per-layer residual hashes, logi
 """
 import torch
 
-from .finetune.intv2_ref import IntV2, H, HK, HD, POLY, OSH, SAT, I64, req8, rowscale, sha
+from .intv2_ref import IntV2, H, HK, HD, POLY, OSH, SAT, I64, req8, rowscale, sha
 from .engine_int import igemm, requant
 from .engine_int_attn import iattn
 
@@ -91,12 +91,12 @@ class IntV2Step(IntV2Cuda):
         c, s = self.cos[pos][:, None, :], self.sin[pos][:, None, :]
         a, b = X[..., :HD // 2], X[..., HD // 2:]
         R = torch.cat([(a * c - b * s + (1 << 13)) >> 14, (b * c + a * s + (1 << 13)) >> 14], -1)
-        from .finetune.intv2_ref import requant as rq
+        from .intv2_ref import requant as rq
         return rq(R * m, torch.tensor(sh, device=R.device)).clamp(-lim, lim)
 
     @staticmethod
     def _l2n(x):
-        from .finetune.intv2_ref import l2n, TQ
+        from .intv2_ref import l2n, TQ
         return l2n(x, TQ)
 
     @torch.no_grad()

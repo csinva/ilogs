@@ -15,7 +15,7 @@ import triton.language as tl
 from .engine_int import igemm, igemm_rq, requant  # noqa: F401
 from .engine_int_attn import iattn, iattn_split
 from .engine_intv2 import IntV2Step
-from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, I64
+from .intv2_ref import H, HK, HD, POLY, OSH, TQ, I64
 
 SATV = 2147483647
 
@@ -285,7 +285,7 @@ HEAD_CFG_BIG = (32, 128, 64, 4, 3)
 def head_logits(m, x, out=None, cfg=None, tmax=False):
     """x int64 [R, 1024] (forward output rows) -> int32 [R, V] logits, equal to IntV2.logits. tmax: also return the row max
     per column tile (int32 [R, cdiv(V, BN)]), from the GEMM epilogue."""
-    from .finetune.intv2_ref import l2n, T_HEAD
+    from .intv2_ref import l2n, T_HEAD
     X = l2n(x, T_HEAD)
     xh, xl = _split8(X)
     R, V = X.shape[0], m.head_wh.shape[0]

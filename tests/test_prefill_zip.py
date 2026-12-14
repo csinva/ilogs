@@ -1,6 +1,7 @@
 """Parallel-forward zip on CPU (parallel_zip=True, ilogs/prefill.py): one forward per context window must give exactly the
 bytes of the sequential encoder on the same patched model, and round-trip through the ordinary sequential decoder."""
 
+from pathlib import Path
 import pytest
 import torch
 
@@ -16,7 +17,7 @@ def _load(repo):
         pytest.skip(f"{repo} weights not cached")
 
 
-TEXT = open("data/sample_texts/OpenSSH_2k.log", encoding="utf-8", errors="ignore").read()[:2500]
+TEXT = open(str(Path(__file__).resolve().parent / "fixtures" / "OpenSSH_2k.log"), encoding="utf-8", errors="ignore").read()[:2500]
 
 
 @pytest.mark.integration

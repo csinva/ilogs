@@ -21,13 +21,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
-reports = ["markdown-it-py>=4.3.0"]
 
 [project.scripts]
 ilogs = "ilogs.cli:main"
 
 [tool.setuptools]
-packages = ["ilogs", "ilogs.finetune", "ilogs.invariant", "ilogs.specx"]
+packages = ["ilogs", "ilogs.invariant"]
 
 [tool.setuptools.package-data]
 "ilogs.invariant" = ["kernels.c"]  # compiled at first use (ilogs/invariant/build.py)

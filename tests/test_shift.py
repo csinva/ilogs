@@ -2,13 +2,14 @@
 instead of re-prefilling the kept tokens. Checks the rotation against a fresh prefill (layer 0, whose keys depend only on token
 and position), the losslessness of one-forward zip and of the sequential coder, and the format flag."""
 
+from pathlib import Path
 import pytest
 import torch
 
 from ilogs import ArithmeticCoder
 from ilogs._cache import PreallocCache
 
-TEXT = open("data/sample_texts/OpenSSH_2k.log", encoding="utf-8", errors="ignore").read()[:2500]
+TEXT = open(str(Path(__file__).resolve().parent / "fixtures" / "OpenSSH_2k.log"), encoding="utf-8", errors="ignore").read()[:2500]
 
 
 def _load(repo):
