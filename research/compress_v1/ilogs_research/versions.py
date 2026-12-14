@@ -1407,6 +1407,13 @@ _ABL21.update({
     "nospec-nopipe": dict(_NS, coder=dict(_NS["coder"], zip_stream=False, zip_up32=False)),
     "nospec-nofields": dict(_NS, archive=dict(_NS["archive"], fields=())),
     "nospec-noframe2": dict(_NS, coder=dict(_NS["coder"], frame2=False)),
+    # the clean speculation arm: the release's mixture kept (the bisect showed copies, not the mixture, break unzip without drafts),
+    # copies off; Table A1's speculation row is this arm over "nocopies" (same archive bytes, drafts only differ)
+    "nospec-nocopies-mix": dict(_R, coder=dict(_R["coder"], spec=0, cpu_draft=0, spec_adapt=False, dedup=0, dedup_near=0)),
+    # ...which also fails (job 2689143): without drafts, unzip breaks with copies on and, separately, with the mixture on. So the
+    # speculation row is "nospec-nocopies" (no drafts, no copies, no mixture) over this arm (no copies, no mixture, drafts on):
+    # the two write the same archive and differ only in the drafts
+    "nocopies-nmix": dict(_R, coder=dict(_R["coder"], dedup=0, dedup_near=0), archive=dict(_R["archive"], nmix=None)),
 })
 for _k, _v in _ABL21.items():
     VERSIONS[f"ilogs-gpu-v21.1-abl-{_k}"] = _v

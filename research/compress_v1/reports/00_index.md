@@ -81,7 +81,7 @@ Two research works ([Adams et al.][Adams] & [Yan et al.][Yan]) further optimize 
 
 {view macunzip} Unzip time for 1 GB on a Mac; compression ratio on the Wikipedia & agent log mix (1/4 & 3/4). Times on an Apple M5 Max laptop with 48 GB, its GPU for the language-model methods. ilogs writes the same archives as on the H100{{mac_ilogs_note}}. tufazip, ts_zip, NNCP & Yan et al. cannot run on a Mac; the other baselines appear as their Mac runs finish.
 
-{view mb10} Zip + unzip time for one 10 MB archive. ilogs from small runs & 64 MB runs, counting one model load;
+{view mb10} Zip + unzip time for one 10 MB archive. ilogs timed on real 10 MB archives, counting one model load;
 the other compressors as their time for 1 GB divided by 100. Times are estimates on 8 CPU cores (16 threads), plus one H100 GPU for the language-model methods.
 
 {view wiki} Compression ratio & zip + unzip time for 1 GB of Wikipedia alone (enwik8). Times are estimates on 8 CPU cores (16 threads), plus one H100 GPU for the language-model methods.
@@ -125,7 +125,8 @@ changes taken out.
 
 ilogs' lines are as in Fig. [1](#fig-1): the main model over segment lengths & the long-window model above it. Each
 ablation is measured at 8K segments on 64 MB of agent logs & 64 MB of Wikipedia (weighted 3/4 & 1/4), as a change in
-ratio, zip & unzip time against ilogs in the same job, & drawn at ilogs' 8K point with that change applied. The base
+ratio, zip & unzip time against ilogs in the same job (times taken to 1 GB as for ilogs' own points where the runs
+allow, see Table [A1](#tab-ablate)), & drawn at ilogs' 8K point with that change applied. The base
 model runs in our engine with integer weights it was not trained for, which costs it 1 to 5% in bits, so its ratio
 here is slightly low. No custom kernels compares the base model in vLLM with the base model in our engine without the
 compression engine & keeps ilogs' ratio. The gray square is paq8px -8, the best classical compressor, from
@@ -137,9 +138,11 @@ Fig. [2](#fig-2). Every round trip restored its input exactly. One H100 per job.
 **Table 1.** The changes in ilogs, by group. Where a change can be taken out of the final version, the row gives the
 effect of taking it out at 8K segments, measured against ilogs in the same job on 64 MB of each dataset: the change in
 compression ratio (on the mix, & on Wikipedia & agent logs alone), zip & unzip time as multiples of ilogs', & zip +
-unzip minutes for 1 GB. The stock-model row's times use the same 1 GB estimate as ilogs' own points; the others are
-ratios of the 64 MB runs, since ilogs does not fill every GPU slot at 64 MB. Time changes of a few percent are within
-run-to-run noise. Other rows give the gain measured when the change was added.
+unzip minutes for 1 GB. Times use the same 1 GB estimate as ilogs' own points (each side's GPU speed from a 4K run that
+keeps every slot busy) where both sides have one; the whole engine, the last fine-tune & our kernels use the 8K runs'
+times. Without drafts the engine decodes only with copies & the n-gram mixture off, so speculative unzip is measured with
+both off on each side, at 4K. Time changes of a few percent are within run-to-run noise. Other rows give the gain measured
+when the change was added.
 :::
 :::
 ### 3.1. An optimized LM {#sec-3-1}
@@ -284,7 +287,7 @@ of MB per second, which is why it remains the default for logs.
 apart (for example as deltas), & pass the pieces to classical coders. Our side streams for timestamps, hex values
 & IDs follow the same idea, but find the structure automatically rather than with rules for each log format, & the
 remaining text goes to a learned model. We ran all five with their published code & their papers' best settings, fixing bugs in LogReducer's &
-LogShrink's own code that lost bytes. On Loghub they reach ratios of 15× to 27× (ilogs 28×, paq8px 47×, xz 21×);
+LogShrink's own code that lost bytes. On Loghub they reach ratios of 15× to 27× (ilogs {{lh['ilogs'][0]:.0f}}×, paq8px {{lh['paq'][0]:.0f}}×, xz 21×);
 LogReducer, LogShrink & LogLite restore every file exactly, Denum does not, & Logzip has no decompressor. On agent
 sessions, which are not built from fixed templates, LogReducer (3.0×), LogShrink (3.1×) & LogLite (6.1×) all fall
 below xz (6.3×). We found no LLM-based compressor built for logs.
@@ -364,9 +367,10 @@ Please cite ilogs if you use it in an academic work :)
   build the cost of one 10<sup>9</sup>-byte archive from its parts: costs paid once per archive (loading the model,
   capturing the GPU graphs, the last partly empty unzip batch) once; CPU work at the 64 MB run's rate per byte; & GPU
   time as the GB's token count over the GPU's speed with every decoding slot busy (for 8K segments, whose 64 MB run
-  cannot fill the GPU, at the 4K run's rate). We then scale zip by {{zip_cal:.2f}} & unzip by {{unzip_cal:.2f}}, the
-  measured over the estimated time of full 1 GB Wikipedia archives (enwik9). The 10 MB view interpolates between small
-  archives & 64 MB runs, again with one model load. The slowest baselines (LLMZip, llama-zip & AlphaZip) ran on one or
+  cannot fill the GPU, at the 4K run's rate). We then scale zip by {{zip_cal:.2f}} & unzip by {{unzip_cal:.2f}} for the
+  main model ({{long_zip_cal:.2f}} & {{long_unzip_cal:.2f}} for the long-window model), the measured over the estimated time
+  of full 1 GB Wikipedia archives (enwik9) of each model. For ilogs, the 10 MB view times real 10 MB
+  archives (the first 10 MB of each set, with one model load) & takes their ratio from the benchmark files. The slowest baselines (LLMZip, llama-zip & AlphaZip) ran on one or
   two files of each set, or on their first 256 KB or 64 KB, & LMIC's unzip time is estimated from a sample.
 
 

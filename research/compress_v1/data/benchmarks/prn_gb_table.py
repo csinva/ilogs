@@ -159,7 +159,10 @@ if FINAL:  # each row also against the reference curve (w53b-v203 / w53b, see FI
         print(f"  {k:14} ratio {v['ratio']:.3f} zip {v['zip_s']:.1f} s unzip {v['unzip_s']:.1f} s exact {v['exact']}")
     print("\nLoghub (per-GB estimate):")
     for sg in sorted(lh.get(CAND, {})):
-        c, x = lh[CAND][sg], lh[CTRL][sg]
+        c, x = lh[CAND][sg], lh.get(CTRL, {}).get(sg)
+        if x is None:  # no same-job control (v21.1's Loghub job 2688645 ran v21.1 alone)
+            print(f"  {sg:>6}: {CAND} {c['ratio']:.3f} J {c['J']:.2f}")
+            continue
         print(f"  {sg:>6}: {CAND} {c['ratio']:.3f} ({100 * (c['ratio'] / x['ratio'] - 1):+.2f}%) J {c['J']:.2f} ({c['J'] - x['J']:+.2f}) | {CTRL} {x['ratio']:.3f} J {x['J']:.2f}")
     Path(f"data/benchmarks/results/v15_gb/prn_gb_table_{'v21_1' if V211 else 'v21_final'}.json").write_text(json.dumps(dict(jobs=sorted(jobs), rows=out, loghub=lh, mb10=mb10), indent=1))
 elif FULL:

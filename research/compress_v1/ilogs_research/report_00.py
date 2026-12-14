@@ -573,6 +573,63 @@ def abl21(knob, seg=8192):
     return out
 
 
+def abl21_rate(knob):
+    """(ratio, zip x, unzip x) of abl21 arm <knob> over the v21.1 control on the per-GB footing of ilogs' own 8K points: each side's
+    estimate (long_bench_table.gb_estimate) takes its CPU work, zip speed and drain from its 8K 64 MB run and its steady unzip rate
+    from its 4K run (slurm_scripts/il00_ablate21.sh with segment 4096: enwik8 64 MB, PairLogs 128 MB, as the v21.1 curve's 8K
+    points borrow it); the control's from the v21.1 rows of the same jobs. Ratio: the 8K runs' (abl21). Mix 1/4 enwik8, 3/4
+    PairLogs (geometric). None until every run exists and the 4K runs reached a steady phase."""
+    import long_bench_table as bench
+    f8 = abl21(knob)
+    if not f8:
+        return None
+    rows = [json.loads(line) for line in open(bench.GBRES) if "[abl21-" in line]
+
+    def last(tag, st, seg, job=None, mb=None):
+        c = [r for r in rows if r["arm"].endswith(f"[abl21-{tag}]") and r["set"] == st and r.get("segment") == seg and r.get("roundtrip")
+             and (job is None or r["job"] == job) and (mb is None or r.get("mb") == mb)]
+        return c[-1] if c else None
+
+    def est(a8, r4):
+        if not (a8 and r4 and bench.gb_steady(r4)):
+            return None
+        u = a8["unzip_stats"]
+        rate = dict(r4, bytes=a8["bytes"], zip_s=a8["zip_s"], unzip_s=a8["unzip_s"], stats=a8["stats"],
+                    unzip_stats=dict(r4["unzip_stats"], drain_s=u.get("drain_s") or u["unzip_gpu_s"]))
+        return bench.gb_estimate(a8, rate)
+    lz, lu = 0.0, 0.0
+    for st, w, mb4 in (("rate_enwik8", 0.25, 64), ("rate_pairlogs", 0.75, 128)):
+        a8 = last(knob, st, 8192, mb=64)
+        a4 = last(knob, st, 4096, mb=mb4)
+        if not (a8 and a4):
+            return None
+        e_a, e_r = est(a8, a4), est(last("ref", st, 8192, a8["job"]), last("ref", st, 4096, a4["job"]))
+        if not (e_a and e_r):
+            return None
+        lz += w * math.log(e_a[0] / e_r[0])
+        lu += w * math.log(e_a[1] / e_r[1])
+    return f8["mix"][0], math.exp(lz), math.exp(lu)
+
+
+def abl21_best(src):
+    """An ABL21_ROWS source's (ratio, zip x, unzip x, wiki ratio, logs ratio): per GB (abl21_rate) when its 4K runs exist, else the
+    8K 64 MB factors (abl21); a ("pair", a, b) source is arm a over arm b (both against their same-job controls, which cancel)."""
+    def one(k):
+        f = abl21(k)
+        if not f:
+            return None
+        g = abl21_rate(k) or f["mix"]
+        return g + (f["enwik8"][0], f["pairlogs"][0])
+    if isinstance(src, tuple) and src[0] == "pair":
+        if abl21_rate(src[1]) and abl21_rate(src[2]):
+            x, y = one(src[1]), one(src[2])
+        else:  # no per-GB estimate (the no-draft decoder records no steady phase): the 4K runs, the busiest GPU (PairLogs 128 MB)
+            fx, fy = abl21(src[1], 4096), abl21(src[2], 4096)
+            x, y = (fx and fx["mix"] + (fx["enwik8"][0], fx["pairlogs"][0])), (fy and fy["mix"] + (fy["enwik8"][0], fy["pairlogs"][0]))
+        return tuple(p / q for p, q in zip(x, y)) if x and y else None
+    return one(src)
+
+
 ABL21_ROWS = (  # Table 1 (collapsed under Fig. 3): (group, change, source). source: an abl21 knob measured against ilogs-gpu-v21.1 at
     # 8K, ("group", key) for a Fig. 3 group point, or ("note", text) for a change the final version cannot run without (the text gives
     # the gain measured when it was added, from report 01)
@@ -590,7 +647,9 @@ ABL21_ROWS = (  # Table 1 (collapsed under Fig. 3): (group, change, source). sou
     ("Engine", "N-gram mixture", "nmix"),
     ("Engine", "Side streams (timestamps, IDs)", "nofields"),
     ("Engine", "CPU drafts", "nocpudraft"),
-    ("Engine", "Speculative unzip", ("note", "The final engine does not unzip without it; when added: unzip about 1.5× faster")),
+    ("Engine", "Speculative unzip", ("pair", "nospec-nocopies", "nocopies-nmix")),  # measured with copies off: without speculation the engine
+    # decodes only without copies and without the n-gram mixture (jobs 2688986, 2689143), so this row is "no drafts" over
+    # "drafts" with both of those off in each (same archive bytes)
     ("Engine", "Base64 side stream", ("note", "Fires on none of these sets; about 1% higher ratio on base64-heavy files")),
     ("Engine", "LZMA fallback", ("note", "Fires on none of these sets; codes a frame with LZMA when that is smaller")),
     ("Kernels", "Our kernels (vLLM instead)", ("group", "kernels")),
@@ -614,7 +673,7 @@ def ablation_chart21(overview):
     o8 = next(p for p in ours if p["src"][1].endswith(" 8K"))
     v05 = next(p for p in overview if p["src"][0] == "gpu" and p["src"][1].startswith("8,192"))
     ab = F["basemodel-noengine"]["mix"]
-    meas = {"model": abl21_gb("basemodel", F["basemodel"]["mix"]), "engine": F["noengine"]["mix"],
+    meas = {"model": abl21_gb("basemodel", F["basemodel"]["mix"]), "engine": abl21_rate("noengine") or F["noengine"]["mix"],
             "kernels": (1.0, v05["zip"] / (o8["zip"] * ab[1]), v05["unzip"] / (o8["unzip"] * ab[2]))}
     pts, factors = [], {}
     for grp, kind in ((ours, "main model"), (longw, "long-window model")):
@@ -644,15 +703,15 @@ def ablation_chart21(overview):
         if isinstance(src, tuple) and src[0] == "note":
             rows.append((grp, what, None, src[1]))
             continue
-        if isinstance(src, tuple):  # a Fig. 3 group: its measured factors (kernels: times only, per-dataset ratios not split)
+        if isinstance(src, tuple) and src[0] == "group":  # a Fig. 3 group: its measured factors (kernels: times only, ratios not split)
             fr, fz, fu = meas[src[1]]
             f = {"model": F["basemodel"], "engine": F["noengine"]}.get(src[1])
             e, pl = (f["enwik8"][0], f["pairlogs"][0]) if f else (None, None)
-        else:
-            f = abl21(src)
-            if not f:
+        else:  # a knob or a pair of knobs: per GB when the 4K runs exist (abl21_best)
+            b = abl21_best(src)
+            if not b:
                 continue
-            (fr, fz, fu), e, pl = f["mix"], f["enwik8"][0], f["pairlogs"][0]
+            fr, fz, fu, e, pl = b
         J = (o8["zip"] * fz + o8["unzip"] * fu) / 60
         rows.append((grp, what, (100 * (fr - 1), fz, fu, J, e, pl), None))
     return f'<div class="benchmark-hero">{chart}</div>', factors, (rows, J0, F)
@@ -895,7 +954,8 @@ def values(series=None, segment_k=8):
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
     import long_bench_table as _lbt
-    nums.update(zip_cal=_lbt.ZIP_CAL, unzip_cal=_lbt.UNZIP_CAL)  # the per-GB estimator's calibration to real 1 GB archives (footnote)
+    cal = {k: tuple(c * f for c, f in zip((_lbt.ZIP_CAL, _lbt.UNZIP_CAL), _lbt.final_recal(k))) for k in ("v21gb", "v21lgb")}
+    nums.update(zip_cal=cal["v21gb"][0], unzip_cal=cal["v21gb"][1], long_zip_cal=cal["v21lgb"][0], long_unzip_cal=cal["v21lgb"][1])  # each model's calibration to its real 1 GB archives (footnote)
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
                     for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress", "hybridllm",
                                                          "llamazip", "alphazip", "lmic", "llmzip", "adams")

@@ -287,7 +287,7 @@ NEWGB += [("v21gb", "ilogs-gpu-v21.1", "v21.1 (the final release, short-window l
 BOLD.add("v21gb")
 NEWGB += [("v21lgb", "ilogs-gpu-v21-long-window", "v21 long-window line (the final release): v21-cand-v7l, the v7 long-window model with the final-eng + xz options, 8K-32K (prn_gb_table_v21_final_long.json)", "#2b8a3e", [])]
 FINAL_MB10 = {}  # (slot kind, label) -> {part: 10 MB row}: the release's 10 MB rows under Fig. 1's slots (report 00's 10 MB view)
-FINAL_RUNS = {"v21gb": dict(ver="ilogs-gpu-v21-cand-v7s", file=V21FINAL, model="v21.1"),  # ver: Loghub rows stay v21's (same archives; v21.1 has no full Loghub run)
+FINAL_RUNS = {"v21gb": dict(ver="ilogs-gpu-v21.1", file=V21FINAL, model="v21.1"),  # ver: Loghub rows, v21.1's own since job 2688645 (2026-12-14)
               "v21lgb": dict(ver="ilogs-gpu-v21-cand-v7l", file=V21FINAL_LONG, model="v21v7l")}  # FIG1_FINAL kinds: their bench.jsonl version (Loghub rows) and 10 MB rows
 CAND_GB = {"v21w53bgb"}
 ZOOM_KINDS = {"v21gb", "v20gb", "v202gb", "v21w53bgb", "v199sgb", "v1911sgb"}  # Fig. 2a zoom panels frame these lines at 4K-16K  # candidates: dashed lines in Fig. 2a
@@ -1760,6 +1760,25 @@ def gb_steady(r):
 ZIP_CAL, UNZIP_CAL = 1.09, 0.93
 
 
+CALIB_V21 = Path("data/benchmarks/results/real_gb_v202/calib_v21.json")  # calib_v21.py: per-model calibration of the final release
+FINAL_VER = {"v21gb": "ilogs-gpu-v21.1", "v21lgb": "ilogs-gpu-v21-long-window"}
+
+
+def final_recal(kind):
+    """(zip, unzip) factors that move a final-release per-GB time from the global calibration (ZIP_CAL / UNZIP_CAL, fitted on
+    v18.11 / v19) to its own model's, measured on real 1 GB enwik9 archives of the release (calib_v21.json, 2026-12-14: v21.1 at 8K
+    and 16K, the long-window model at 32K); (1, 1) for other kinds or before the runs exist."""
+    v = FINAL_VER.get(kind)
+    by = json.load(open(CALIB_V21)).get("by_version", {}) if v and CALIB_V21.exists() else {}
+    c = by.get(v)
+    return (c["zip_cal"] / ZIP_CAL, c["unzip_cal"] / UNZIP_CAL) if c else (1.0, 1.0)
+
+
+def _recal_parts(kind, parts):
+    fz, fu = final_recal(kind)
+    return {k: (v[0], v[1] * fz, v[2] * fu) + tuple(v[3:]) for k, v in parts.items()}
+
+
 def gb_estimate(r, rate=None):
     """Seconds to zip and unzip one 10^9-byte archive of r's text, adding each part the number of times it is paid:
     zip   = model load (once) + v16 gain tuning (once, fixed-size sample) + CPU work that grows with the bytes (hoist, tokenize, dedup parse, copy and header build; r's
@@ -1957,11 +1976,11 @@ def gb_points(V15):
         for r in json.load(open(V21FINAL))["rows"]:
             if r["model"] == FINAL_RUNS["v21gb"]["model"]:
                 sl = f"{r['segment'] // 1024}K" if r["segment"] >= 1024 else str(r["segment"])
-                out[("v21gb", f"v21.1 {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
+                out[("v21gb", f"v21.1 {sl}")] = _recal_parts("v21gb", {k: tuple(v) for k, v in r["parts"].items()})  # per-model calibration
     if V21FINAL_LONG.exists():  # ilogs-gpu-v21-long-window, the final release's long-window line (FIG1_FINAL: "v21lgb")
         for r in json.load(open(V21FINAL_LONG))["rows"]:
             if r["model"] == "v21v7l":
-                out[("v21lgb", f"v21-long-window-model {r['segment'] // 1024}K")] = {k: tuple(v) for k, v in r["parts"].items()}
+                out[("v21lgb", f"v21-long-window-model {r['segment'] // 1024}K")] = _recal_parts("v21lgb", {k: tuple(v) for k, v in r["parts"].items()})
     return out
 
 
@@ -2163,6 +2182,8 @@ def loghub_points():
                     e = e and (e[0], e[1], dict(e[2], rate_seg=r4.get("segment")))
             if not e:
                 continue
+            fz, fu = final_recal(fin)  # the release's own calibration (as its enwik8 / PairLogs rows)
+            e = (e[0] * fz, e[1] * fu, e[2])
             mb = ((a.get("stats") or {}).get("mask_bytes") or 0) + ((a.get("stats") or {}).get("gains_bytes") or 0)
             ra = a["bytes"] / (a["bytes"] / a["ratio"] - mb * (1 - a["bytes"] / 1e9))
             out.setdefault(kind, {})[sg] = dict(ratio=ra, zip=e[0], unzip=e[1], ok=a["roundtrip"] and rate["roundtrip"], jobs=sorted({a["job"], rate["job"]}),
