@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 import torch
-from support import ByteTokenizer, TinyCache, TinyLM
+from support import TinyLM
 
 from ilogs import ArithmeticCoder
 from ilogs.cpu.induction_lookup import Drafter

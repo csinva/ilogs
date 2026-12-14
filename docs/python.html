@@ -66,14 +66,14 @@ decompress().</pre></details>
 <h2 id="inspect-and-check">Inspect and check</h2>
 <section class="api function" id="api-info"><h3><a href="#api-info"><code>ilogs.info</code></a><span class="kind">function</span></h3>
 <pre class="sig"><code>ilogs.info(archive)</code></pre>
-<p class="lead">dict(coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes or a path); reads headers only.</p>
+<p class="lead">dict(model, coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes or a path); reads headers only.</p>
 <table class="params"><thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead><tbody><tr><td><code>archive</code></td><td><span class="req">required</span></td><td>Archive as <code>bytes</code>, or a path.</td></tr></tbody></table>
 <dl class="facts"><dt>Returns</dt><dd><code>dict</code> with <code>coder</code>, <code>frames</code>, <code>modes</code>, <code>raw_bytes</code>, <code>archive_bytes</code>, <code>ratio</code>, <code>weights</code>, <code>tokenizer</code>, <code>written_by</code>.</dd></dl>
 <p class="note">Reads headers only: no model and no GPU, so it is fast on any machine. <code>coder</code> is the model's internal name; <code>ilogs.api.coder_label</code> turns it into a readable one. <code>written_by</code> lists the ilogs, torch, Triton and GPU versions that wrote each frame.</p>
 <div class="ex"><div class="hl"><pre><span></span><code><span class="n">i</span> <span class="o">=</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"app.log.ilog"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s2">"ratio"</span><span class="p">],</span> <span class="n">ilogs</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">coder_label</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s2">"coder"</span><span class="p">]))</span>   <span class="c1"># 12.7 default (imodels/ilogs-lm)</span>
 </code></pre></div></div>
-<details class="doc"><summary>Docstring</summary><pre>dict(coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes
+<details class="doc"><summary>Docstring</summary><pre>dict(model, coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes
 or a path); reads headers only.</pre></details>
 </section>
 <section class="api function" id="api-doctor"><h3><a href="#api-doctor"><code>ilogs.doctor</code></a><span class="kind">function</span></h3>

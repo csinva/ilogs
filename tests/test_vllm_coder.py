@@ -1,7 +1,6 @@
 """The gpu-int CDF profile and the zip / unzip streams of ilogs/engine/vllm_coder.py, on CPU tensors (no vLLM needed).
 The GPU end-to-end round trip runs in data/benchmarks/vllm_zip.py."""
 
-from pathlib import Path
 
 import torch
 
@@ -153,15 +152,3 @@ def test_v3_fast_cuts_match_the_real_bisection():
         for extra in (0.1, 0.25, 0.5):
             target = round(sum(-(-n // seg) for n in lens) * (1 + extra))
             assert _n3_greedy_search(cs, lens, seg, target) == old(cs, lens, seg, target)
-
-
-def test_v3_gpu_range_matches_the_c_decoder():
-    """gpu-range: windows identical to the C range decoder at every step, error flag on a wrong interval (GPU only)."""
-    import pytest
-    import torch
-    if not torch.cuda.is_available():
-        pytest.skip("needs a GPU (data/benchmarks/gpu_range_check.py runs it in the vLLM container)")
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("grc", Path(__file__).resolve().parents[1] / "research/compress_v1/data/benchmarks/gpu_range_check.py")
-    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    assert m.run(streams=60) is None

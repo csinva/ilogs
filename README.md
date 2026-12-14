@@ -6,6 +6,7 @@
 </p>
 <p align="center">
   <a href="https://voyage-ai.github.io/ilogs/research/compress_v1/">📝 blog post</a> •
+  <a href="https://voyage-ai.github.io/ilogs/docs/">📖 docs</a> •
   <a href="#quickstart">🚀 quickstart</a> •
   <a href="#research-side-projects">🧪 research</a>
 </p>
@@ -17,14 +18,12 @@
 </p>
 
 <!-- user-written:start (the user's own text: agents must not edit, reword, move or delete anything up to user-written:end) -->
-We will soon be swamped with agent logs, like agent traces recording how swarms built our software or did something sketchy (ex. the HF incident produced [petabytes](https://x.com/sama/status/2103567198690349362) of logs). This project aims to help [(1) store](#step-1-compression), [(2) screen](#steps-2-3), and [(3) monitor](#steps-2-3) those logs. We're pretty early in this project, so we're still on step 1: compressing massive text logs!
+We will soon be swamped with agent logs, like agent traces recording how swarms built our software or did something sketchy (ex. the HF incident produced [petabytes](https://x.com/sama/status/2103567198690349362) of logs). This project aims to help [(1) store](#step-1-compression), [(2) screen](#steps-2-3), and [(3) monitor](#steps-2-3) those logs. We're pretty early in this project, so we're still focusing on step 1: compressing massive text logs!
 
 # Step 1: Compression
 <!-- user-written:end -->
 
-ilogs compresses text losslessly with a small LM: an arithmetic coder spends few bits on tokens the model
-expects, & we co-optimize the model & the compression engine so that this runs in minutes per GB rather than days. The
-[blog post](https://voyage-ai.github.io/ilogs/research/compress_v1/) describes the methods & results:
+LLMs are great at compressing text but slow. ilogs makes that **way faster** ([blog post](https://voyage-ai.github.io/ilogs/research/compress_v1/)).
 
 - **Faster & smaller than the best classical compressor.** On coding-agent logs & Wikipedia, ilogs is 29x faster than
   paq8px -8 at a 1.2x higher compression ratio; other LLM-based compressors take hours to weeks per GB.

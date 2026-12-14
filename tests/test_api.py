@@ -36,6 +36,7 @@ def test_roundtrip(fake, data):
     i = ilogs.info(blob)
     assert i["raw_bytes"] == len(data)
     assert i["coder"] == (api.DEFAULT_CODER if "model" in i["modes"] else None)  # no coder id without model frames
+    assert i["model"] == ("default (imodels/ilogs-lm)" if "model" in i["modes"] else None)  # what users see
 
 
 def test_modes(fake):

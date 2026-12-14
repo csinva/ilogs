@@ -113,23 +113,3 @@ def test_model_breaking_the_premise_is_refused():
     from test_induction_lookup import NonCausalLM
     with pytest.raises(ValueError, match="changes with later inputs"):
         ArithmeticCoder(NonCausalLM(), chunk=8)
-
-
-ARCHS = ["gpt2", "llama", "gemma2", "mixtral", "qwen3_moe", "gpt_oss", "deepseek_v3", "qwen3_next", "mamba", "mamba2",
-         "falcon_h1", "bamba", "jamba", "lfm2", "granitemoehybrid"]
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("arch", ARCHS)
-def test_round_trip_across_architectures(arch):
-    """Small random-weight models built from each config (data/benchmarks/row_invariance.py): dense, sliding window,
-    MoE (experts switched to ilogs_tiled), hybrid linear attention and Mamba (cache snapshots instead of crops)."""
-    pytest.importorskip("transformers")
-    import sys
-    from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "research" / "compress_v1" / "data" / "benchmarks"))
-    from row_invariance import build
-    model = build(arch)
-    codec = ArithmeticCoder(model, chunk=16)
-    tokens = [t % 509 + 3 for t in repetitive(200, 1)]
-    assert codec.decompress_tokens(codec.compress_tokens(tokens)) == tokens

@@ -71,7 +71,7 @@ def _one(a, f, bar):
     t = time.time()
     if a.list:
         i = api.info(sys.stdin.buffer.read() if f == "-" else f)
-        print(f"{f}\t{api.coder_label(i['coder']) if i['coder'] else '-'}\t{i['raw_bytes']:,} -> {i['archive_bytes']:,} bytes\tratio {i['ratio']}"
+        print(f"{f}\t{i['model'] or '-'}\t{i['raw_bytes']:,} -> {i['archive_bytes']:,} bytes\tratio {i['ratio']}"
               + (f"\t{'; '.join(i['written_by'])}" if a.verbose and i["written_by"] else ""))
         return
     if a.test:

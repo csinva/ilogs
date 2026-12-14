@@ -949,7 +949,7 @@ def decompress_file(src, dst=None, *, force=False, progress=None):
 
 
 def info(archive):
-    """dict(coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes
+    """dict(model, coder, frames, modes, raw_bytes, archive_bytes, ratio, weights, tokenizer, written_by) of an archive (bytes
     or a path); reads headers only."""
     f = io.BytesIO(bytes(archive)) if isinstance(archive, (bytes, bytearray, memoryview)) else open(archive, "rb")
     with f:
@@ -958,7 +958,7 @@ def info(archive):
         size = f.seek(0, 2)
     raw = sum(n for _, n, _, _ in fr)
     metas = [m for _, _, _, m in fr if m]
-    return dict(coder=name, frames=len(fr), modes=sorted({("model", "?", "stored", "xz", "model")[m] if m < 5 else m for m, _, _, _ in fr}),
+    return dict(model=coder_label(name) if name else None, coder=name, frames=len(fr), modes=sorted({("model", "?", "stored", "xz", "model")[m] if m < 5 else m for m, _, _, _ in fr}),
                 raw_bytes=raw, archive_bytes=size, ratio=round(raw / size, 3) if size else 0.0,
                 weights=sorted({m[0].hex() for m in metas}), tokenizer=sorted({m[1].hex() for m in metas}),
                 written_by=sorted({m[2] for m in metas}))
