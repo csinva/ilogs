@@ -1368,3 +1368,35 @@ VERSIONS["ilogs-gpu-v21-long-window"] = dict(
     VERSIONS["ilogs-gpu-v21-cand-v7l"],  # the release file (2026-12-14, ilogs-api): the v7l_lr6 int with the same tensors and
     coder=dict(VERSIONS["ilogs-gpu-v21-cand-v7l"]["coder"],  # its metadata's local paths scrubbed, as uploaded to imodels/ilogs-lm-long
                int_model="/data20/chandan.singh/models/ilogs-lm-long/model.safetensors"))
+
+# Report 00 Fig. 3 & the ablation table relative to the final release (2026-12-14, ilogs-reports; user via ilogs-main: "ablations
+# relative to these"): ilogs-gpu-v21.1 with one knob changed each, run per GB at 8K on the 64 MB rate sets against a same-job
+# v21.1 control (reports/slurm_scripts/il00_ablate21.sh; rows tagged "abl21-<knob>" in v15_gb/bench.jsonl). Not run: b64 (fires on
+# no Table 1 set), xz_pick (read by ilogs/api.py only), per-archive norm gains (v21.1 has none), the vocabulary mask (token
+# pairs need the packed vocabulary: "pair packing needs the packed vocabulary", smoke job 2688314).
+_R = VERSIONS["ilogs-gpu-v21.1"]
+_NOENG_C = dict(spec=0, cpu_draft=0, spec_adapt=False, dedup=0, dedup_near=0, hoist=0, dedup_cols=False, zip_stream=False, zip_up32=False)
+_ABL21 = {
+    # Fig. 3 groups, as for v19.7 (ilogs-gpu-v19.7-no-engine / -base-model / -base-model-no-engine), plus the engine parts added since:
+    # the n-gram mixture (nmix) and pipelined zip edges (zip_stream / zip_up32) also leave with the engine
+    "noengine": dict(_R, coder=dict(_R["coder"], **_NOENG_C), archive=dict(_R["archive"], fields=(), m_far=10**9, m_near=10**9, nmix=None)),
+    "basemodel": dict(_R, model="/data20/chandan.singh/models/ilogs-merged-qwen3-0.6b-base",
+                      coder=dict(_R["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-qwen3-0.6b-base/model.safetensors", kv_gb=55.0),
+                      archive={k: v for k, v in _R["archive"].items() if k not in ("pairs", "marker")}),
+    # single knobs
+    "nmix": dict(_R, archive=dict(_R["archive"], nmix=None)),  # no n-gram mixture in the coding CDF (None: off; 0 would read $ILOGS_NMIX_TABLE)
+    # no speculative unzip (no drafts at all), on the mixture-free build: unzip without speculation fails with the n-gram mixture on
+    # (smoke job 2688314, gpu-range error), so the speculation factor is this arm over "nmix" (the two differ only in speculation)
+    "nospec": dict(_R, coder=dict(_R["coder"], spec=0, cpu_draft=0, spec_adapt=False), archive=dict(_R["archive"], nmix=None)),
+    "nocpudraft": dict(_R, coder=dict(_R["coder"], cpu_draft=0)),  # speculation with the GPU drafts only
+    "nocopies": dict(_R, coder=dict(_R["coder"], dedup=0, dedup_near=0)),  # no copies (the bench arm also sets m_far / m_near to 1e9)
+    "nofields": dict(_R, archive=dict(_R["archive"], fields=())),  # no typed-field side streams
+    "nohoist": dict(_R, coder=dict(_R["coder"], hoist=0, dedup_cols=False)),  # no hoisting of repeated lines / columns
+    "nopipe": dict(_R, coder=dict(_R["coder"], zip_stream=False, zip_up32=False)),  # no pipelined zip edges (v20.2's lever)
+    "w53b": dict(_R, model="/data20/chandan.singh/runs/lp03_ft/v6_13l_w53b/merged",  # the model before the last finetune (v7s)
+                 coder=dict(_R["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v6_13l_w53b/model.safetensors")),
+}
+_ABL21["basemodel-noengine"] = dict(_ABL21["basemodel"], coder=dict(_ABL21["basemodel"]["coder"], **_NOENG_C),
+                                    archive=dict(_ABL21["basemodel"]["archive"], fields=(), m_far=10**9, m_near=10**9, nmix=None))
+for _k, _v in _ABL21.items():
+    VERSIONS[f"ilogs-gpu-v21.1-abl-{_k}"] = _v
