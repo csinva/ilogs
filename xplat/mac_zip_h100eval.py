@@ -37,7 +37,9 @@ RUNS = [  # (Mac run dir, H100 archive dir, version, gains)
     ("v197L_s16k_rate_enwik8_64", "v197L_s16k_rate_enwik8_64", "ilogs-gpu-v19.7-long-window-model", "none"),
     ("v197L_s32k_rate_pairlogs_64", "v197L_s32k_rate_pairlogs_64", "ilogs-gpu-v19.7-long-window-model", "none"),
     ("v197L_s32k_rate_enwik8_64", "v197L_s32k_rate_enwik8_64", "ilogs-gpu-v19.7-long-window-model", "none"),
-]
+    # v21, the final release (main snapshot c28b08f5; Mac chain t21: mac_zip --fmt0, 768 slots; Mac dir intv3/v21/zip_<D> copied as maczip/<D>)
+] + [(f"{c}_rate_{p}_64", f"{c}_rate_{p}_64", "ilogs-gpu-v21-long-window" if c.startswith("v21l") else "ilogs-gpu-v21", "none")
+     for c in ("v21_s4k", "v21_s8k", "v21_s16k", "v21l_s8k") for p in ("pairlogs", "enwik8")]
 
 rows = []
 for run, arc, ver, gains in RUNS:

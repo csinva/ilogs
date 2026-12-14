@@ -61,6 +61,12 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v19.7-long-window-model @8K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 8192, "v197L_s8k", 192, "_v197"),
     ("ilogs-gpu-v19.7-long-window-model @16K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 16384, "v197L_s16k", 96, "_v197"),
     ("ilogs-gpu-v19.7-long-window-model @32K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 32768, "v197L_s32k", 48, "_v197"),
+    # v21, the final release (main snapshot ab_snap/xplat_v21_20261214_000700 = c28b08f5; H100 references iv2_make_gb --fmt0): Mac unzips of the
+    # H100 archives (byte-identical to the Mac's own zips), spec 3, 1024 slots (results/iv3/h100eval/<arc>_b1024_v21.json, from the Mac's t21 chain)
+    ("ilogs-gpu-v21 @4K (v7s_lr12)", "ilogs-gpu-v21", 4096, "v21_s4k", 1024, "_v21"),
+    ("ilogs-gpu-v21 @8K (v7s_lr12)", "ilogs-gpu-v21", 8192, "v21_s8k", 1024, "_v21"),
+    ("ilogs-gpu-v21 @16K (v7s_lr12)", "ilogs-gpu-v21", 16384, "v21_s16k", 1024, "_v21"),
+    ("ilogs-gpu-v21-long-window @8K (v7l_lr6)", "ilogs-gpu-v21-long-window", 8192, "v21l_s8k", 1024, "_v21"),
 ]
 
 
