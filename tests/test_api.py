@@ -436,6 +436,24 @@ def test_hub_layout_links_back(tmp_path, monkeypatch):
         api._link_flat(snap, "0" * 64, "merged", imodel, tmp_path / "other")
 
 
+def test_dangling_bundle_and_unwritable_hub_cache(tmp_path, monkeypatch):
+    """a bundle whose links point at deleted files counts as missing (so the Hub is tried); if that download fails on an
+    unwritable Hugging Face cache, the error names both the dangling bundle and HF_HOME"""
+    import huggingface_hub
+    monkeypatch.setenv("ILOGS_HOME", str(tmp_path / "home"))
+    name = api.DEFAULT_CODER
+    b = api._home() / api.HUB[name][0].split("/")[1]
+    (b / "merged").mkdir(parents=True)
+    for f in api.FLAT[1:]:
+        (b / "merged" / f).symlink_to(tmp_path / "gone" / f)
+
+    def denied(*a, **k):
+        raise PermissionError(13, "Permission denied", "/shared/hub/.locks/x")
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", denied)
+    with pytest.raises(FileNotFoundError, match=r"links to deleted files.*HF_HOME"):
+        api._paths(name)
+
+
 def test_hub_pins():
     """released coders pin a repo and weights sha256; a pinned revision is a full commit id"""
     for name, (repo, rev, sha) in api.HUB.items():

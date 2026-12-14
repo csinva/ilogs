@@ -219,8 +219,14 @@ def _from_hub(name, model, imodel, b):
         repo, rev, sha = HUB[name]
         snap = Path(snapshot_download(repo, revision=rev))
     except Exception as e:  # noqa: BLE001  (offline, no access, ...)
-        raise FileNotFoundError(f"weights of {name} not found locally and the download from huggingface.co/{repo} failed "
-                                f"({type(e).__name__}: {e})") from None
+        dead = [str(x) for x in b.rglob("*") if x.is_symlink() and not x.exists()] if b.exists() else []
+        hint = (f"; the bundle at {b} links to deleted files ({dead[0]}{' ...' if len(dead) > 1 else ''}): delete it, or "
+                f"point ILOGS_HOME at a complete bundle" if dead else "")
+        if isinstance(e, PermissionError):
+            hint += (f"; the Hugging Face cache is not writable (HF_HOME={os.environ.get('HF_HOME', '~/.cache/huggingface')}): "
+                     f"set HF_HOME to a writable directory")
+        raise FileNotFoundError(f"weights of {name} not found locally and the download from huggingface.co/{HUB[name][0]} "
+                                f"failed ({type(e).__name__}: {e}){hint}") from None
     return _link_flat(snap, sha, model.name, imodel, b)
 
 
