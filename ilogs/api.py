@@ -96,7 +96,9 @@ XZ_COMMIT = 0.85  # xz pick: wait for the whole-frame LZMA2 run when sample xz r
 #                   ratio: median 0.9 on the DEV type panel, since 64 KiB windows lack the history the whole frame has)
 API_OPTS = ("xz_pick",)  # archive options the API reads itself (not passed to gb_archive)
 MIN_FREE_GB = 12  # free GPU memory the coder needs (weights, kernels and a few hundred KV slots)
-ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH", "ILOGS_GPU_GB"}  # ILOGS_GPU_GB: cap on this process's KV cache (same bytes)
+ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH", "ILOGS_GPU_GB", "ILOGS_MAC_KV_GB", "ILOGS_MAC_CACHE", "ILOGS_DEVICE",
+               "ILOGS_CPU_RAM_GB"}  # ILOGS_GPU_GB / ILOGS_MAC_KV_GB / ILOGS_CPU_RAM_GB: caps on this process's KV cache (same
+# bytes); ILOGS_MAC_CACHE: where the load-time engine check caches its result; ILOGS_DEVICE: auto, cuda, mps or cpu
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
 # known-answer self-test, measured on H100 2026-12-12/13: coder -> (_identity: hash of its weights and its versions.py entry,
 # sha256 prefixes of the archives of _selftest_text(), one per archive path: each size tier, then the default path, and for
@@ -127,6 +129,7 @@ class CoderMismatch(RuntimeError):
 # --------------------------------------------------------------------------- the coder (one per process, loaded on first use)
 _lock = threading.RLock()
 _cur = None  # (coder name, EngineCoder, archive options, pid)
+CPU_SPEED = "100-200 tokens/s, about 20-45 min per MB each way with 16 threads"  # CPU mode (ilogs/mac cpu engine)
 _kv_scale = [1.0]  # halved after a CUDA out-of-memory error (KV slots do not change archive bytes)
 _orphans = []  # coders inherited through fork: kept alive, since collecting one would run the parent's cleanup
 
@@ -289,8 +292,51 @@ def _check_env():
                            "refuses them (unset them, or set ILOGS_RESEARCH=1 to accept archives other installs may not read)")
 
 
+def _backend():
+    """"cuda" (an NVIDIA GPU), "mps" (Apple silicon, the Metal backend in ilogs/mac) or "cpu" (the same integer engine on
+    the CPU: exact, very slow); ILOGS_DEVICE = auto (default: the first of cuda, mps, cpu, so a GPU machine never takes a
+    slower path) or one of them. None when the requested device is not usable."""
+    import torch
+    want = os.environ.get("ILOGS_DEVICE", "auto").strip().lower() or "auto"
+    if want not in ("auto", "cuda", "mps", "cpu"):
+        raise ValueError(f"ILOGS_DEVICE={want!r}: use auto, cuda, mps or cpu")
+    if want in ("auto", "cuda") and torch.cuda.is_available():
+        return "cuda"
+    from ilogs import mac
+    if want in ("auto", "mps") and mac.available():
+        return "mps"
+    return "cpu" if want in ("auto", "cpu") else None
+
+
+def _mac_chip():
+    import platform
+    import subprocess
+    try:
+        return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True,
+                              timeout=5).stdout.strip() or platform.machine()
+    except (OSError, subprocess.SubprocessError):
+        return platform.machine()
+
+
+def _cpu_name():
+    import platform
+    try:
+        for line in open("/proc/cpuinfo"):
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or platform.machine()
+
+
 def _env_text():
     import torch
+    b = _backend()
+    if b in ("mps", "cpu"):
+        import platform
+        osv = f"macOS {platform.mac_ver()[0]}" if platform.system() == "Darwin" else f"{platform.system()} {platform.release()}"
+        chip = _mac_chip() if platform.system() == "Darwin" else _cpu_name()
+        return f"ilogs {__version__}; torch {torch.__version__}; {chip} {b}; {osv}"
     import triton
     p = torch.cuda.get_device_properties(torch.cuda.current_device())
     return f"ilogs {__version__}; torch {torch.__version__}; triton {triton.__version__}; {p.name} sm{p.major}{p.minor}"
@@ -305,7 +351,10 @@ def _drop():
             import gc
             import torch
             gc.collect()
-            torch.cuda.empty_cache()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            elif torch.backends.mps.is_available():
+                torch.mps.empty_cache()
 
 
 def _selftest_text():
@@ -386,9 +435,12 @@ def _coder(name):
     _check_env()
     model, imodel, pairs_dir = _paths(name)
     import torch
-    if not torch.cuda.is_available():
-        raise RuntimeError("ilogs needs an NVIDIA GPU with CUDA (its integer engine runs Triton kernels); run "
+    backend = _backend()
+    if backend is None:
+        raise RuntimeError(f"ilogs: ILOGS_DEVICE={os.environ.get('ILOGS_DEVICE')} is not usable on this machine; run "
                            "`ilogs --doctor` for details")
+    if backend in ("mps", "cpu"):
+        return _mac_coder(name, model, imodel, pairs_dir, backend)
     if not _compiler():
         raise RuntimeError("ilogs needs a C compiler at run time (Triton builds its launchers with one): install gcc, "
                            "or set CC")
@@ -422,6 +474,34 @@ def _coder(name):
         except BaseException:
             _drop()
             raise
+    return coder, opts
+
+
+def _mac_coder(name, model, imodel, pairs_dir, device="mps"):
+    """the portable integer coder (ilogs/mac) on the Mac's Metal GPU (device "mps") or on any CPU ("cpu"): the same
+    archives as the H100 (a load-time check of the engine, then the self-test below); segments in flight are sized from
+    the GPU's working set (ILOGS_MAC_KV_GB) or the RAM (ILOGS_CPU_RAM_GB)"""
+    global _cur
+    _drop()
+    from ilogs import mac
+    from ilogs.archive import pairs
+    from ilogs.mac.coder import MacCoder
+    if device == "cpu" and not hasattr(mac, "cpu_available"):
+        raise RuntimeError("ilogs: no GPU found, and this build has no CPU engine yet (it needs an NVIDIA GPU with CUDA or an "
+                           "Apple-silicon Mac)")
+    if pairs_dir is not None:
+        pairs.PAIRS_DIR = str(pairs_dir)
+    v = _versions()[name]
+    kw = dict(v["coder"], int_model=str(imodel))
+    if device != "mps":
+        kw["device"] = device
+    coder, opts = MacCoder(str(model), **kw), dict(v.get("archive", {}))
+    _cur = (name, coder, opts, os.getpid())
+    try:
+        _selftest(name, coder, opts)
+    except BaseException:
+        _drop()
+        raise
     return coder, opts
 
 
@@ -990,9 +1070,15 @@ def doctor(coder="default", selftest=True):
             m = __import__(mod)
             return True, f"{m.__version__} (tested {TESTED[mod]})"
         return f
-    for mod in ("torch", "triton", "transformers", "numba"):
+    try:
+        backend = _backend()
+    except Exception:  # noqa: BLE001  (a bad ILOGS_DEVICE or no torch: the checks below say why)
+        backend = None
+    cuda = backend == "cuda"  # only the CUDA engine needs Triton and a C compiler at run time
+    for mod in ("torch", "triton", "transformers", "numba") if cuda else ("torch", "transformers", "numba"):
         add(mod, ver(mod))
-    add("C compiler", lambda: (bool(_compiler()), _compiler() or "none found (Triton needs one at run time; set CC)"))
+    if cuda:
+        add("C compiler", lambda: (bool(_compiler()), _compiler() or "none found (Triton needs one at run time; set CC)"))
 
     def native():
         import importlib
@@ -1014,14 +1100,20 @@ def doctor(coder="default", selftest=True):
 
     def gpu():
         import torch
-        if not torch.cuda.is_available():
-            return False, "no CUDA GPU"
+        if backend == "mps":
+            gb = torch.mps.recommended_max_memory() / 2**30
+            return True, f"{_mac_chip()} (Metal), {gb:.0f} GB GPU working set; Mac backend, about 13x slower than an H100"
+        if backend == "cpu":
+            return True, (f"none used: CPU mode on {_cpu_name()}, {torch.get_num_threads()} threads (exact, very slow: about "
+                          f"{CPU_SPEED}; set OMP_NUM_THREADS for more threads)")
+        if backend is None:
+            return False, f"ILOGS_DEVICE={os.environ.get('ILOGS_DEVICE')} is not usable here"
         p = torch.cuda.get_device_properties(torch.cuda.current_device())
         free = torch.cuda.mem_get_info()[0] / 2**30
         note = "" if (p.major, p.minor) == (9, 0) else "; untested GPU type, the self-test checks it"
         return (free >= MIN_FREE_GB and p.major >= 8,
                 f"{p.name} sm{p.major}{p.minor}, {free:.0f} GB free (needs {MIN_FREE_GB}){note}")
-    add("GPU", gpu)
+    add("device", gpu)
     if selftest and all(o for _, o, _ in out):
         def st():
             with _lock:

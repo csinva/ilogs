@@ -137,6 +137,13 @@ def main(argv=None):
         a.stdout = True
     if a.stdout and not (a.decompress or a.list or a.test) and sys.stdout.isatty():
         p.error("refusing to write an archive to a terminal (redirect stdout)")
+    if not (a.list or a.quiet):
+        try:
+            cpu = api._backend() == "cpu"
+        except Exception:  # noqa: BLE001  (the call below reports a bad ILOGS_DEVICE)
+            cpu = False
+        if cpu:
+            print(f"ilogs: no GPU found, using the CPU: exact but very slow ({api.CPU_SPEED})", file=sys.stderr)
     rc = 0
     for f in files:
         bar = Bar(f"ilogs: {'stdin' if f == '-' else f}", sys.stderr.isatty() and not a.quiet and not a.list)

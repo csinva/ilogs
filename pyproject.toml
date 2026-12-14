@@ -26,10 +26,11 @@ dev = ["pytest", "pdoc3"]  # pdoc3: docs/build.py
 ilogs = "ilogs.cli:main"
 
 [tool.setuptools]
-packages = ["ilogs", "ilogs.archive", "ilogs.cpu", "ilogs.cpu.invariant", "ilogs.engine", "ilogs.tok"]
+packages = ["ilogs", "ilogs.archive", "ilogs.cpu", "ilogs.cpu.invariant", "ilogs.engine", "ilogs.mac", "ilogs.tok"]
 
 [tool.setuptools.package-data]
 "ilogs.cpu.invariant" = ["kernels.c"]  # compiled at first use (ilogs/cpu/invariant/build.py)
+"ilogs.mac" = ["selfcheck_ref.json"]  # the Metal load-time check's reference steps
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
