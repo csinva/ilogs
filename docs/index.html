@@ -17,11 +17,12 @@ shrinks far more than with gzip, zstd or xz. Decompression restores the input by
 
 <h2 id="install">Install</h2>
 <p>You need Linux, Python 3.11+ and an NVIDIA GPU with about 12 GB free.</p>
-<div class="hl"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/voyage-ai/ilogs<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>ilogs
-pip<span class="w"> </span>install<span class="w"> </span>.<span class="w">          </span><span class="c1"># builds three small C extensions</span>
-ilogs<span class="w"> </span>--doctor<span class="w">         </span><span class="c1"># checks the machine, downloads the weights, runs the self-test</span>
+<div class="hl"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>--pre<span class="w"> </span>ilogs<span class="w">   </span><span class="c1"># builds three small C extensions (needs a C compiler)</span>
+ilogs<span class="w"> </span>--doctor<span class="w">            </span><span class="c1"># checks the machine, downloads the weights, runs the self-test</span>
 </code></pre></div>
 
+<p><code>--pre</code> is needed while ilogs is a release candidate. To work on ilogs itself, install from a clone instead:
+<code>git clone https://github.com/voyage-ai/ilogs &amp;&amp; cd ilogs &amp;&amp; pip install -e ".[dev]"</code>.</p>
 <p>The weights download from the Hugging Face Hub on first use (a pinned revision, checked by sha256).</p>
 <details><summary>Offline machines</summary>
 

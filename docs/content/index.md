@@ -18,10 +18,12 @@ shrinks far more than with gzip, zstd or xz. Decompression restores the input by
 You need Linux, Python 3.11+ and an NVIDIA GPU with about 12 GB free.
 
 ```bash
-git clone https://github.com/voyage-ai/ilogs && cd ilogs
-pip install .          # builds three small C extensions
-ilogs --doctor         # checks the machine, downloads the weights, runs the self-test
+pip install --pre ilogs   # builds three small C extensions (needs a C compiler)
+ilogs --doctor            # checks the machine, downloads the weights, runs the self-test
 ```
+
+`--pre` is needed while ilogs is a release candidate. To work on ilogs itself, install from a clone instead:
+`git clone https://github.com/voyage-ai/ilogs && cd ilogs && pip install -e ".[dev]"`.
 
 The weights download from the Hugging Face Hub on first use (a pinned revision, checked by sha256).
 <details><summary>Offline machines</summary>
