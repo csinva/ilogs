@@ -164,6 +164,16 @@ table.time td:nth-child(2n+2),table.time th.cg{border-left:1px solid var(--borde
 """
 
 
+def video_seconds(path):
+    """A video's length in seconds, from ffmpeg's header line (imageio-ffmpeg's binary)."""
+    import re as _re
+    import subprocess
+    import imageio_ffmpeg
+    err = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", path], capture_output=True, text=True).stderr
+    h, m, sec = _re.search(r"Duration: (\d+):(\d+):([\d.]+)", err).groups()
+    return 3600 * int(h) + 60 * int(m) + float(sec)
+
+
 def page():
     d = json.loads(RES.read_text())
     T, R = d["texts"], d["results"]
@@ -186,6 +196,18 @@ def page():
     bk = gmean([ratio(t, R[t["key"]]["ilogs"]) / ratio(t, R[t["key"]]["paq8px -8"]) for t in books])
     from ilogs_research.demo_video import DATA as VDATA  # the video's opening: model bits against 8 bits per character
     vt = json.loads(VDATA.read_text())["tokens"]
+    from ilogs_research.cli_demo import DATA as CDATA  # Video 2: the recorded command-line session
+    cs = json.loads(CDATA.read_text())
+    st = {x["cmd"]: x for x in cs["steps"]}
+    cl = dict(before=cs["steps"][0]["bytes"]["alice.txt"], after=st["ilogs --rm alice.txt"]["bytes"]["alice.txt.ilog"], gpu=cs["gpu"],
+              zip=st["ilogs --rm alice.txt"]["s"], unzip=st["ilogs --decompress alice.txt.ilog"]["s"], total=video_seconds("media/alice_cli.mp4"), total_job=sum(x["s"] for x in cs["steps"]))
+    assert cs["exact"]
+    from ilogs_research import fig1_video as f1  # Video 3: speedups of the top main-model point over four baselines, as Fig. 1
+    f1t, f1b = f1.times()
+    f1n = ["paq8px -8", "Yan et al. with Qwen2.5-7B", "tufazip v2", "llama-zip with Llama-3.1-8B (its fastest model)"]
+    f1s = ", ".join(f"{f1.fmt(b / f1t)} faster than {n}" for n, b in zip(f1n, f1b))
+    from ilogs_research import report_00 as r00
+    f1y = {p["src"]: p["y"] for p in r00.data(None, 8)[4]}[tuple(f1.TOP[1])]
     from ilogs_research.demo_video_render import headline
     hd = headline()  # the blog post's 1 GB numbers, as shown in the video
     vr = 8 * sum(len(t["t"]) for t in vt) / sum(t["bits"] for t in vt if t["bits"] is not None)
@@ -212,6 +234,22 @@ the released model reads the first page of <i>Alice's Adventures in Wonderland</
 (the scale of Fig. <a href="#fig-2">2</a>); the model's bits alone make that page {vr:.1f}x smaller, & the whole book's archive, which also packs
 token pairs & side streams, is {al[0]:.1f}x smaller (Table <a href="#tab-1">1</a>). Made by <code>ilogs_research.demo_video</code>.</figcaption></figure>
 
+<figure id=video-2><video controls playsinline muted preload=metadata poster="media/alice_cli_poster.png" src="media/alice_cli.mp4"></video>
+<figcaption><b>Video 2.</b> The command line on the same book ({cl["total"]:.0f} s), trimmed to its title & story (no Project Gutenberg
+header, contents or license), with a short green note beside each output on what it shows: <code>ls -lh</code> & <code>head</code>, <code>ilogs --rm alice.txt</code>
+to zip it (the original is deleted once the archive checks out), the archive's size, <code>ilogs --decompress</code>, then the same lines
+again: {cl["before"]:,} bytes to {cl["after"]:,} ({cl["before"] / cl["after"]:.1f}x smaller), restored byte for byte (checked against the
+original). A real session on one {E(cl["gpu"])}, replayed with its recorded output, except that <code>ls -lh</code> lines show only the size &
+name. The zip ({cl["zip"]:.1f} s) & unzip ({cl["unzip"]:.1f} s)
+waits, which include loading the model, play 2x faster (marked in the window). Made by <code>ilogs_research.cli_demo</code>.</figcaption></figure>
+
+<figure id=video-3><video controls playsinline muted preload=metadata poster="media/fig1_speedup_poster.png" src="media/fig1_speedup.mp4"></video>
+<figcaption><b>Video 3.</b> The <a href="{BLOG_URL}">blog post</a>'s Fig. 1 ({video_seconds("media/fig1_speedup.mp4"):.0f} s): compression ratio against zip + unzip
+time for 1 GB on one H100 (log scale). The top point of the main model's curve (32K-event segments: {f1y:.1f}x in {f1t / 60:.1f} min)
+gets a pink border, & a dashed line at its ratio sweeps right. At each of four baselines a line drops (or rises) to the point, its border turns pink & a label gives how
+many times faster ilogs zips & unzips 1 GB: {f1s}. Speedup = baseline zip + unzip time / ilogs zip + unzip time, both as plotted in Fig. 1.
+Voyage AI logo bottom right. Made by <code>ilogs_research.fig1_video</code> from the built post.</figcaption></figure>
+
 <h2 id=sec-1>1. Compression ratio of each text</h2>
 <figure id=fig-1>{fig_ratio(T, R)}<figcaption><b>Fig. 1.</b> Compression ratio of each text with each compressor (higher is better). Gray: classical compressors,
 with ticks for gzip, xz & zstd & a dot for paq8px -8; blue: ilogs & its long-window model. The thin line runs from paq8px -8 to the long-window model.
@@ -230,8 +268,15 @@ familiarity helps but does not make the book free. The agent log's syntax is the
 released default model in integer arithmetic, each passage coded from its first token (outlined, not scored) with only the passage as context. Darker
 is more bits; hover over a token for its exact cost. The archive also packs common token pairs & moves repeats & IDs to side streams, which this view leaves out.</figcaption></figure>
 
+<h2 id=sec-3>3. Link preview</h2>
+<figure id=fig-3><img src="media/og_card.png" alt="The blog post's link card: Fig. 1" style="display:block;width:100%;max-width:900px;margin:0 auto;border:1px solid var(--border);border-radius:8px">
+<figcaption><b>Fig. 3.</b> The image X, LinkedIn & Slack show for a link to the <a href="{BLOG_URL}">blog post</a> (1200 x 630, X's large card): the
+post's Fig. 1 without its caption, rendered from the built post by <code>ilogs_research.og_card</code>.
+X overlays the post's title on the card's bottom left, so that strip stays empty.</figcaption></figure>
+
 <details class=more><summary>Computational cost</summary><p>One job on one H100 (job {d.get("job")}, {E(str(d.get("host")))}): the classical compressors on the CPU
-& both ilogs models on the GPU over {sum(t["bytes"] for t in T) / 1e6:.1f} MB, plus the three heatmap passages; a few minutes in all.</p></details>
+& both ilogs models on the GPU over {sum(t["bytes"] for t in T) / 1e6:.1f} MB, plus the three heatmap passages; a few minutes in all.
+Video 1's token guesses: one H100 for under a minute. Video 2's session: one H100 for {cl["total_job"]:.0f} s. Frames render on the CPU with Playwright.</p></details>
 <details class=more><summary>Reproducibility</summary><pre class=prompt>In /data/chandan.singh/misc/ilogs/research/compress_v1, rebuild the ilogs demo page (demos.html).
 Inputs: Project Gutenberg books 11, 5200, 1342 & 2701 (https://www.gutenberg.org/cache/epub/N/pgN.txt) saved as
 /data20/chandan.singh/data/gutenberg/{{alice,metamorphosis,pride_and_prejudice,moby_dick}}.txt; the blog post's text (index.html, prose only);
@@ -239,7 +284,10 @@ data/pairlogs/sample/entire-16081664a17650a2.jsonl. Run slurm_scripts/il00_demos
 gzip -9, xz -9e, zstd -19, paq8px -8 and ilogs.compress / ilogs.decompress with both released coders, zip and unzip separately, checks every
 round trip, and scores three 1,400-character passages with ilogs.engine.intv3_ref.IntV3 to get per-token bits), then
 .venv/bin/python -m ilogs_research.demos page (ilogs_research/demos_page.py) to write demos.html from
-data/benchmarks/results/demos/demos.json. Render it with Playwright and check the figures.</pre></details>"""
+data/benchmarks/results/demos/demos.json. Render it with Playwright and check the figures.
+Videos: python -m ilogs_research.demo_video data (one GPU) then render (Video 1, media/alice_ilogs.mp4); sbatch slurm_scripts/il00_cli_demo.sh
+(records the real command-line session to data/benchmarks/results/demos/alice_cli.json) then python -m ilogs_research.cli_demo render
+(Video 2, media/alice_cli.mp4); python -m ilogs_research.fig1_video after building index.html (Video 3, media/fig1_speedup.mp4). Link card: python -m ilogs_research.og_card after building index.html (media/og_card.png).</pre></details>"""
     html_ = f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>ilogs demos</title><link rel=stylesheet href="reports/theme.css"><style>{CSS}</style></head><body><main>{body}</main></body></html>"""
     OUT.write_text(html_)

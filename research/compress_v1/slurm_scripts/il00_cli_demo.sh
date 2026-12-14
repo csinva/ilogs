@@ -13,7 +13,4 @@
 # The command-line demo session (ilogs_research.cli_demo record): real commands on one GPU, outputs and wall times to JSON.
 cd /data/chandan.singh/misc/ilogs/research/compress_v1
 export TMPDIR=/scratch/$USER/il00_cli_demo; mkdir -p $TMPDIR
-# Triton 3.9 warns on every run unless this is set; 1 is its current default (same kernels, same archive bytes). Until the
-# package pins it (reported to ilogs-api 2026-12-14), set it here so the filmed output is what a fixed install prints.
-export TRITON_DEFAULT_FP_FUSION=1
 .venv/bin/python -u -m ilogs_research.cli_demo record

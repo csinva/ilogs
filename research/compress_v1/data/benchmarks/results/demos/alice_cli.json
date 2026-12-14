@@ -1,51 +1,75 @@
 {
  "steps": [
   {
-   "cmd": "wc -c alice.txt",
-   "out": "174311 alice.txt\n",
+   "cmd": "ls -lh",
+   "out": "total 148K\n-rw-rw-r-- 1 chandan.singh chandan.singh 148K Dec 14 19:02 alice.txt\n",
    "rc": 0,
-   "s": 0.0035789012908935547
+   "s": 0.003565549850463867,
+   "bytes": {
+    "alice.txt": 150539
+   }
   },
   {
-   "cmd": "head -n 12 alice.txt",
-   "out": "The Project Gutenberg eBook of Alice's Adventures in Wonderland\n    \nThis eBook is for the use of anyone anywhere in the United States and\nmost other parts of the world at no cost and with almost no restrictions\nwhatsoever. You may copy it, give it away or re-use it under the terms\nof the Project Gutenberg License included with this eBook or online\nat www.gutenberg.org. If you are not located in the United States,\nyou will have to check the laws of the country where you are located\nbefore using this eBook.\n\nTitle: Alice's Adventures in Wonderland\n\n",
+   "cmd": "head alice.txt",
+   "out": "Alice\u2019s Adventures in Wonderland\n\nCHAPTER I.\nDown the Rabbit-Hole\n\n\nAlice was beginning to get very tired of sitting by her sister on the\nbank, and of having nothing to do: once or twice she had peeped into\nthe book her sister was reading, but it had no pictures or\nconversations in it, \u201cand what is the use of a book,\u201d thought Alice\n",
    "rc": 0,
-   "s": 0.005252838134765625
+   "s": 0.005360603332519531,
+   "bytes": {
+    "alice.txt": 150539
+   }
   },
   {
-   "cmd": "ilogs -v --rm alice.txt",
-   "out": "alice.txt: ratio 7.45, 9.9 s\n",
+   "cmd": "ilogs --rm alice.txt",
+   "out": "",
    "rc": 0,
-   "s": 12.872321128845215
+   "s": 7.3299946784973145,
+   "bytes": {
+    "alice.txt.ilog": 21158
+   }
   },
   {
-   "cmd": "wc -c alice.txt.ilog",
-   "out": "23401 alice.txt.ilog\n",
+   "cmd": "ls -lh",
+   "out": "total 24K\n-rw-rw-r-- 1 chandan.singh chandan.singh 21K Dec 14 19:02 alice.txt.ilog\n",
    "rc": 0,
-   "s": 0.006273984909057617
+   "s": 0.005814075469970703,
+   "bytes": {
+    "alice.txt.ilog": 21158
+   }
   },
   {
-   "cmd": "ilogs -v -d alice.txt.ilog",
-   "out": "alice.txt.ilog: ratio 7.45, 7.5 s\n",
+   "cmd": "ilogs --decompress alice.txt.ilog",
+   "out": "",
    "rc": 0,
-   "s": 9.03645396232605
+   "s": 7.152059555053711,
+   "bytes": {
+    "alice.txt": 150539,
+    "alice.txt.ilog": 21158
+   }
   },
   {
-   "cmd": "head -n 12 alice.txt",
-   "out": "The Project Gutenberg eBook of Alice's Adventures in Wonderland\n    \nThis eBook is for the use of anyone anywhere in the United States and\nmost other parts of the world at no cost and with almost no restrictions\nwhatsoever. You may copy it, give it away or re-use it under the terms\nof the Project Gutenberg License included with this eBook or online\nat www.gutenberg.org. If you are not located in the United States,\nyou will have to check the laws of the country where you are located\nbefore using this eBook.\n\nTitle: Alice's Adventures in Wonderland\n\n",
+   "cmd": "head alice.txt",
+   "out": "Alice\u2019s Adventures in Wonderland\n\nCHAPTER I.\nDown the Rabbit-Hole\n\n\nAlice was beginning to get very tired of sitting by her sister on the\nbank, and of having nothing to do: once or twice she had peeped into\nthe book her sister was reading, but it had no pictures or\nconversations in it, \u201cand what is the use of a book,\u201d thought Alice\n",
    "rc": 0,
-   "s": 0.005996227264404297
+   "s": 0.006470441818237305,
+   "bytes": {
+    "alice.txt": 150539,
+    "alice.txt.ilog": 21158
+   }
   },
   {
-   "cmd": "wc -c alice.txt",
-   "out": "174311 alice.txt\n",
+   "cmd": "ls -lh",
+   "out": "total 172K\n-rw-rw-r-- 1 chandan.singh chandan.singh 148K Dec 14 19:02 alice.txt\n-rw-rw-r-- 1 chandan.singh chandan.singh  21K Dec 14 19:02 alice.txt.ilog\n",
    "rc": 0,
-   "s": 0.004934549331665039
+   "s": 0.0053386688232421875,
+   "bytes": {
+    "alice.txt": 150539,
+    "alice.txt.ilog": 21158
+   }
   }
  ],
  "exact": true,
  "gpu": "NVIDIA H100 80GB HBM3",
  "host": "voyage-gpu-25",
- "date": "2026-12-14 18:04",
- "source": "Project Gutenberg #11, plain text UTF-8"
+ "date": "2026-12-14 19:03",
+ "source": "Project Gutenberg #11, plain text UTF-8: title + CHAPTER I to THE END (cli_demo.story)"
 }
