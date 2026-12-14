@@ -16,7 +16,7 @@ dev = sys.argv[3] if len(sys.argv) > 3 else "cuda"
 T = 32768
 TARGETS = {4096, 8192, 16384, 32768}
 from tokenizers import Tokenizer
-sys.path.insert(0, "/data/chandan.singh/misc/ilogs/data/benchmarks")
+sys.path.insert(0, "/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks")
 import gb_header_probe as G
 tok = Tokenizer.from_file(tokp)
 ids = []

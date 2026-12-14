@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import intops as O, intmodel as IM, intcdf as C  # noqa: E402
 
 BOS = 151643
-SAMPLES = os.environ.get("ILOGS_SAMPLES", "/data/chandan.singh/misc/ilogs/data/sample_texts/")
+SAMPLES = os.environ.get("ILOGS_SAMPLES", "/data/chandan.singh/misc/ilogs/research/compress_v1/data/sample_texts/")
 HF = "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/*/"
 _M = {}
 

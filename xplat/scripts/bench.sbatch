@@ -15,7 +15,7 @@
 #SBATCH --mem=64G
 #SBATCH --time=02:00:00
 #SBATCH --exclude=voyage-gpu-[1-2]
-#SBATCH --output=/data/chandan.singh/misc/ilogs/reports/slurm_scripts/slurm_logs/%x_%j.out
+#SBATCH --output=/data/chandan.singh/misc/ilogs/research/compress_v1/slurm_scripts/slurm_logs/%x_%j.out
 set -euo pipefail
 DEV=${DEV:-cuda}; STEPS=${STEPS:-env run cross}
 SQSH=/data19/chengchengpei/vllm-openai-v0.31.0.sqsh

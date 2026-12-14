@@ -13,7 +13,7 @@ import mac_per_gb as M
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = "/data20/chandan.singh/xplat_h100eval_index"  # runs/iv3/h100eval was deleted 2026-12-13 ~20:29 ET; restored from the Mac copies
 BENCH = next((p for p in ("/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks/results/v15_gb/bench.jsonl",  # main after the 2026-12-14 refactor
-                          "/data/chandan.singh/misc/ilogs/data/benchmarks/results/v15_gb/bench.jsonl") if os.path.exists(p)), None)
+                          "/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks/results/v15_gb/bench.jsonl") if os.path.exists(p)), None)
 SETS = {"rate_pairlogs_64": ("rate_pairlogs", "266 PairLogs sessions, 67,403,803 B"), "rate_enwik8_64": ("rate_enwik8", "65 enwik8 files, 68,142,634 B"),
         "heldout_syslog": ("heldout_syslog", "194 syslog documents (heldout_engine/syslog via gb_header_probe.docs, minified), 33,804,045 B; v19.1 number transforms")}
 ARMS = [  # (label, version key, segment, archive name stem, Mac batch)

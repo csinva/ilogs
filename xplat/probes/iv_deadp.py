@@ -14,7 +14,7 @@ T = 32768
 TARGETS = {4096, 8192, 16384, 32768}
 WIN = int(__import__("os").environ.get("DEADP_WIN", "0"))   # 1: the windowed layers instead of the global ones
 from tokenizers import Tokenizer
-sys.path.insert(0, "/data/chandan.singh/misc/ilogs/data/benchmarks")
+sys.path.insert(0, "/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks")
 import gb_header_probe as G
 tok = Tokenizer.from_file(tokp)
 ids = []

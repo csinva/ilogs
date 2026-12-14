@@ -6,7 +6,7 @@ import json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, "results", "mac_v05")
-H = "/data/chandan.singh/misc/ilogs/data/benchmarks/results/vllm_long_1m"
+H = "/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks/results/vllm_long_1m"
 W = {"enwik8": 0.25, "pairlogs": 0.75}
 
 

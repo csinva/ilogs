@@ -24,7 +24,7 @@ VHEAD = 4.0                              # V headroom over the calibration maxim
 MAXPOS = 32768
 HF = "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/*/"
 CALIB = ["enwik8_7.xml", "swe_chat_codex.jsonl", "HDFS_2k.log"]
-SAMPLES = "/data/chandan.singh/misc/ilogs/data/sample_texts/"
+SAMPLES = "/data/chandan.singh/misc/ilogs/research/compress_v1/data/sample_texts/"
 D64 = torch.float64
 
 

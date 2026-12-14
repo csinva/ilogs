@@ -32,7 +32,7 @@ from ilogs.engine_coder import EngineCoder
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(versions.__file__)))
 BENCH = os.path.join(ROOT, "data", "benchmarks")
 if not os.path.isdir(BENCH):                     # a code snapshot (git archive HEAD ilogs, $SNAP): benchmark helpers from the main checkout
-    BENCH = "/data/chandan.singh/misc/ilogs/data/benchmarks"
+    BENCH = "/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks"
 sys.path.insert(0, BENCH)
 import ilogs as _il
 print("ilogs from", os.path.dirname(_il.__file__), flush=True)
