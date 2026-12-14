@@ -383,7 +383,8 @@ inline void norm8s_int(thread const int* xv, device const long* G, long mN, long
 #endif
 
 // x [R, HID] += requant(GEMM) (saturated), then norm8(x, G) (mode 0) or the head's l2n(x, t) (mode 1).
-// acc [kc, R, HID]; prm {kc, R, t, mode, mN, shN}; mode 2: int-v3 static norm8 (mN, shN)
+// acc [kc, R, HID]; prm {kc, R, t, mode, mN, shN, pre}; mode 2: int-v3 static norm8 (mN, shN); pre (NORMI mode 2 only): x already
+// holds x + requant(GEMM) (IV_FUSEO, mpp_i8o), acc unused
 kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
                       device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device long* x [[buffer(5)]],
                       device const long* G [[buffer(6)]], device float* X [[buffer(7)]], device long* rs [[buffer(8)]],
@@ -402,9 +403,13 @@ kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* 
 #if defined(NORMI)
     if (prm[3] == 2) {
         int xi[RI];
-        for (int k = 0; k < RI; k++) {
-            const long i = tid + 256 * k, y = gemm_out(acc, kc, RN, row * d + i, a, a0, m[i], sh[i]);
-            xi[k] = (int)lclamp(xr[i] + y, -SAT, SAT); xr[i] = xi[k];
+        if (prm[6]) {                          // IV_FUSEO: mpp_i8o already added the o GEMM into x (same integers)
+            for (int k = 0; k < RI; k++) xi[k] = (int)xr[tid + 256 * k];
+        } else {
+            for (int k = 0; k < RI; k++) {
+                const long i = tid + 256 * k, y = gemm_out(acc, kc, RN, row * d + i, a, a0, m[i], sh[i]);
+                xi[k] = (int)lclamp(xr[i] + y, -SAT, SAT); xr[i] = xi[k];
+            }
         }
         norm8s_int(xi, G, prm[4], prm[5], X, X16, rs, rs0, row, tid, sg, ln, red, r3, bc);
         return;
@@ -2957,6 +2962,45 @@ kernel void mpp_i8gu(device const int8_t* A [[buffer(0)]], device const int8_t* 
     }
     if ((int)tid < mr) E[(long)(m0 + tid) * NB + blk] = max(g_bitlen((long)atomic_load_explicit(&mx[tid], memory_order_relaxed)) - 7, 0L);
 }
+// mpp_i8o (IV_FUSEO): the o GEMM as one int8 x int8 -> int32 run over all K (exact: K 127^2 < 2^31; o: K = 2048) with
+// res_norm8's residual step in the epilogue: y = requant(p rs m, sh - rs0) (gemm_out's integers; p is the same exact sum as its
+// fp32 chunk partials), x = clamp(x + y, +-(2^31 - 1)) in place. res_norm8 then runs with prm[6] = 1 (x already updated): only
+// the norm. No fp32 [kc, R, N] partials. prm {M, N, K}; grid as mpp_i8 with z = 1
+kernel void mpp_i8o(device const int8_t* A [[buffer(0)]], device const int8_t* W [[buffer(1)]], device long* x [[buffer(2)]],
+                    device const long* rs_i [[buffer(3)]], device const long* rs0_i [[buffer(4)]], device const long* mq [[buffer(5)]],
+                    device const long* shq [[buffer(6)]], device const long* p [[buffer(7)]], uint3 tg [[threadgroup_position_in_grid]]) {
+    const int M = (int)p[0], N = (int)p[1], K = (int)p[2];
+    const int m0 = tg.y * 64, n0 = tg.x * MPPTN;
+    tensor<device int8_t, dextents<int32_t, 2>, tensor_inline> tA((device int8_t*)A + (long)m0 * K,
+        dextents<int32_t, 2>(K, min(64, M - m0)), array<int32_t, 2>{1, K});
+    tensor<device int8_t, dextents<int32_t, 2>, tensor_inline> tW((device int8_t*)W + (long)n0 * K,
+        dextents<int32_t, 2>(K, min(MPPTN, N - n0)), array<int32_t, 2>{1, K});
+    constexpr auto d = matmul2d_descriptor(64, MPPTN, static_cast<int>(dynamic_extent), false, true, false);
+    matmul2d<d, execution_simdgroups<4>> op;
+    auto cT = op.template get_destination_cooperative_tensor<decltype(tA), decltype(tW), int>();
+    #pragma unroll
+    for (uint16_t i = 0; i < cT.get_capacity(); ++i) if (cT.is_valid_element(i)) cT[i] = 0;
+    op.run(tA, tW, cT);
+    const long SAT = 2147483647L;
+    #pragma unroll
+    for (uint16_t i = 0; i < cT.get_capacity(); ++i) {
+        if (cT.is_valid_element(i)) {
+            auto ix = cT.get_multidimensional_index(i);
+            const int n = n0 + ix[0], m = m0 + ix[1];
+            if (m < M && n < N) {
+                const long a = rs_i[m], a0 = rs0_i[m], mm = mq[n];
+                long pr;
+                if (a == 1 && mm == (long)(int)mm) {
+                    const int pi = cT[i], mi = (int)mm;
+                    pr = (long)(((ulong)(uint)mulhi(pi, mi) << 32) | (ulong)((uint)pi * (uint)mi));
+                } else pr = (long)cT[i] * a * mm;
+                const long y = g_requant(pr, shq[n] - a0);
+                device long* xp = x + (long)m * N + n;
+                *xp = g_lclamp(*xp + y, -SAT, SAT);
+            }
+        }
+    }
+}
 """
 _MPP = []
 
@@ -3067,6 +3111,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+FUSEO = int(os.environ.get("IV_FUSEO", "0"))           # MPP8 + NORMI static norm: o GEMM (one int32 run) + residual add fused (mpp_i8o); res_norm8 norm-only
 FUSEGU = int(os.environ.get("IV_FUSEGU", "0"))         # MPP8 + block-scaled D8: gate / up GEMM fused with gu_silub (mpp_i8gu: no fp32 [R, 2F] partials)
 FUSEDOWN = int(os.environ.get("IV_FUSEDOWN", "1"))     # MPP8 + block-scaled D8: down GEMM and block sum fused (mpp_i8b -> int64 P)
 GO32 = int(os.environ.get("IV_GO32", "0"))            # gemm_out: native 32 x 32 -> 64 multiply under static norms when m fits int32 (same integers; experiment)
@@ -3307,7 +3352,7 @@ class IV2Metal:
             L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, 0, 0), dev), A16, threads=B * 256, group_size=256)
             acc, kc = self._gemm(p["o"], A, B, "ao")
             Xn, Xn16 = self._x("Xn", (B, 1024))
-            L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, B, 0, 0, 0, 0), dev), Xn16,
+            L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, B, 0, 0, 0, 0, 0), dev), Xn16,
                         threads=B * 256, group_size=256)
             acc, kc = self._gemm(p["gu"], Xn, B, "agu")
             D, D16 = self._x("D8", (B, 3072))
@@ -3316,7 +3361,7 @@ class IV2Metal:
             last = l == self.L - 1
             nxt, nxt16 = (Xh, Xh16) if last else self._x("Xq", (B, 1024))
             L.res_norm8(acc, rs, rs0, p["down"].m, p["down"].sh, x, p["G1"] if last else m.layers[l + 1]["G1"], nxt, rs, rs0,
-                        prm((kc, B, iv2.T_HEAD, int(last), 0, 0), dev), nxt16, threads=B * 256, group_size=256)
+                        prm((kc, B, iv2.T_HEAD, int(last), 0, 0, 0), dev), nxt16, threads=B * 256, group_size=256)
             X = nxt
         return Xh, x
 
@@ -3653,10 +3698,18 @@ class IV2Metal:
             if not fa[0]:
                 L.req8_rows(O, p["ev"], A, rs, rs0, prm((self.ow, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)
             self._pm("req8")
-            acc, kc = self._gemm(p["o"], A, R, "ao")
+            fo = bool(FUSEO and self._mpp8 and NORMI and not REGN and st(p)[1] and R > GEMV_MAX and ABL != "gemm" and A.is_contiguous()
+                      and (A.data_ptr(), tuple(A.shape)) in getattr(self, "_twin", {}) and p["o"].K <= 131072 and x.is_contiguous())
+            if fo:             # IV_FUSEO: x += o GEMM in the MPP epilogue; res_norm8 only norms (prm[6] = 1)
+                lin = p["o"]
+                self._mppk.mpp_i8o(A.view(-1).view(torch.int8)[:R * lin.K], self._w8(lin), x, rs, rs0, lin.m, lin.sh,
+                                   prm((R, lin.N, lin.K), dev), threads=_mgrid(lin.N, R, 1), group_size=[128, 1, 1])
+                acc, kc = x, 0
+            else:
+                acc, kc = self._gemm(p["o"], A, R, "ao")
             self._pm("gemm_o")
             Xn, Xn16 = self._x("Xn", (R, dm))
-            L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, R, 0, 2 if st(p)[1] else 0, *(p["n2"] if st(p)[1] else (0, 0))), dev), Xn16,
+            L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, R, 0, 2 if st(p)[1] else 0, *(p["n2"] if st(p)[1] else (0, 0)), int(fo)), dev), Xn16,
                         threads=R * 256, group_size=256)
             self._pm("res_norm")
             fg = bool(FUSEGU and self._mpp8 and self.dblk == 128 and R > GEMV_MAX and ABL != "gemm" and self.ffs[l] % 128 == 0
@@ -3704,7 +3757,7 @@ class IV2Metal:
                              prm((kc, R, iv2.T_HEAD, md, *nn, fd), dev), nxt16, threads=R * 256, group_size=256)
             else:
                 L.res_norm8(acc, rs, rs0, p["down"].m, p["down"].sh, x, Gn, nxt, rs, rs0,
-                            prm((kc, R, iv2.T_HEAD, md, *nn), dev), nxt16, threads=R * 256, group_size=256)
+                            prm((kc, R, iv2.T_HEAD, md, *nn, 0), dev), nxt16, threads=R * 256, group_size=256)
             X = nxt
         self._pm("res_norm")
         self._hrs, self._hrs0 = rs, rs0
