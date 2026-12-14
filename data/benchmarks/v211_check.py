@@ -38,17 +38,20 @@ def sha(b):
 def api_check():
     from ilogs import api
     rows = []
+    coders = os.environ.get("V211_CODERS", f"{A} {B}").split()  # V211_CODERS: one coder (e.g. v21.1 only: shas recorded, no pair)
+    if any(v not in api.CODERS for v in coders):  # ilogs 1.0 ships v21.1 and v21-long-window only; others (the v21 control) are research coders
+        os.environ["ILOGS_RESEARCH"] = "1"
     for spec in API_FILES:
         f, n = spec.split(":")
         data = (DEV / f).read_bytes()[:int(n)]
         r = dict(file=f, bytes=len(data))
-        for v in (A, B):
+        for v in coders:
             t = time.time(); blob = api.compress(data, coder=v); r[f"zip_s {v}"] = round(time.time() - t, 2)
             r[f"sha {v}"] = sha(blob[6:]) if blob[5] != 255 else sha(blob[6 + 1 + blob[6]:])  # frames only (after the header)
             r[f"header {v}"] = blob[:6 + (1 + blob[6] if blob[5] == 255 else 0)].hex()
-            if v == B:
+            if v == coders[-1]:
                 t = time.time(); r["roundtrip"] = api.decompress(blob) == data; r["unzip_s"] = round(time.time() - t, 2)
-        r["same"] = r[f"sha {A}"] == r[f"sha {B}"]
+        r["same"] = len({r[f"sha {v}"] for v in coders}) == 1
         print(json.dumps(r), flush=True)
         rows.append(r)
     (RES / os.environ.get("V211_OUT", "v211_api_sha.json")).write_text(json.dumps(dict(job=os.environ.get("SLURM_JOB_ID"), rows=rows), indent=1))
