@@ -10,7 +10,7 @@ minifying of the inputs (as the H100's zip_s); zip hours per GB = zip_s_mac / by
 import json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-H100 = "/data20/chandan.singh/runs/iv3/h100eval"
+H100 = "/data20/chandan.singh/xplat_h100eval_index"  # runs/iv3/h100eval was deleted 2026-12-13 ~20:29 ET; index.json files (+ v21 archives) restored from the Mac copies
 RUNS = [  # (Mac run dir, H100 archive dir, version, gains)
     ("kvw2B_s8k_rate_pairlogs_64", "kvw2B_s8k_rate_pairlogs_64", "ilogs-gpu-v18.11-short-window-model", "h100"),
     ("kvw2B_s8k_rate_enwik8_64", "kvw2B_s8k_rate_enwik8_64", "ilogs-gpu-v18.11-short-window-model", "h100"),
