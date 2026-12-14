@@ -38,6 +38,7 @@ ap.add_argument("--h100", default=None, help="the H100 archive dir of the same s
 ap.add_argument("--slots", type=int, default=384)
 ap.add_argument("--rows", type=int, default=4, help="known positions per segment per step (E)")
 ap.add_argument("--out", required=True)
+ap.add_argument("--fmt0", action="store_true", help="drop fmt / compact_max_bytes / size_tiers, as iv2_make_gb.py --fmt0 (the per-GB bench's GB_FMT0=1)")
 a = ap.parse_args()
 
 # CUDA-side modules imported at module level but never called on this path: vllm_coder's triton kernels (fused_cdf, gpu_draft,
@@ -66,6 +67,10 @@ if a.tune:
 T0 = time.time()
 V = versions.VERSIONS[a.version]
 CF, ACFG = dict(V["coder"]), dict(V["archive"])
+ACFG.pop("xz_pick", None)                                         # v21: read by ilogs/api.py only, not a gb_archive option
+if a.fmt0:
+    for _k in ("fmt", "compact_max_bytes", "size_tiers"):
+        ACFG.pop(_k, None)
 SEG = a.segment or CF["segment"]
 if a.gains_sample_mb and ACFG.get("gains"):
     ACFG["gains"] = dict(ACFG["gains"], sample_bytes=int(a.gains_sample_mb * 1e6))
@@ -111,6 +116,8 @@ def _set_engine(eng, pairs, rule, int_path=None):
 
 
 class MacCoder:
+    _zip_stream = _zip_up32 = False                              # v20.2+ coder options: the Mac pass returns the bounds list (no sink)
+
     def __init__(self, m, tok, fp, start):
         self.m, self.eng, self.tok, self.fp, self.start = m, MacEng(m), tok, fp, start
         self.segment, self.hoist, self.int_model = SEG, CF.get("hoist", 0), a.model
@@ -138,11 +145,52 @@ class MacCoder:
             t0 = _t.time()
             pres = np.asarray(self.eng.present, bool)
             inv = np.cumsum(pres) - 1
-            lohi, st = nmix_mac.zip_mixed(NMX, segs, self.marker, self.segment, self._nmix, lohi, inv, pres, int(pres.sum()))
+            mixed, st = nmix_mac.zip_mixed(NMX, segs, self.marker, self.segment, self._nmix, lohi, inv, pres, int(pres.sum()))
+            if getattr(self, "_probe_mixed", None) is not None:  # v20.3 probe (_zip_nmix_choice): keep both, return the plain ones
+                self._probe_mixed.append([(np.asarray(q, np.int64), mx) for q, mx in zip(segs, mixed)])
+            else:
+                lohi = mixed
             ns = self.stats.setdefault("nmix", dict(zip_draft_s=0.0, rows=0, drafts=0))
             ns["zip_draft_s"] = round(ns["zip_draft_s"] + _t.time() - t0, 3); ns["rows"] += st["rows"]; ns["drafts"] += st["drafts"]
         return lohi
 
+def _zip_nmix_choice(self, heads, segs, segm, owner, uniform):
+    """v20.3 per-archive mixture choice (EngineCoder._zip_nmix_choice; v21.1's batched probe writes the same bytes): one Metal pass
+    gives the plain bounds; the mixed ones come from them on the CPU (nmix_mac.zip_mixed = main's zip_rows + mixed_bounds_np,
+    over the rows with markers, as the mixed pass drafts them; marker rows then dropped as _zip_bounds_mk); both range-coded;
+    the mixture is kept only if its bytes plus the 2-byte version-7 wrapper are fewer, else self._nmix = None (plain archive)."""
+    import time as _t
+    self._nmix_probe = False
+    t0 = _t.time()
+    self._probe_mixed = []
+    try:
+        plain = self._zip_bounds(segs) if self._mk is None else self._zip_bounds_mk(segs, segm)
+        mixed = [mx if self._mk is None else (mx[0][q != self.marker], mx[1][q != self.marker])
+                 for part in self._probe_mixed for q, mx in part]
+    finally:
+        self._probe_mixed = None
+    assert len(mixed) == len(plain) == len(segs), (len(mixed), len(plain), len(segs))
+    self.stats["zip_gpu_s"] = _t.time() - t0
+
+    def enc(lo, hi):
+        en = vc.Encoder()
+        vc._native.encode_bounds(en._state, np.ascontiguousarray(lo), np.ascontiguousarray(hi))
+        return en.finish()
+    enc_p = [enc(lo, hi) for lo, hi in plain]
+    enc_m = [enc(lo, hi) for lo, hi in mixed]
+    bp, bm = sum(len(d) for d, _ in enc_p), sum(len(d) for d, _ in enc_m)
+    keep = bm + 2 < bp
+    if not keep:
+        self._nmix = None
+    self.stats["nmix_probe"] = dict(segs=len(segs), bytes_plain=bp, bytes_mixed=bm, keep=bool(keep), s=round(_t.time() - t0, 3))
+    out = [bytearray(h) for h in heads]
+    for k, (i, seg) in enumerate(zip(owner, segs)):
+        data, padding = (enc_m if keep else enc_p)[k]
+        out[i] += (b"" if uniform else _varint(len(seg))) + _varint(8 * len(data) + padding) + data
+    return [bytes(b) for b in out]
+
+
+MacCoder._zip_nmix_choice = _zip_nmix_choice
 for name, f in _engine_coder_methods(["compress_tokens_many", "_mk_cuts", "_zip_bounds_mk"]).items():
     setattr(MacCoder, name, f)
 P.set_engine = _set_engine

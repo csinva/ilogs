@@ -25,6 +25,7 @@ ap.add_argument("--archive-config", action="store_true", help="the version's arc
 ap.add_argument("--no-gains", action="store_true", help="drop the archive config's per-archive gains (main's gain tuning fails on pair models, 2026-12-11)")
 ap.add_argument("--gains-from", default=None, help="archive dir: use its gain deltas (flag 4) instead of tuning (fixed-gains reference runs)")
 ap.add_argument("--segment", type=int, default=None, help="override the version's segment length (tokens), e.g. 16384")
+ap.add_argument("--fmt0", action="store_true", help="drop fmt / compact_max_bytes / size_tiers (the per-GB bench's GB_FMT0=1: a 1 GB archive's layout, --segment applies at any input size)")
 a = ap.parse_args()
 from ilogs import versions, gb_archive
 from ilogs.engine_coder import EngineCoder
@@ -52,6 +53,10 @@ if a.archive_config:
     a.marker = ACFG.get("marker")
     if a.no_gains:
         ACFG.pop("gains", None)
+    ACFG.pop("xz_pick", None)                    # v21: read by ilogs/api.py only, not a gb_archive option
+    if a.fmt0:
+        for k in ("fmt", "compact_max_bytes", "size_tiers"):
+            ACFG.pop(k, None)
 def gains_blob(path):
     """The raw gains blob (flag 4) of an archive's header, as gb_archive.decompress_archive reads it."""
     b = open(os.path.join(path, "archive.ilgb"), "rb").read()
