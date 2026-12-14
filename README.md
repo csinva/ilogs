@@ -11,6 +11,7 @@
   <a href="#research-side-projects">🧪 research</a>
 </p>
 <p align="center">
+  <a href="https://pypi.org/project/ilogs/"><img src="https://img.shields.io/pypi/v/ilogs?include_prereleases&color=blue"></a>
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue">
   <img src="https://img.shields.io/badge/python-%E2%89%A53.11-blue">
   <img src="https://img.shields.io/badge/torch-%E2%89%A52.5-blue">
