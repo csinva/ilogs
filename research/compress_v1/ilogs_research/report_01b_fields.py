@@ -59,7 +59,7 @@ def note():
 <p>Levers ranked by unzip time saved per ratio lost on PairLogs (3/4 of the eval weight), all at 64 MB with v17.4-s4k
 (<code>64/192/mk/g0</code>, 4K segments, one H100). &ldquo;Simulated steps&rdquo;: slot-steps of a depth-7 speculation where a
 token is accepted when the model gives it p &gt; 0.5 (from the zip pass), per 4K segment; it tracks the measured unzip change
-within about 2 points (PairLogs ts+hex+id: -12.7% simulated, -13.0% measured unzip). Code: <code>ilogs/gb_fields.py</code> (archive flag 128,
+within about 2 points (PairLogs ts+hex+id: -12.7% simulated, -13.0% measured unzip). Code: <code>ilogs/archive/fields.py</code> (archive flag 128,
 <code>compress_archive(fields=("auto",))</code>), probes <code>data/benchmarks/gb_fields_probe.py</code>, <code>gb_fields_score.py</code>,
 <code>gb_draft_table_probe.py</code>; results <code>data/benchmarks/results/gb_fields/</code>. Cost: about 2.2 H100-hours in one-GPU jobs (scores 2672987, 2673023, 2673059: 20 min; A/Bs 2673040, preempted after 1:03, and 2673143, 46 min), about 0.3 node-hours.</p>
 <style>#tab-0b-hdr-lev td,#tab-0b-hdr-lev th{{text-align:left;vertical-align:top}}</style>

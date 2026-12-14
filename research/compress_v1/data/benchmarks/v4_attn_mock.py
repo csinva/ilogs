@@ -8,8 +8,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import ilogs.engine_int_attn as IA  # noqa: E402
-from ilogs.engine import ring_sizes  # noqa: E402
+import ilogs.engine.int_attn as IA  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
 
 POLY = (22671, 7610, 1327)
 S, NKV, NH, D, G, QT, SH, OSH = 2449, 8, 16, 128, 2, 8, 6, 16

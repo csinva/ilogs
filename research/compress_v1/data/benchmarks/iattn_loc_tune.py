@@ -1,4 +1,4 @@
-"""Tuning of the one-pass local attention kernel (ilogs/engine_int_attn.py _iattn_loc, ILOGS_IATT_LOC) at v17.6's unzip shapes
+"""Tuning of the one-pass local attention kernel (ilogs/engine/int_attn.py _iattn_loc, ILOGS_IATT_LOC) at v17.6's unzip shapes
 (same setup as iattn_tmask_check.py: 2,007 one-slot tiles, rows from the profiled step histogram, ring caches, int-v3 q,
 polynomial P): median ms of 50 calls per (W, num_warps, KV heads per program HPP, rounding division DIVM: 0 int64, 1 float64 + correction, 2 none = timing probe, 3 float64 reciprocal per row),
 the shipped _iattn as reference (and _iattn with ILOGS_IATT_DIV=3 also on W 1,024 / 2,048), and equality with it.
@@ -8,8 +8,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT)); sys.path.insert(2, str(ROOT / "data/benchmarks"))
-import ilogs.engine_int_attn as IA  # noqa: E402
-from ilogs.engine import ring_sizes  # noqa: E402
+import ilogs.engine.int_attn as IA  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
 from iattn_check import timed  # noqa: E402
 
 POLY = (22671, 7610, 1327)

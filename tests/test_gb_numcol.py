@@ -1,5 +1,5 @@
-"""CPU round trips of the numeric-column side stream (ilogs/gb_numcol.py, gb_xforms kind "ncol") and the dec10 hex literals
-(ilogs/gb_fields.py), alone and through the
+"""CPU round trips of the numeric-column side stream (ilogs/archive/numcol.py, gb_xforms kind "ncol") and the dec10 hex literals
+(ilogs/archive/fields.py), alone and through the
 gb_fields side blob with the batch restore and the streaming Restorer. Run: .venv/bin/python tests/test_gb_numcol.py [SET ...]"""
 import random
 import sys
@@ -7,7 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "research" / "compress_v1" / "data" / "benchmarks"))
-from ilogs import gb_fields, gb_numcol, hoist  # noqa: E402
+from ilogs.archive import fields as gb_fields
+from ilogs.archive import numcol as gb_numcol
+from ilogs.archive import hoist  # noqa: E402
 
 
 def synth(seed=0, n=3000):

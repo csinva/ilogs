@@ -91,7 +91,7 @@ def main():
              "<li><strong>PPMd:</strong> raw stream via <code>pyppmd</code> at order 32 with 192 MB (the 7-Zip <code>-mx9</code> setting).</li>"
              "<li><strong>paq8px:</strong> v217 built from source (<code>hxim/paq8px</code>). <code>-8L</code> is level 8 with the LSTM model; "
              "<code>T</code> also pre-trains its text models on paq8px's bundled English dictionary.</li>"
-             "<li><strong>ilogs on CPU:</strong> fp32 weights with the shape-invariant kernels of <code>ilogs/invariant</code>, which make one "
+             "<li><strong>ilogs on CPU:</strong> fp32 weights with the shape-invariant kernels of <code>ilogs/cpu/invariant</code>, which make one "
              "forward over N tokens give the bitwise logits of N one-token steps; <code>tests/test_prefill_zip.py</code> checks that the one-forward "
              "zip writes exactly the bytes of the sequential encoder. GPT-2 rebuilds its 1,024-token context as it fills; the others see "
              "all 10 KB at once. The token match model (<code>match=True</code>) is an ablation, <a href=\"#sec-1-6\">Sec. 1.6</a>.</li>"

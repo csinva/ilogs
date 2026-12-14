@@ -31,7 +31,7 @@ def tab_iattn(n_tab):
     ex = C["exact"] + [P["exact_W0"], P["exact_W1024"]]
     mism = sum(e.get("ref_mismatches", 0) for e in ex)
     zu = sum(e.get("zip_vs_unzip_rows_differing", e.get("zip_vs_unzip", 0)) for e in ex)
-    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Integer attention of ilogs-int-v2 (<code>ilogs/engine_int_attn.py</code>) '
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Integer attention of ilogs-int-v2 (<code>ilogs/engine/int_attn.py</code>) '
             'against the engine&rsquo;s FP8 attention (<code>_attn2</code>), one layer, 16 query heads, 8 KV heads, one unzip row per '
             'slot at a random position in the second half of the context; median of 20, &micro;s. Integer kernel: int8 K and V, q as '
             'two int8 halves, scores in int32 on int8 tensor cores, a first pass for the row maximum, then P = exp of the score '
@@ -212,10 +212,10 @@ def tab_intv2(n_tab):
                      f"<td>{'yes' if r['batch']['roundtrip'] else '<b>no</b>'}</td></tr>")
     if not rows:
         return ""
-    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> The ilogs-int-v2 coder (<code>ilogs/engine_intv2_coder.py</code>: '
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> The ilogs-int-v2 coder (<code>ilogs/engine/intv2_coder.py</code>: '
             'int8 GEMMs with integer requantization, int8 K/V caches with rings for windowed layers, integer attention, an int16 '
             'head and an integer CDF of total 2<sup>30</sup>) in EngineCoder, against v10 in the same job (shaded). Model: the integer '
-            'arm of E4 (v10 healed 2,000 steps with integer QAT, static scales from <code>ilogs/intv2_ref.py</code>); '
+            'arm of E4 (v10 healed 2,000 steps with integer QAT, static scales from <code>ilogs/engine/intv2_ref.py</code>); '
             '&ldquo;float weights&rdquo; runs the same checkpoint before integer conversion on v10&rsquo;s FP8 engine. 1 MB parts, '
             'all inputs, 8,192-token segments, no speculation. Ratio as input / compressed bytes with the change from v10; zip and '
             'unzip in wall seconds with the multiple of v10&rsquo;s time (above 1 = slower). All integer runs are exact by '
@@ -335,8 +335,8 @@ training test (E4: int8 K/V, int8 GEMM inputs, q as two int8 halves) ends within
 </p>
 {tab_iattn(t_ia)}
 <p><b>The ilogs-int-v2 coder</b> (<a href="#tab-{t_iv}">Table {t_iv}</a>). The whole forward of E4&rsquo;s integer arm now runs in
-CUDA (<code>ilogs/engine_intv2.py</code>, <code>ilogs/engine_intv2_fused.py</code>) and matches the int64 reference
-(<code>ilogs/intv2_ref.py</code>) on all 18 layers, the logits and the coding bounds of its test vector. Plugged into
+CUDA (<code>ilogs/engine/intv2.py</code>, <code>ilogs/engine/intv2_fused.py</code>) and matches the int64 reference
+(<code>ilogs/engine/intv2_ref.py</code>) on all 18 layers, the logits and the coding bounds of its test vector. Plugged into
 EngineCoder it zips and unzips with exact round trips, at a ratio 0.2% to 0.3% below the same model in float and 0.4% to 0.7%
 below v10. A fused integer CDF brought unzip from 1.30-1.36x to 1.16-1.22x v10&rsquo;s time; the remaining gap is the integer
 step itself (5.1 ms against 4.7 ms for 130 rows at 4,096 positions, most of it attention). The value of the format is that the

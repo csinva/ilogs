@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmark
 from long_bench import inputs  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 part, sz, seg = sys.argv[1], sys.argv[2], int(sys.argv[3])
 import os  # noqa: E402

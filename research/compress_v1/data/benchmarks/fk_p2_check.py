@@ -5,7 +5,7 @@ from pathlib import Path
 import torch, triton
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import gate_fused as GF  # noqa: E402
+from ilogs.engine import gate_fused as GF  # noqa: E402
 torch.manual_seed(0)
 R, Dm, K = 2007, 7, 1003
 DMP, BLOCK = 8, 2048

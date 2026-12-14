@@ -248,7 +248,7 @@ profiling, so v5 runs speculation at memory utilization 0.85. Plain unzip stays 
 {tab_chunk(n0)}
 
 <h3 id=sec-7-2>7.2 hoist and a smaller copy encoding</h3>
-<p><b><code>hoist</code></b> (<code>ilogs/hoist.py</code>): in text whose non-empty lines are all JSON, every string value of
+<p><b><code>hoist</code></b> (<code>ilogs/archive/hoist.py</code>): in text whose non-empty lines are all JSON, every string value of
 at least T characters is replaced by a marker and appended, decoded, after the structure. The LLM then codes the structure
 (keys, ids, numbers) in one run and the free text without JSON escapes; the transform needs no side information, is checked
 to invert exactly before use, and leaves other text unchanged (enwik8: a no-op). It raises the PairLogsLong ratio by 4% to 6%

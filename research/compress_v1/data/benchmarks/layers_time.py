@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("models", nargs="+"); ap.add_argument("--mb", type=float, default=16); ap.add_argument("--set", default="agenttrove")

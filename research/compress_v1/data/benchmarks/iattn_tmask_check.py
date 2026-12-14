@@ -1,4 +1,4 @@
-"""ILOGS_IATT_TMASK and ILOGS_IATT_LOC (one-pass local layers, _iattn_loc) (ilogs/engine_int_attn.py _iattn TMASK=1: loads only keys visible to some row of the tile): the same integers
+"""ILOGS_IATT_TMASK and ILOGS_IATT_LOC (one-pass local layers, _iattn_loc) (ilogs/engine/int_attn.py _iattn TMASK=1: loads only keys visible to some row of the tile): the same integers
 as the shipped kernel, and its time, at v17.6's unzip shapes. One tile per slot (2,007 slots), ragged rows n = 1 + d (d drawn as in
 the gated steps: P(n) from the profiled tiles of data/benchmarks/results/attn/layer_rate_pairlogs.json when present, else 50%
 n = 1), first positions uniform in [0, 4,088], int-v3 int8 q (qe 0-3), int8 K/V ring caches as the engine builds them
@@ -10,8 +10,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT)); sys.path.insert(2, str(ROOT / "data/benchmarks"))
-import ilogs.engine_int_attn as IA  # noqa: E402
-from ilogs.engine import ring_sizes, BN_ATT  # noqa: E402
+import ilogs.engine.int_attn as IA  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes, BN_ATT  # noqa: E402
 from iattn_check import timed  # noqa: E402
 
 POLY = (22671, 7610, 1327)

@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from ilogs import ArithmeticCoder
-from ilogs._cache import PreallocCache
+from ilogs.cpu._cache import PreallocCache
 
 TEXT = open(str(Path(__file__).resolve().parent / "fixtures" / "OpenSSH_2k.log"), encoding="utf-8", errors="ignore").read()[:2500]
 

@@ -8,9 +8,9 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 ver, gset, mb, arm = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4]
 V = versions.VERSIONS[ver]; A = dict(V.get("archive", {}))

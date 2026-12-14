@@ -1,6 +1,6 @@
 """Faster 4-bit V attention with the same cache format (report 01b Sec. 10).
 
-ilogs.engine._attn2 with V4 dequantizes each [BN, 64] V half in fp32 with a per-element scale gather, which made the
+ilogs.engine.qwen3._attn2 with V4 dequantizes each [BN, 64] V half in fp32 with a per-element scale gather, which made the
 fp8v4 unzip step slower than FP8 (12.7 vs 7.4 ms at 32 slots x 16,384 positions). Here _attn2q runs PV as four 32-wide
 dots, one per scale group: the group's per-key scale multiplies p ([R, BN]) and the int4 values go to bf16 exactly.
 Checks: rows of zip tiles (QT = 16) against unzip tiles (QT = 8) of the same kernel (must be 0), the max error against an
@@ -114,7 +114,7 @@ def pack_v4(v):
 
 
 def main():
-    from ilogs import engine as E
+    from ilogs.engine import qwen3 as E
     NKV, G, D = 8, 2, 128
     NH = NKV * G
     gen = torch.Generator(device="cuda").manual_seed(0)

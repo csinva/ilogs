@@ -9,9 +9,11 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import dedup as D, hoist as H, vllm_coder as VC  # noqa: E402
+from ilogs.archive import dedup as D
+from ilogs.archive import hoist as H
+from ilogs.engine import vllm_coder as VC  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 T = defaultdict(float)
 

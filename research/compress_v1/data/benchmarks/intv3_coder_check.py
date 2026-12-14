@@ -1,4 +1,4 @@
-"""The real zip path (ilogs/engine_coder.py EngineCoder._zip_bounds with IntV3Engine: multi-slot calls of ring_rows positions
+"""The real zip path (ilogs/engine/coder.py EngineCoder._zip_bounds with IntV3Engine: multi-slot calls of ring_rows positions
 per segment, the qzip tile, the archive's ring caches) against the spec (intv3_ref IntV3) on long real rows: the CDF bounds of
 every position of every segment. Rows: ROWS real rows of T tokens (held-out agent / syslog docs; text never printed), each one
 segment ([EOS] + row, segment = T), coded together in one _zip_bounds call. Also a round trip (compress, decompress) on the
@@ -15,7 +15,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "data/benchmarks"))
-from ilogs import intv3_ref as R3  # noqa: E402
+from ilogs.engine import intv3_ref as R3  # noqa: E402
 
 
 def rows(model, T, n):
@@ -65,7 +65,7 @@ def main():
         ref.append((lo[keep].cpu().numpy(), hi[keep].cpu().numpy()))
     del m
     torch.cuda.empty_cache()
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.engine.coder import EngineCoder
     ec = EngineCoder(a.model, segment=a.T, slots=a.slots, kv_gb=8.0, zip_rows=a.zip_rows, graphs=False, int_model=a.int,
                      ring_rows=a.ring_rows)
     res = dict(model=a.model, int=a.int, int_sha256=R3.file_sha256(a.int), T=a.T, ring_rows=ec.ring_rows, slots=ec.slots, zip_rows=a.zip_rows,

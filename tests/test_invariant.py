@@ -1,4 +1,4 @@
-"""Shape-invariant forward (ilogs/invariant): full prefill logits == one-token decode logits, bitwise.
+"""Shape-invariant forward (ilogs/cpu/invariant): full prefill logits == one-token decode logits, bitwise.
 
 Kernel tests run anywhere with AVX-512. Model tests need the four models in the local Hugging Face cache (no downloads):
   env -u HF_HUB_CACHE HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 \
@@ -12,7 +12,8 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from ilogs.invariant import make_shape_invariant, ops
+from ilogs.cpu.invariant import make_shape_invariant
+from ilogs.cpu.invariant import ops
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ["openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M", "Qwen/Qwen3-0.6B", "Qwen/Qwen3.5-0.8B"]

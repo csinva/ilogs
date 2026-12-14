@@ -1,4 +1,4 @@
-"""Premise check for fast zip (ilogs/parallel.py) across Hugging Face architectures, CPU fp32.
+"""Premise check for fast zip (ilogs/cpu/parallel.py) across Hugging Face architectures, CPU fp32.
 
 For each architecture: a small random-weight model built from its config (no downloads), a cached prefix of P tokens,
 then one forward over C tokens. The premise holds if rows 0..r are bitwise equal when every input after r is replaced
@@ -37,7 +37,7 @@ def build(t, experts=None):
     torch.manual_seed(0)
     model = AutoModelForCausalLM.from_config(cfg, dtype=torch.float32).eval()
     if experts == "ilogs_tiled":
-        from ilogs._experts import make_row_invariant
+        from ilogs.cpu._experts import make_row_invariant
         make_row_invariant(model)
     elif experts:  # e.g. batched_mm: one fixed-shape product per (token, expert) pair
         try:

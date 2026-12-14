@@ -11,9 +11,9 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmark
 from tokenizers import Tokenizer  # noqa: E402
 from long_bench import inputs  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
-from ilogs.engine import ring_sizes  # noqa: E402
-from ilogs.engine_intv2 import tiles_for  # noqa: E402
-import ilogs.engine_intv3 as E3  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
+from ilogs.engine.intv2 import tiles_for  # noqa: E402
+import ilogs.engine.intv3 as E3  # noqa: E402
 
 INT = "/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors"
 tok = Tokenizer.from_file("/data20/chandan.singh/runs/lp03_ft/v14_p1_v12/tokenizer.json")

@@ -24,9 +24,10 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine_intv2_coder as IC, vllm_coder as vc  # noqa: E402
-from ilogs.engine_intv3 import IntV3Engine  # noqa: E402
-from ilogs.engine import tiles_for  # noqa: E402
+from ilogs.engine import intv2_coder as IC
+from ilogs.engine import vllm_coder as vc  # noqa: E402
+from ilogs.engine.intv3 import IntV3Engine  # noqa: E402
+from ilogs.engine.qwen3 import tiles_for  # noqa: E402
 from ilogs_research.specx import data as D  # noqa: E402
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data/benchmarks/results/specx/verify_cost.json"

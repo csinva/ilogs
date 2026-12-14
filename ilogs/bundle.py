@@ -15,20 +15,20 @@ from pathlib import Path
 
 from safetensors import safe_open
 
-from .versions import VERSIONS
+from ilogs.versions import VERSIONS
 
 
 def _dict_dir(pd):
     """the token-pair dictionary dir named in the weights' metadata (relative in released files: under pairs.PAIRS_DIR)"""
     if pd and not Path(pd).is_absolute():
-        from .pairs import PAIRS_DIR
+        from ilogs.archive.pairs import PAIRS_DIR
         pd = str(Path(PAIRS_DIR) / Path(pd).name)
     return pd
 
 
 def _locate(version):
     """(model dir, int file, pairs dict dir or None) of an installed coder (api._paths: local paths, a bundle, or the Hub)"""
-    from . import api
+    from ilogs import api
     model, imodel, pairs_dir = api._paths(version)
     pd = (json.loads(safe_open(str(imodel), "pt").metadata()["ilogs"]).get("pairs") or {}).get("dict_path")
     if pd and pairs_dir is not None:
@@ -55,7 +55,7 @@ def write(version, dest):
 
 def write_hf(version, dest):
     """the flat Hub layout of a released version (api.HUB): the files the API needs, plus ilogs.json describing them"""
-    from . import __version__, api
+    from ilogs import __version__, api
     model, imodel, pd = _locate(version)
     root = Path(dest)
     root.mkdir(parents=True, exist_ok=True)

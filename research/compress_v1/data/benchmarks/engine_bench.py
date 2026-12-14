@@ -1,4 +1,4 @@
-"""Long-context benchmark on GPU (report 01 Sec. 1, Table 1): Qwen3-0.6B with the vLLM coder (ilogs/vllm_coder.py) on the two
+"""Long-context benchmark on GPU (report 01 Sec. 1, Table 1): Qwen3-0.6B with the vLLM coder (ilogs/engine/vllm_coder.py) on the two
 parts of data/benchmarks/long_bench.py (enwik8 slices, PairLogsLong cut to whole lines), sweeping the segment length.
 
 Each input is cut into independent segments of at most --segment tokens, and every segment of every input of a part is zipped in
@@ -9,7 +9,7 @@ Per part: ratio per input (original bytes / compressed bytes), zip and unzip wal
 and arithmetic coding; model load excluded; one run after a warm-up), tokens/s, MFU (2 x 0.6e9 FLOPs per token against 989
 TFLOP/s bf16) and the round trip of every input.
 --minify: code ilogs_research.minify.minify_exact(input) (lossless JSONL minification, part of ilogs-*-v1).
---spec k: speculative unzip with n-gram drafts (ilogs/vllm_coder.py _NgramDrafter); --inputs N: first N inputs.
+--spec k: speculative unzip with n-gram drafts (ilogs/engine/vllm_coder.py _NgramDrafter); --inputs N: first N inputs.
 --prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
 batches: primers, then the rest).
 One result file per part, segment length, primer and model: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>][__<model>].json
@@ -54,8 +54,8 @@ def main():
     a = ap.parse_args()
     a.out = str(ROOT / a.out) if a.out else str(OUTS[a.size])  # a relative --out is under the repo root, not the cwd
     import torch
-    from ilogs import vllm_coder
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.engine import vllm_coder
+    from ilogs.engine.coder import EngineCoder
     t = time.time()
     coder = EngineCoder(a.model, segment=a.segment, slots=a.slots, kv_gb=a.kv_gb, spec=a.spec, **json.loads(a.opts))
     load_s = time.time() - t
@@ -78,7 +78,7 @@ def main():
         names = list(x)
         ids = [coder.encode_text(x[k]) for k in names]
         toks = [len(t) for t in ids]
-        os.environ["ILOGS_TRACE_TAG"] = fn.stem.split("__Qwen")[0]  # ilogs/step_trace.py output names (ILOGS_TRACE runs)
+        os.environ["ILOGS_TRACE_TAG"] = fn.stem.split("__Qwen")[0]  # ilogs/engine/step_trace.py output names (ILOGS_TRACE runs)
         vllm_coder.PROF.clear()
         torch.cuda.synchronize(); t = time.time(); blobs = coder.compress_many([x[k] for k in names]); zs = time.time() - t
         if a.no_unzip:  # zip only (ratio sweeps, ILOGS_DUMP_BITS runs): unzip fields and round trip are None

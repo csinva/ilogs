@@ -1,6 +1,6 @@
 #!/bin/bash
 # il01-tier-64 (1 GPU, 2026-12-12): the 64 MB rate pair is unchanged by the small-input work. Two frozen snapshots (data/benchmarks/ab.py):
-# "ref" = the working tree with ilogs/engine_coder.py and ilogs/gb_archive.py from git HEAD, "new" = the working tree; arms interleaved,
+# "ref" = the working tree with ilogs/engine/coder.py and ilogs/archive/gb.py from git HEAD, "new" = the working tree; arms interleaved,
 # gb_archive_bench.py SET 64 48/128/mk --no-base, GB_FMT0=1, 8K. Rows -> data/benchmarks/results/v15_gb/bench.jsonl (GB_TAG tier64_ref / tier64_new).
 # Usage: slurm_scripts/il01_small_tier_64.sh NEWVERSION [REPS] [TIME]
 set -e
@@ -8,7 +8,7 @@ cd /data/chandan.singh/misc/ilogs/research/compress_v1
 NV=${1:-ilogs-gpu-v19.9}; REPS=${2:-2}; TIME=${3:-1:00:00}
 mk() { /data/chandan.singh/misc/ilogs/.venv/bin/python -c "import sys; sys.path.insert(0, 'data/benchmarks'); import ab; print(ab.snapshot('$1'))"; }
 NEW=$(mk tier64_new); REF=$(mk tier64_ref)
-for f in ilogs/engine_coder.py ilogs/gb_archive.py; do git show HEAD:$f > $REF/$f; done
+for f in ilogs/engine/coder.py ilogs/archive/gb.py; do git show HEAD:$f > $REF/$f; done
 echo "ref: HEAD engine_coder.py gb_archive.py" >> $REF/SNAPSHOT
 PY=/data/chandan.singh/misc/ilogs/.venv/bin/python
 L="set -x; export TMPDIR=/scratch/\$USER/il_t64_\$SLURM_JOB_ID; mkdir -p \$TMPDIR"

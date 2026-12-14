@@ -7,8 +7,8 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT))
 from ilogs_research import cdf_tile, versions  # noqa: E402
-from ilogs import engine_intv2_coder as C2  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine import intv2_coder as C2  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 V = versions.VERSIONS[sys.argv[1]]
 c = EngineCoder(V["model"], **V["coder"])

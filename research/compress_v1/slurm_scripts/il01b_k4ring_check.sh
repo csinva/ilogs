@@ -10,8 +10,8 @@ O=/data20/chandan.singh/runs/k4ring
 /data/chandan.singh/misc/ilogs/.venv/bin/python data/benchmarks/intv3_check.py --k4 --out $O/intv4_k4_check_global.json
 /data/chandan.singh/misc/ilogs/.venv/bin/python - <<'PY'
 import json, torch
-from ilogs.intv3_ref import IntV3
-from ilogs.intv2_ref import sha
+from ilogs.engine.intv3_ref import IntV3
+from ilogs.engine.intv2_ref import sha
 V = json.load(open("data/agent_logs/results/v11/int_v4_k4_test_vector.json"))
 m = IntV3(V["model"], "cuda", k4=True)
 for row in ("short", "long"):

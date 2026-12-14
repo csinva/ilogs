@@ -1,4 +1,4 @@
-"""ilogs/engine.py: _gemm_chunked and _gemm_chunked1 (one launch, any tiles) must give the same bits as _gemm_split + _split_reduce for
+"""ilogs/engine/qwen3.py: _gemm_chunked and _gemm_chunked1 (one launch, any tiles) must give the same bits as _gemm_split + _split_reduce for
 every weight shape in GEMM_SHAPES and every M; time plain / split / chunked per tile config inside a CUDA graph of 20 calls
 (kernel time without launch gaps), to pick the chunked tiles and the split / chunked crossover.
 Writes data/benchmarks/results/v8_engine/gemm_chunk_check.json.
@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine as E  # noqa: E402
+from ilogs.engine import qwen3 as E  # noqa: E402
 
 CFGS = [(128, 128, 8, 3), (128, 64, 4, 4), (64, 128, 4, 4), (64, 64, 4, 4)]
 IMPLS = (0, 1)

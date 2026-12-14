@@ -3,9 +3,9 @@ ids, and a dense packed head over the same column count (the cost a head with on
 compare with ~21.5 ms per unzip step (bench.jsonl)."""
 import sys, time, json, torch, numpy as np
 sys.path.insert(0, "/data/chandan.singh/misc/ilogs")
-import ilogs.engine_intv3 as E
+import ilogs.engine.intv3 as E
 from ilogs_research import versions
-from ilogs.engine_coder import EngineCoder
+from ilogs.engine.coder import EngineCoder
 V = versions.VERSIONS["ilogs-gpu-v17.1-s4k"]
 c = EngineCoder(V["model"], **dict(V["coder"], segment=4096, kv_gb=4.0))
 eng = c.eng; g = torch.Generator().manual_seed(0); out = []

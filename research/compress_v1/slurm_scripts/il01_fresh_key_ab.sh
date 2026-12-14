@@ -14,7 +14,7 @@ mk() {  # $1 name, $2 patch or empty -> prints the snapshot dir
   local S
   S=$($PY -c "import sys;sys.path.insert(0,'data/benchmarks');import ab;print(ab.snapshot('$1_'+__import__('os').environ.get('SLURM_JOB_ID','x')))" | tail -1)
   rm -rf $S/ilogs; git archive $BASE ilogs | tar -x -C $S
-  for f in ilogs/*.so ilogs/invariant/*.so; do cp -p $f $S/$f 2>/dev/null || true; done
+  for f in ilogs/*.so ilogs/cpu/invariant/*.so; do cp -p $f $S/$f 2>/dev/null || true; done
   if [ -n "$2" ]; then (cd $S && patch -s -p1 < $2) >&2; fi
   (cd $S && rm -f setup.py && cp /data/chandan.singh/misc/ilogs/setup.py . && $PY setup.py build_ext --inplace > build_ext.log 2>&1) >&2
   echo $S

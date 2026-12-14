@@ -21,9 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT)); sys.path.insert(2, str(ROOT / "data" / "benchmarks"))
 import torch.profiler as TP  # noqa: E402
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 assert os.environ.get("ILOGS_ENGINE_PROF") and os.environ.get("ILOGS_ENGINE_PROF_EVERY") == "8"
 ver, gset, mb = sys.argv[1], sys.argv[2], float(sys.argv[3])

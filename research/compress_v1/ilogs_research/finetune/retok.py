@@ -200,7 +200,7 @@ def _work(job):
         ok = np.array_equal(fresh.astype(np.uint32), nid)
         v["fresh_ok" if ok else "fresh_bad"] += 1
         if kind == "zip" and a:  # dedup cuts differ: compare the full hoisted streams of the two vocabularies
-            from ilogs import hoist as H
+            from ilogs.archive import hoist as H
             h = H.hoist(text, PZ.HOIST_T)[0]
             ob, nb = to_bytes(otab, encode(otok, h)), to_bytes(ntab, encode(tok, h))
             ok = ob == nb and len(encode(otok, h)) == int(old["ntok_full"][i]) and len(encode(tok, h)) == int(docs["ntok_full"][i])

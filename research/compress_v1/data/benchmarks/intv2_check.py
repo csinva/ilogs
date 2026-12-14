@@ -1,5 +1,5 @@
-"""ilogs-int-v2 on the CUDA integer kernels (ilogs/engine_intv2.py) against the finetune session's test vector
-(data/agent_logs/results/v11/int_v2_test_vector.json from ilogs/intv2_ref.py): per-layer residual hashes, logits and
+"""ilogs-int-v2 on the CUDA integer kernels (ilogs/engine/intv2.py) against the finetune session's test vector
+(data/agent_logs/results/v11/int_v2_test_vector.json from ilogs/engine/intv2_ref.py): per-layer residual hashes, logits and
 CDF bounds must be equal; also times the forward against the int64 reference on CUDA. Writes
 data/benchmarks/results/v11_int/intv2_check.json."""
 import json, os, sys, time
@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine_intv2 import IntV2Cuda  # noqa: E402
+from ilogs.engine.intv2 import IntV2Cuda  # noqa: E402
 from ilogs_research.finetune.intv2_tools import IntV2, one_vector# noqa: E402
 
 
@@ -40,10 +40,10 @@ def main():
 def step_check(cls="step"):
     """IntV2Step: prefill the first half of each short row, decode the rest one token per call (rows of all slots in one
     call), then the logits of the assembled residuals must hash to the test vector's."""
-    from ilogs.engine_intv2 import IntV2Step, tiles_for
+    from ilogs.engine.intv2 import IntV2Step, tiles_for
     if cls == "fast":
-        from ilogs.engine_intv2_fused import IntV2Fast as IntV2Step  # noqa: F811
-    from ilogs.intv2_ref import sha
+        from ilogs.engine.intv2_fused import IntV2Fast as IntV2Step  # noqa: F811
+    from ilogs.engine.intv2_ref import sha
     V = json.load(open(VEC))
     toks = torch.tensor(V["short"]["tokens"], device="cuda")
     B, T = toks.shape
@@ -71,8 +71,8 @@ if __name__ == "__main__" and len(sys.argv) == 1:
 
 def head_check():
     """The split-int8 LM head (engine_intv2_fused.head_logits) against the reference logits hash, and its time."""
-    from ilogs.engine_intv2_fused import head_init, head_logits
-    from ilogs.intv2_ref import sha
+    from ilogs.engine.intv2_fused import head_init, head_logits
+    from ilogs.engine.intv2_ref import sha
     V = json.load(open(VEC))
     m = IntV2Cuda(V["model"])
     head_init(m)

@@ -47,8 +47,8 @@ def gpu(name, S):
     from ilogs_research.finetune import qwen3  # noqa: F401  (before prepare, see archive_gains.Tuner)
     from ilogs_research.finetune import prepare as P
     from ilogs_research.finetune import archive_gains as AG
-    from ilogs.engine_intv2 import tiles_for
-    from ilogs.engine_intv3 import IntV3Fast
+    from ilogs.engine.intv2 import tiles_for
+    from ilogs.engine.intv3 import IntV3Fast
     root = f"/data20/chandan.singh/data/heldout_engine/{name}"
     files = sorted(f for f in os.listdir(root) if f.endswith(".txt"))[1::2]
     texts = [open(f"{root}/{f}", encoding="utf-8", errors="replace").read() for f in files]

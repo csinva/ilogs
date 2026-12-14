@@ -87,7 +87,7 @@ def main():
     c.pop("ilogs_window"); c["ilogs_windows"] = cfg["ilogs_windows"]
     (d / "config.json").write_text(json.dumps(c))
     m2 = Q.load(str(d), 0, 0, dev, attn="fa4")
-    from ilogs.engine import layer_windows
+    from ilogs.engine.qwen3 import layer_windows
     res["config"] = dict(ilogs_windows=cfg["ilogs_windows"], ilogs_window_dropped="ilogs_window" not in cfg,
                          reload_same=[(l.window, l.win) for l in m2.layers] == [(i in V.WINDOWED, LO8.get(i)) for i in range(len(m2.layers))],
                          engine_layer_windows=layer_windows(c)[0])

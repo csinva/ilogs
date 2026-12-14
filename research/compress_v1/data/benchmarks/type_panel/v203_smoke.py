@@ -14,7 +14,8 @@ RES = ROOT / "data/benchmarks/results/type_panel"
 
 
 def main():
-    from ilogs import api, gb_archive
+    from ilogs import api
+    from ilogs.archive import gb as gb_archive
     out = dict(selftest={}, files={}, job=os.environ.get("SLURM_JOB_ID"), host=os.uname().nodename)
     for name in ([] if os.environ.get("SMOKE_NOST") == "1" else ["ilogs-gpu-v20.2", "ilogs-gpu-v20.3"]):
         coder, opts = api._coder(name)

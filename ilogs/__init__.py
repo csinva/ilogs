@@ -6,13 +6,13 @@
 """
 __version__ = "1.0.0rc1"
 
-from .api import DEFAULT_CODER, CoderMismatch, FormatError, compress, compress_file, decompress, decompress_file, doctor, info  # noqa: E402
+from ilogs.api import DEFAULT_CODER, CoderMismatch, FormatError, compress, compress_file, decompress, decompress_file, doctor, info  # noqa: E402
 
 __all__ = ["compress", "decompress", "compress_file", "decompress_file", "info", "doctor", "FormatError", "CoderMismatch", "DEFAULT_CODER"]
 
 
-def __getattr__(name):  # the research CPU coder (ilogs/codec.py; not in the wheel), loaded on use so `import ilogs` stays light
+def __getattr__(name):  # the research CPU coder (ilogs/cpu/codec.py; not in the wheel), loaded on use so `import ilogs` stays light
     if name in ("ArithmeticCoder", "BatchCode", "Code"):
-        from . import codec
+        from ilogs.cpu import codec
         return getattr(codec, name)
     raise AttributeError(f"module 'ilogs' has no attribute {name!r}")

@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmark
 from long_bench import inputs  # noqa: E402
 from ilogs import _native  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
-from ilogs import vllm_coder as vc  # noqa: E402
+from ilogs.engine import vllm_coder as vc  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/traffic_cuts"
 TOK_CACHE = Path("/data20/chandan.singh/runs/ilogs_tokens")

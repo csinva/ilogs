@@ -47,7 +47,7 @@ enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   "$CONT" python3 $LC/data/benchmarks/${SCRIPT:-vllm_long_bench.py} --model "$MODEL" --segment ${SEGMENT:-0} ${BUDGET:+--budget $BUDGET} ${MAXSEQS:+--max-seqs $MAXSEQS} ${OUT:+--out $OUT} ${PRIME:+--prime $PRIME} ${SIZE:+--size $SIZE} ${QUANT:+--quantization $QUANT} ${EXTRA:-} $V \
   ${FORCE:+--force} || echo "variant failed (exit $?): $V"
 done
-# ENGINE_RUNS: variants of data/benchmarks/engine_bench.py (ilogs/engine_coder.py, no vLLM; the repo .venv on the host,
+# ENGINE_RUNS: variants of data/benchmarks/engine_bench.py (ilogs/engine/coder.py, no vLLM; the repo .venv on the host,
 # same GPU), separated by "|", run after RUNS with the same SEGMENT, SIZE, OUT and EXTRA; ENGINE_MODEL overrides the model
 IFS="|" read -ra EVARIANTS <<< "${ENGINE_RUNS:-}"
 for V in "${EVARIANTS[@]}"; do

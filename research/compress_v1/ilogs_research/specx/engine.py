@@ -21,10 +21,11 @@ import torch
 import triton
 import triton.language as tl
 
-from ilogs import gpu_range, vllm_coder as vc
-from ilogs.engine_coder import EngineCoder, _SpecAdapt  # noqa: F401
-from ilogs.gpu_draft import _hash, _slot
-from ilogs import cpu_draft as CD
+from ilogs.engine import gpu_range
+from ilogs.engine import vllm_coder as vc
+from ilogs.engine.coder import EngineCoder, _SpecAdapt  # noqa: F401
+from ilogs.engine.gpu_draft import _hash, _slot
+from ilogs.engine import cpu_draft as CD
 from ilogs.procs import can_fork
 
 DM = CD.DM
@@ -71,7 +72,7 @@ class SpecXCoder(EngineCoder):
     def _decode_spec(self, jobs, chunk=16):
         if getattr(self, "_use_base", False):  # today's step (EngineCoder), for A/B in the same job
             return super()._decode_spec(jobs, chunk)
-        from ilogs import gpu_draft
+        from ilogs.engine import gpu_draft
         dev = "cuda"
         out = {}
         g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)

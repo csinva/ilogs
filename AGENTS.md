@@ -12,6 +12,12 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
 - Whenever possible, use code to get a result rather than computing it yourself. Also minimize token usage this way.
 - Avoid branches, make all your changes to main
 
+# Commits
+- Commit less often: one commit per finished unit of work (a version cut, a feature, a report section), not per edit. Aim for at most a few commits per session per day
+- Fold minor changes (typo and wording fixes, regenerated reports or index pages, small result files, comment or path updates, parameter tweaks) into the next substantive commit instead of committing them alone
+- Never commit only to checkpoint or to hand work to another session; tell the session instead, and commit when the work is done
+- Keep `git pull --rebase --autostash` before committing, and commit only your own files or hunks
+
 # Reports
 - At the top of each report start with a clear, quantitative summary of what was done and what the key takeaway is
 - At the bottom of every report you generate / modify, include an expandable section called "Reproducibility" that gives a copy-pastable prompt that can be given to a coding agent in order to reproduce the report. It should explain exactly what question, data paths, code files, and details are needed for making the report.
@@ -55,7 +61,7 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
 - **Keep datasets separate** so adding or dropping one never forces a rerun: define inputs in `data/benchmarks/datasets.py` (set ids like `loghub-10k`), write one result file per dataset and cut (`results/<experiment>/<set>.json`), never batch or time files of different datasets together, skip sets whose result exists, and have table generators read whichever set files exist
 
 # Layout
-- `ilogs/`: the package, only what a user needs to run ilogs (API, CLI, released coders, engine, CPU coder). Research code must not live here; research options reach their code through `ilogs/_research.py` only
+- `ilogs/`: the package, only what a user needs to run ilogs: `api.py`, `cli.py`, `bundle.py`, `versions.py` (the released coders) at the top, then `engine/` (GPU coder), `archive/` (container and text transforms), `tok/` (tokenizers), `cpu/` (CPU coder), `native/` (C). Research code must not live here; research options reach their code through `ilogs/_research.py` only
 - `tests/`: the package's tests (fixtures in `tests/fixtures/`)
 - `research/compress_v1/`: the research behind ilogs 1.0; run its scripts from this directory (`.venv` there links to the repo venv)
     - `ilogs_research/`: research package (finetuning `finetune/`, speculation studies `specx/`, the research coder registry `versions.py`, report generators), installed with `uv pip install -e research/compress_v1`

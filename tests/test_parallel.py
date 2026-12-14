@@ -1,4 +1,4 @@
-"""Fast zip (chunk=C, ilogs/parallel.py): round trips, one encoder forward per chunk, and the bitwise row-invariance
+"""Fast zip (chunk=C, ilogs/cpu/parallel.py): round trips, one encoder forward per chunk, and the bitwise row-invariance
 premise on real models (rows 0..r of a fixed-shape forward must not depend on inputs after r)."""
 
 from pathlib import Path
@@ -10,7 +10,7 @@ import torch
 from support import TinyLM
 
 from ilogs import ArithmeticCoder
-from ilogs.parallel import Guesser
+from ilogs.cpu.parallel import Guesser
 from test_induction_lookup import repetitive
 
 
@@ -81,7 +81,7 @@ def _load(repo):
 @pytest.mark.parametrize("chunk", [16, 64])
 def test_rows_ignore_later_inputs_bitwise(repo, chunk):
     """The premise of parallel.py: same shape and cache, inputs after row r randomized -> rows 0..r bitwise equal."""
-    from ilogs._cache import PreallocCache
+    from ilogs.cpu._cache import PreallocCache
     model, tok = _load(repo)
     ids = tok.encode(open(str(Path(__file__).resolve().parent / "fixtures" / "Apache_2k.log")).read()[:6000])
     rng = random.Random(0)

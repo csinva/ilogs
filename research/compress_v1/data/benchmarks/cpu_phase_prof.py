@@ -1,4 +1,4 @@
-"""CPU phases of a GB archive zip and unzip (ilogs/gb_archive.py) with the GPU stubbed out, phase by phase, at several sizes.
+"""CPU phases of a GB archive zip and unzip (ilogs/archive/gb.py) with the GPU stubbed out, phase by phase, at several sizes.
 
 The coder is a stub that carries the version's tokenizer, hoist, segment and framing; the GPU parts are replaced:
   zip   : _zip_bounds returns fixed bounds (2 bits per token) so the arithmetic coder does realistic work; gains are off
@@ -28,9 +28,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GHP  # noqa: E402
-from ilogs import gb_archive as GA, pairs as P, hoist as H, gb_fields as F, dedup as D, vllm_coder as vc  # noqa: E402
+from ilogs.archive import gb as GA
+from ilogs.archive import pairs as P
+from ilogs.archive import hoist as H
+from ilogs.archive import fields as F
+from ilogs.archive import dedup as D
+from ilogs.engine import vllm_coder as vc  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v18.2-short-window-model")
 V = versions.VERSIONS[VER]
@@ -126,7 +131,7 @@ def install(stub=True):
     vc.VllmCoder.encode_texts = timed("z_tokenize", vc.VllmCoder.encode_texts)
     vc.VllmCoder._tok_roundtrips = staticmethod(timed("z_tok_check", vc.VllmCoder._tok_roundtrips))
     GA.encode_np = timed("z_tokenize", GA.encode_np)
-    from ilogs import fast_detok as FDT
+    from ilogs.tok import detok as FDT
     FDT.decode_many = timed("detok_fast", FDT.decode_many)
     GA.parse = timed("z_parse", GA.parse)
     P.zip_side = timed("z_pairs", P.zip_side)
@@ -141,7 +146,7 @@ def install(stub=True):
     D.decode_copies_cols = timed("u_copies_dec", D.decode_copies_cols)
     D.check_copies = timed("u_check_copies", D.check_copies)
     GA._keep_from = timed("u_keep_from", GA._keep_from)
-    from ilogs import cpu_par as CP
+    from ilogs.archive import cpu_par as CP
     CP.pmap = timed("par_map", CP.pmap); CP.in_child = timed("par_child", CP.in_child)
 
 
@@ -184,8 +189,8 @@ def run(c, x, prof=False):
 
 def real_coder():
     import torch
-    from ilogs import gpu_range
-    from ilogs import cpu_draft as CD
+    from ilogs.engine import gpu_range
+    from ilogs.engine import cpu_draft as CD
     c = EngineCoder(V["model"], **dict(V["coder"], **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {})))
     c.decompress_many(c.compress_many(["hello\n" * 50]))
     EngineCoder._zip_bounds = timed("g_zip_bounds", EngineCoder._zip_bounds)

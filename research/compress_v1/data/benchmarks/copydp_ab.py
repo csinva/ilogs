@@ -1,4 +1,4 @@
-"""ab.py submit for the zip-time copy hints (ilogs/copy_dp.py, ILOGS_COPY_DP=1): same arms and snapshot, job name il01c-dp-NAME.
+"""ab.py submit for the zip-time copy hints (ilogs/archive/copy_dp.py, ILOGS_COPY_DP=1): same arms and snapshot, job name il01c-dp-NAME.
   .venv/bin/python data/benchmarks/copydp_ab.py NAME --arm base: --arm dp:ILOGS_COPY_DP=1 [ab.py submit options]
 Summaries: .venv/bin/python data/benchmarks/ab.py show JOB."""
 import subprocess

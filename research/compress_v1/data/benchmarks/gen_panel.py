@@ -104,7 +104,7 @@ def cmd_build(a):
     from ilogs_research.finetune import pairs as PP
     from ilogs_research.finetune.prepare_zip import zip_tokens
     from ilogs_research.finetune.splice import MARKER
-    from ilogs.gb_archive import parse
+    from ilogs.archive.gb import parse
     # disjointness from mix v6 (both runs' args)
     trained = set()
     for r in RUNS:

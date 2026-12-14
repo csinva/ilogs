@@ -1,4 +1,4 @@
-"""Parallel-forward zip on CPU (parallel_zip=True, ilogs/prefill.py): one forward per context window must give exactly the
+"""Parallel-forward zip on CPU (parallel_zip=True, ilogs/cpu/prefill.py): one forward per context window must give exactly the
 bytes of the sequential encoder on the same patched model, and round-trip through the ordinary sequential decoder."""
 
 from pathlib import Path

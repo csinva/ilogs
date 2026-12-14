@@ -14,7 +14,7 @@ import torch, triton
 import triton.language as tl
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine_intv3 as E  # noqa: E402
+from ilogs.engine import intv3 as E  # noqa: E402
 
 m = E.IntV3Fast(sys.argv[1], 8, 64)
 torch.manual_seed(0)

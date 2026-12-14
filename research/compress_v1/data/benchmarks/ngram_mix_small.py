@@ -3,9 +3,9 @@
 import sys, time, hashlib, json
 sys.path.insert(0, "data/benchmarks")
 import gb_header_probe as G
-from ilogs import gb_archive
+from ilogs.archive import gb as gb_archive
 from ilogs_research import versions
-from ilogs.engine_coder import EngineCoder
+from ilogs.engine.coder import EngineCoder
 for VER in sys.argv[1:]:
     V = versions.VERSIONS[VER]; A = dict(V["archive"])
     mf, mn, mk = A.pop("m_far"), A.pop("m_near"), A.pop("marker")

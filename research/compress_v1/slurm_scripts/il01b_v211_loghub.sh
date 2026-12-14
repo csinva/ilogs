@@ -12,7 +12,7 @@ PY=/data/chandan.singh/misc/ilogs/.venv/bin/python
 SNAP=$($PY -c "import sys;sys.path.insert(0,'data/benchmarks');import ab;print(ab.snapshot('v211lh_'+__import__('os').environ.get('SLURM_JOB_ID','x')))" | tail -1)
 [ -d "$SNAP" ] || exit 1
 R=/data/chandan.singh/misc/ilogs; rm -rf $SNAP/ilogs $SNAP/ilogs_research; git -C $R archive HEAD ilogs | tar -x -C $SNAP; git -C $R archive HEAD:research/compress_v1 ilogs_research | tar -x -C $SNAP
-for f in ilogs/*.so ilogs/invariant/*.so; do cp -p /data/chandan.singh/misc/ilogs/$f $SNAP/$f 2>/dev/null || true; done
+for f in ilogs/*.so ilogs/cpu/invariant/*.so; do cp -p /data/chandan.singh/misc/ilogs/$f $SNAP/$f 2>/dev/null || true; done
 cd $SNAP
 rm -f setup.py pyproject.toml; cp /data/chandan.singh/misc/ilogs/setup.py /data/chandan.singh/misc/ilogs/pyproject.toml . ; $PY setup.py build_ext --inplace > build_ext.log 2>&1 || (tail build_ext.log; exit 1)
 head -1 SNAPSHOT

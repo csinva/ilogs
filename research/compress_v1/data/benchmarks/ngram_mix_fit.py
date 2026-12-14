@@ -1,4 +1,4 @@
-"""ngram-mix (exact design, ilogs/ngram_mix.py): fit the per-bucket weight table L16 on training / held-out dumps and score it.
+"""ngram-mix (exact design, ilogs/engine/ngram_mix.py): fit the per-bucket weight table L16 on training / held-out dumps and score it.
 
 Inputs: /data20/chandan.singh/runs/ngram_mix/<tag>.npz from ngram_mix_dump.py (y with markers, seg, f = hi - lo; approximate
 cost: the true column's mixed width from f alone, within 1 count of the exact one) or ngram_mix2_dump.py (also lo and the packed
@@ -15,7 +15,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import ngram_mix as NM  # noqa: E402
+from ilogs.engine import ngram_mix as NM  # noqa: E402
 
 RUN = Path("/data20/chandan.singh/runs/ngram_mix")
 OUT = ROOT / "data/benchmarks/results/ngram_mix"

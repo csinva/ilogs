@@ -12,9 +12,9 @@ import numpy as np
 import torch
 from ilogs_research.finetune import archive_gains as AG
 from ilogs_research.finetune.splice import MARKER
-from ilogs.engine_intv2 import tiles_for
-from ilogs.engine_intv3 import IntV3Fast
-from ilogs.intv3_ref import IntV3
+from ilogs.engine.intv2 import tiles_for
+from ilogs.engine.intv3 import IntV3Fast
+from ilogs.engine.intv3_ref import IntV3
 
 name, out = sys.argv[1:3]
 arms = [a.split(":") for a in sys.argv[3:]]

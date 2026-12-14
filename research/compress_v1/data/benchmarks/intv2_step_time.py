@@ -1,10 +1,10 @@
 """Time one ilogs-int-v2 unzip step (IntV2Step, 130 slots at 4,096 context, random int8 cache) and its kernel breakdown; compare with data/benchmarks/engine_prof.py --S 130 --P 4096 on ilogs-lm-0.03h (FP8 engine)."""
 import sys, json, torch, time
 sys.path.insert(0, "/data/chandan.singh/misc/ilogs")
-from ilogs.engine_intv2 import IntV2Step, tiles_for
+from ilogs.engine.intv2 import IntV2Step, tiles_for
 import os
 if os.environ.get("FAST"):
-    from ilogs.engine_intv2_fused import IntV2Fast as IntV2Step
+    from ilogs.engine.intv2_fused import IntV2Fast as IntV2Step
 S, P = 130, 4096
 m = IntV2Step("/data20/chandan.singh/models/ilogs-int-v2-e4/model.safetensors", slots=S, max_len=P + 64)
 for c in m.kc + m.vc: c.random_(-127, 127)

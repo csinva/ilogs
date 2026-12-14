@@ -83,7 +83,7 @@ def tab_profile(n_tab):
                     f"<td>{r['wall']:.1f}</td><td>{r['gpu']:.1f}</td>" + "".join(f"<td>{100 * r['cats'][c] / tot:.0f}%</td>" for c in CATS) + "</tr>")
     return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> Where a v3 step spends its GPU time: the '
             'share of kernel time per kind, from a PyTorch profiler window of 40 steps (<code>ILOGS_TRACE</code>, '
-            '<code>ilogs/step_trace.py</code>) on the full 1 MB parts, one H100. Zip: the 10th step (16,384 tokens per step). '
+            '<code>ilogs/engine/step_trace.py</code>) on the full 1 MB parts, one H100. Zip: the 10th step (16,384 tokens per step). '
             'Unzip: speculative (<code>spec8</code>) with CUDA graphs off (<code>enforce_eager</code>; the profiler does not see '
             'kernels replayed from a graph), at the latest window of the run (step in column 4), when the segments still '
             'running are long. Wall and GPU: ms per step, wall clock and summed kernel time; for <code>spec8</code> unzip a &ldquo;step&rdquo; is one logits chunk of at most 1,766 rows, about a sixth of an engine step (<a href="#sec-7-1">Sec. 7.1</a>). LM head: the batch-invariant '
@@ -379,7 +379,7 @@ hands the logits to the coder in chunks of at most 1,766 rows, and the traces co
 <h3 id=sec-6-2>6.2 dedup (in v4)</h3>
 <p>The LLM codes a repeat whose source lies in its own segment for a few bits, but a repeat of an earlier segment costs
 nearly as much as new text: in PairLogsLong at 2,048 tokens, 37% of the tokens sit in repeats of 24 or more tokens and cost
-36% of the output. <code>dedup</code> (<code>ilogs/dedup.py</code>, parse in <code>ilogs/native/dedup.c</code>) parses
+36% of the output. <code>dedup</code> (<code>ilogs/archive/dedup.py</code>, parse in <code>ilogs/native/dedup.c</code>) parses
 each input left to right and replaces every repeat of at least M tokens by a copy (gap, distance, length) in original
 token coordinates: M = 24 at segments of up to 2,048 tokens, and at longer segments M = 32, or 128 when the source already
 sits in the residual segment where the copy starts (the LLM sees it there and codes it cheaply). Copies are stored as

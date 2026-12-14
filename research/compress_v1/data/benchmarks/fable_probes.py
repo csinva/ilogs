@@ -1,6 +1,6 @@
 """Timing-only probes from the Fable review (2026-12-12), microbench part, on one H100. Wrong integers are allowed.
 
-PROBE B (local attention roofline): ilogs.engine_int_attn.iattn_loc as the v19.9 unzip step runs it (LOC_T8 on, OREQ on, ring caches)
+PROBE B (local attention roofline): ilogs.engine.int_attn.iattn_loc as the v19.9 unzip step runs it (LOC_T8 on, OREQ on, ring caches)
 on the shapes of one steady full-batch step: 2,449 one-slot tiles, rows per tile from the gate-like histogram of loc_t8_bench.py
 (90% one row), windows 53 / 117 (8 KV heads) and 245 (head_windows launch, 4 KV heads), random K / V / q. Arms:
   base   engine kernels;
@@ -17,8 +17,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT)))
-import ilogs.engine_int_attn as IA  # noqa: E402
-from ilogs.engine import ring_sizes  # noqa: E402
+import ilogs.engine.int_attn as IA  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/fk/fable_probes.json"
 POLY = (22671, 7610, 1327)

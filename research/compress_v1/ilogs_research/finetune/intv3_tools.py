@@ -1,7 +1,7 @@
-"""Research tools for the ilogs-int-v3 reference (ilogs/intv3_ref.py): the builder that turns a QAT checkpoint into an
+"""Research tools for the ilogs-int-v3 reference (ilogs/engine/intv3_ref.py): the builder that turns a QAT checkpoint into an
 integer model file, test vectors, and bits against the float model.
 
-    python -m ilogs_research.finetune.intv3_tools build|vector|eval ...   (see ilogs/intv3_ref.py)
+    python -m ilogs_research.finetune.intv3_tools build|vector|eval ...   (see ilogs/engine/intv3_ref.py)
 """
 import argparse
 import hashlib
@@ -12,9 +12,9 @@ import time
 from pathlib import Path
 import numpy as np
 import torch
-from ilogs.intv2_ref import DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, HD, HK, I64, OSH, POLY, QMAX, SAT, TOTAL, TQ, WINDOW_RULE, IntV2, Lin, bitlen, file_sha256, isqrt, l2n, mm, req8, requant, rowscale, sha
-from ilogs.intv3_ref import *  # noqa: F401,F403  (the reference this builds, checks and evaluates)
-from ilogs import intv3_ref as _ref  # noqa: E402
+from ilogs.engine.intv2_ref import DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, HD, HK, I64, OSH, POLY, QMAX, SAT, TOTAL, TQ, WINDOW_RULE, IntV2, Lin, bitlen, file_sha256, isqrt, l2n, mm, req8, requant, rowscale, sha
+from ilogs.engine.intv3_ref import *  # noqa: F401,F403  (the reference this builds, checks and evaluates)
+from ilogs.engine import intv3_ref as _ref  # noqa: E402
 from ilogs_research.finetune.intv2_tools import mult, pow2_exp  # noqa: E402  (the int-v2 builder's step rules)
 
 
@@ -239,7 +239,7 @@ def vector(a):
                note="rows are segments from position 0 ([EOS] first; token ids of the tokenizer in source). embedding = sha256 of the int64 (little endian) "
                     "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
                     "[rows * T, vocab] (Q.10, the padding rows left out); bounds = sha256 of int64 [2, rows * T] (lo, hi) of the next token of the row "
-                    "(the last position wraps to the row's first token). ilogs/intv3_ref.py",
+                    "(the last position wraps to the row's first token). ilogs/engine/intv3_ref.py",
                **(dict(pairs=meta["pairs"], pair_ids_in_rows=dict(short=sum(x >= meta["pairs"]["base"] for r in short for x in r),
                                                                    long=sum(x >= meta["pairs"]["base"] for x in long[0]),
                                                                    wrap=sum(x >= meta["pairs"]["base"] for x in wrap[0]))) if meta.get("pairs") else {}),

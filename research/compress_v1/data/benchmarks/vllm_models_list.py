@@ -172,7 +172,7 @@ def table_html():
     jobs = sorted(j for j in jobs if j and j != "None")
     cap = ("<b>Table 2.</b> Every language model tried with ilogs: compression ratio (original bytes / compressed bytes, geometric "
            "mean over the inputs) and GPU unzip wall time. CPU: the parallel-forward CPU coder (fp32, the fixed-order kernels of "
-           "<code>ilogs/invariant</code>, Intel Xeon Platinum 8468V, 4 torch threads) on the eight 10 KB log and chat inputs of "
+           "<code>ilogs/cpu/invariant</code>, Intel Xeon Platinum 8468V, 4 torch threads) on the eight 10 KB log and chat inputs of "
            "<a href=\"#tab-5\">Table 5</a>. GPU: the vLLM coder (vLLM 0.31, <code>VLLM_BATCH_INVARIANT=1</code>, one H100; "
            "<a href=\"#tab-3\">Table 3</a>), 10 KB: the same inputs, unzip summed over the three sets; 1 MB: the inputs of "
            f"<a href=\"#tab-1\">Table 1</a> with {GREF:,}-token segments, unzip of the whole part in one batch. Shaded: the reference "

@@ -30,7 +30,7 @@ if __name__ == "__main__":
     ranks = json.loads((BENCH / "results/fk/codesign_routes.json").read_text())["ranked"]
     v = versions.VERSIONS[ver]
     cfg = json.load(open(Path(v["model"]) / "config.json"))
-    from ilogs.engine import layer_windows
+    from ilogs.engine.qwen3 import layer_windows
     win, ns = layer_windows(cfg, v["coder"].get("windows"))
     tab = table(win, ranks, sinks=ns)
     if mode == "table":
@@ -38,8 +38,8 @@ if __name__ == "__main__":
         sys.exit(0)
     import torch
     from codesign_tiles import dataset, MASKS
-    from ilogs import gb_archive
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.archive import gb as gb_archive
+    from ilogs.engine.coder import EngineCoder
     ref = json.loads((BENCH / "results/fk/codesign_head_zip.json").read_text())["arms"]
     texts, info = dataset()
     A = dict(v["archive"]); A.pop("gains", None)

@@ -7,7 +7,7 @@ rate_enwik8, agenttrove64; research/compress_v1/ilogs_research/specx/ngram_index
 separators -1 and ids >= SPECIAL excluded), rank by raw count desc, ties by key asc (np.unique + stable argsort); dictionary
 N = the top N. No merge iteration (not BPE): counts are of the unpacked corpus.
 
-Packing (mirror of ilogs/pairs.py _pack1): one pass left to right over the residual stream; a unit never crosses a region
+Packing (mirror of ilogs/archive/pairs.py _pack1): one pass left to right over the residual stream; a unit never crosses a region
 start (input start, splice marker) or covers an id >= SPECIAL. Variants:
   P<N>        pairs only, greedy (at i: pair -> emit, skip 2; else token).
   P<N>+T<M>   N pairs + M triples (top raw 3-gram counts of the same sample, same filter); greedy longest match: at i a

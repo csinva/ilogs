@@ -9,7 +9,7 @@ from tokenizers import Tokenizer
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data/benchmarks"))
 import gb_header_probe as G  # noqa: E402  (reuses its document reader; importing runs nothing heavy, see guard)
-from ilogs import dedup as DD  # noqa: E402
+from ilogs.archive import dedup as DD  # noqa: E402
 
 name = sys.argv[1]
 D = list(G.docs(name, int(float(sys.argv[2] if len(sys.argv) > 2 else 1) * (1 << 30))))

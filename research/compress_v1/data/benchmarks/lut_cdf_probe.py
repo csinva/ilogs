@@ -1,6 +1,6 @@
 """Lookup-table CDF weights (v11 candidate for bytes that are the same on every device; report 01b Sec. 10.2).
 
-The coder weights token t by c_t = floor(exp(l_t - max l) * 2^24) (ilogs/vllm_coder.py, ilogs/fused_cdf.py): exp comes from
+The coder weights token t by c_t = floor(exp(l_t - max l) * 2^24) (ilogs/engine/vllm_coder.py, ilogs/engine/fused_cdf.py): exp comes from
 each device's math library, so CUDA and Metal may disagree in the last bit and break the round trip. With a table, the
 weight becomes c_t = TABLE[min(round((max l - l_t) * K), N - 1)], with TABLE[i] = floor(exp(-i / K) * 2^24) shipped in the
 format: logits are bf16, so max l - l_t is exact in float32, times K (a power of two) is exact, and round-to-nearest is
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "data/benchmarks"))
 from long_bench import inputs  # noqa: E402
-from ilogs.engine import Qwen3Engine, tiles_for  # noqa: E402
+from ilogs.engine.qwen3 import Qwen3Engine, tiles_for  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 

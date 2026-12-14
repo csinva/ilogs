@@ -14,7 +14,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine import BN_ATT, _attn2  # noqa: E402
+from ilogs.engine.qwen3 import BN_ATT, _attn2  # noqa: E402
 from ilogs_research.engine_stride import attn_strided  # noqa: E402
 
 D, NH = 128, 16

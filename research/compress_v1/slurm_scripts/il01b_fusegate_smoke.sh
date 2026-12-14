@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fused gated step smoke test (ilogs/gate_fused.py): deterministic drafts (no CPU drafter) torch vs fused on 8 MB, then with the
+# Fused gated step smoke test (ilogs/engine/gate_fused.py): deterministic drafts (no CPU drafter) torch vs fused on 8 MB, then with the
 # CPU drafter, then v17.1q-s4k (corpus index). Print only (FG_NOSAVE=1).
 cd /data/chandan.singh/misc/ilogs/research/compress_v1
 export GB_SEGMENT=4096 FG_NOSAVE=1

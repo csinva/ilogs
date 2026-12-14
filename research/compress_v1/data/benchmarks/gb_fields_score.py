@@ -1,6 +1,6 @@
 """Per-token model bits for the GB field probe (one GPU): zip SET's first MB megabytes as a v17.4-s4k GB archive (64/192/mk,
 no gains) and save the bits the coder spends on every residual token (log2 of its integer CDF interval, markers excluded),
-the archive ratio and the zip stats. VARIANTs: "base", or field kinds of ilogs/gb_fields.py joined by "+" (archive fields=...).
+the archive ratio and the zip stats. VARIANTs: "base", or field kinds of ilogs/archive/fields.py joined by "+" (archive fields=...).
 Writes /data20/chandan.singh/runs/gbfields/score_<SET>_<MB>_<VARIANT>.npz (bits, keep-order) and appends a JSON line to
 data/benchmarks/results/gb_fields/score.jsonl.
 Run: GB_VERSION=ilogs-gpu-v17.4-s4k .venv/bin/python data/benchmarks/gb_fields_score.py SET MB VARIANT [VARIANT ...]
@@ -12,9 +12,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 from gb_fields_probe import CACHE, load_texts  # noqa: E402
 
 gset, mb, variants = sys.argv[1], int(sys.argv[2]), sys.argv[3:] or ["base"]

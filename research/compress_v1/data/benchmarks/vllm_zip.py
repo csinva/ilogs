@@ -1,4 +1,4 @@
-"""Parallel-forward zip on GPU (ilogs/vllm_coder.py): size, zip and unzip wall time and round trip with vLLM.
+"""Parallel-forward zip on GPU (ilogs/engine/vllm_coder.py): size, zip and unzip wall time and round trip with vLLM.
 
 Run inside the vLLM 0.31 container (slurm_scripts/il01_vllm_zip.sbatch):
   python data/benchmarks/vllm_zip.py --model PATH --name qwen3-0.6b [--segment 8192] [--sets loghub-10k swe_chat-sessions ...] [--force]
@@ -26,7 +26,7 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "data/benchmarks/results/vllm_zip"))
     a = ap.parse_args()
     import torch
-    from ilogs.vllm_coder import VllmCoder
+    from ilogs.engine.vllm_coder import VllmCoder
     t = time.time()
     coder = VllmCoder(a.model, segment=a.segment, budget=a.budget)
     load_s = time.time() - t

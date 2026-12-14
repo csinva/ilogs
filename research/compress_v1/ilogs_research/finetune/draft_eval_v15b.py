@@ -97,8 +97,8 @@ def main():
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(ha["trunk"])
     eos = tok.eos_token_id
-    from ilogs.engine_intv2 import tiles_for
-    from ilogs.engine_intv3 import IntV3Fast
+    from ilogs.engine.intv2 import tiles_for
+    from ilogs.engine.intv3 import IntV3Fast
     S = a.seg
     nseg = max(1, a.segs * 8192 // S)
     m = IntV3Fast(INT, 1, S + 8)

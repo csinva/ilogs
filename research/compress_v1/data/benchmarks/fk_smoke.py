@@ -5,9 +5,9 @@ import hashlib, os, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(1, str(ROOT / "data" / "benchmarks"))
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 V = versions.VERSIONS[sys.argv[1]]; A = dict(V.get("archive", {})); A.pop("gains", None)
 c = EngineCoder(V["model"], **V["coder"])
 src = sys.argv[3] if len(sys.argv) > 3 else "/data20/chandan.singh/hutter/enwik9/enwik9"

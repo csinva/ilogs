@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-import ilogs.vllm_coder as vc  # noqa: E402
+import ilogs.engine.vllm_coder as vc  # noqa: E402
 
 pr = cProfile.Profile()
 _dec = vc.VllmCoder._decode

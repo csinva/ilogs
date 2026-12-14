@@ -1,4 +1,4 @@
-"""int8-row GEMM of ilogs-int-v2 (ilogs/engine_int.py): exact for every tiling and split-K, and how fast at unzip sizes?
+"""int8-row GEMM of ilogs-int-v2 (ilogs/engine/int_kernels.py): exact for every tiling and split-K, and how fast at unzip sizes?
 
 lm-0.03 shapes (qkv 4096x1024, o 1024x2048, gate-up 6144x1024, down 1024x3072, LM head 151936x1024), random int8 in
 [-127, 127] (the worst case for the 2^24 chunk bound is all +-127; one case per shape uses it). Exactness: every config
@@ -14,8 +14,8 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine as E  # noqa: E402
-from ilogs.engine_int import igemm, requant  # noqa: E402
+from ilogs.engine import qwen3 as E  # noqa: E402
+from ilogs.engine.int_kernels import igemm, requant  # noqa: E402
 
 SHAPES = {"qkv": (4096, 1024), "o": (1024, 2048), "gate_up": (6144, 1024), "down": (1024, 3072), "lm_head": (151936, 1024)}
 CFGS = [(16, 128, 128, 1), (32, 128, 128, 1), (64, 128, 128, 1), (64, 64, 128, 1), (128, 128, 128, 1), (32, 128, 128, 2),

@@ -1,4 +1,4 @@
-"""Zip attention kernel sweep (ilogs/engine_int_attn.py _iattn, recompute path, int-v3 int8 q): time per segment of the
+"""Zip attention kernel sweep (ilogs/engine/int_attn.py _iattn, recompute path, int-v3 int8 q): time per segment of the
 integer attention for every query-tile size (qt), warps, key block (BN) and pipeline stages, on one segment of L tokens of
 synthetic int8 K/V (8 KV heads, 16 query heads, head dim 128), global (W 0) and windowed (W 1,024 + 4 sinks) layers. Every
 configuration must give the same integers as the engine's current one (qt 16, 4 warps, BN 64, 3 stages). Zip spends about 63%
@@ -9,8 +9,8 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine_int_attn import iattn  # noqa: E402
-from ilogs.intv2_ref import POLY, OSH  # noqa: E402
+from ilogs.engine.int_attn import iattn  # noqa: E402
+from ilogs.engine.intv2_ref import POLY, OSH  # noqa: E402
 
 D, NH, NKV = 128, 16, 8
 G = NH // NKV

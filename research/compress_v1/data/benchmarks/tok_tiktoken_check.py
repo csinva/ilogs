@@ -1,4 +1,4 @@
-"""Token-id identity check for ILOGS_TOK_TIKTOKEN (ilogs/tok_tiktoken.py): the tiktoken Encoding vs the HF fast tokenizer
+"""Token-id identity check for ILOGS_TOK_TIKTOKEN (research/compress_v1/ilogs_research/tok_tiktoken.py): the tiktoken Encoding vs the HF fast tokenizer
 (normalizer removed, as on the zip path) on every distinct tok_seg segment of each set's first MB megabytes, and on
 adversarial unicode (every code point class near the pre-tokenizer's \\s, \\p{L}, \\p{N}, newline and contraction rules, the
 added tokens, field placeholders, random strings). Also checks the version's prep texts (after hoist and field extraction).
@@ -51,7 +51,8 @@ def adversarial(tok):
 
 def main():
     from prep_prof import Tok, V
-    from ilogs import tok_seg, tok_tiktoken
+    from ilogs_research import tok_seg
+    from ilogs_research import tok_tiktoken
     import gb_header_probe as G
     tk = Tok(V["model"]); fast = tk.tok._tokenizer
     enc = tok_tiktoken.build(fast)

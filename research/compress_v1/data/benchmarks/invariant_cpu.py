@@ -1,4 +1,4 @@
-"""CPU timing of the shape-invariant forward (ilogs/invariant) against stock torch, per model.
+"""CPU timing of the shape-invariant forward (ilogs/cpu/invariant) against stock torch, per model.
 
 For each model: the first N tokens of data/sample_texts/Apache_2k.log (N = --tokens, capped at the model's context),
 a stock and a patched (make_shape_invariant) copy of the model in the same process, measured alternately so both
@@ -16,7 +16,8 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from ilogs.invariant import make_shape_invariant, ops
+from ilogs.cpu.invariant import make_shape_invariant
+from ilogs.cpu.invariant import ops
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ["openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M", "Qwen/Qwen3-0.6B", "Qwen/Qwen3.5-0.8B"]
@@ -45,7 +46,7 @@ def decode_interleaved(models, ids):
 
 
 def op_breakdown(model, ids, n_decode=64):
-    """Seconds spent in each ilogs.invariant kernel during one prefill and during the last n_decode decode steps."""
+    """Seconds spent in each ilogs.cpu.invariant kernel during one prefill and during the last n_decode decode steps."""
     names = ["gemm", "attention", "conv1d", "gdn", "act", "norm"]  # gemm: the patched nn.Linear / Conv1D modules
     orig = {n: getattr(ops, n) for n in names}
     acc = {}

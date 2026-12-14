@@ -150,7 +150,7 @@ def cmd_score(a):
 
 def cmd_int(a):
     """D1 integer cost: int file bits (exact coder CDF) vs QAT float bits on the same ev4096 segments."""
-    from ilogs.intv3_ref import IntV3
+    from ilogs.engine.intv3_ref import IntV3
     from ilogs_research.finetune.splice import MARKER
     a.qat, a.master = None, None
     model, tok, pd, spec, cfg, _ = load_model(a)

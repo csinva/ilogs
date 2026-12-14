@@ -14,7 +14,7 @@ import numpy as np, torch
 from ilogs_research.finetune import qwen3 as Q, prepare as P
 from ilogs_research.finetune.prepare_zip import zip_tokens
 from ilogs_research.finetune.splice import MARKER
-from ilogs.gb_archive import parse
+from ilogs.archive.gb import parse
 
 name, kind, out = sys.argv[1:4]
 EP = int(sys.argv[4]) if len(sys.argv) > 4 else 3

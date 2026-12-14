@@ -14,7 +14,7 @@ if os.environ.get("AB_CODE"):  # a frozen copy of the ilogs package (slurm_scrip
 from long_bench import inputs  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 part, sz, seg = sys.argv[1], sys.argv[2], int(sys.argv[3])
 rep = int(sys.argv[4]) if len(sys.argv) > 4 else 1

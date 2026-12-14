@@ -1,4 +1,4 @@
-"""Which small LMs work with the GPU coder (ilogs/vllm_coder.py: vLLM 0.31, VLLM_BATCH_INVARIANT=1, one H100)?
+"""Which small LMs work with the GPU coder (ilogs/engine/vllm_coder.py: vLLM 0.31, VLLM_BATCH_INVARIANT=1, one H100)?
 
 For each model, in a fresh process (one engine per process): start the engine, run a warm-up round trip, then for each dataset
 set of data/benchmarks/datasets.py (default: the three 10k sets of report 01 Table 5) zip all its files in one batch, unzip them,
@@ -42,7 +42,7 @@ def one(repo, sets):
     try:
         import torch
         from transformers import AutoConfig
-        from ilogs.vllm_coder import VllmCoder
+        from ilogs.engine.vllm_coder import VllmCoder
         cfg = AutoConfig.from_pretrained(repo)
         ctx = getattr(cfg, "max_position_embeddings", None) or getattr(cfg, "n_positions", None) or 8194
         res.update(arch=(cfg.architectures or ["?"])[0], model_type=cfg.model_type)

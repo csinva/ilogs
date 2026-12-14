@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import band_probe as BP  # noqa: E402
-from ilogs import gb_archive; from ilogs_research import gb_multi  # noqa: E402
+from ilogs.archive import gb as gb_archive; from ilogs_research import gb_multi  # noqa: E402
 
 
 def main(chunks_mb):

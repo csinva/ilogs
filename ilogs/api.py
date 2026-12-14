@@ -16,7 +16,7 @@ Format 4 (ilogs 1.0): MAGIC | u8 format (4) | u8 coder id | [u8 len(coder) | cod
   frame = u8 mode | varint raw bytes | u32 crc32(raw) | varint payload bytes | payload
   mode 0 (model): 8-byte sha256 prefix of the integer weights | 8-byte sha256 prefix of tokenizer.json | varint len, writer
          environment (ascii: ilogs, torch, triton versions, GPU) | varint 0 (reserved) | ilogs GB archive
-         (ilogs/gb_archive.py) of the frame's text
+         (ilogs/archive/gb.py) of the frame's text
   mode 2 (stored): the raw bytes (when no coder makes them smaller, e.g. inputs of a few bytes)
   mode 3 (lzma2): the raw bytes as a raw LZMA2 stream (preset 9e, no xz container: the frame's own length and CRC32 check
          it), for binary data, text the tokenizer cannot take, and small inputs where it is smaller
@@ -57,7 +57,7 @@ import threading
 import zlib
 from pathlib import Path
 
-from . import __version__
+from ilogs import __version__
 
 MAGIC = b"ILGZ"
 FORMAT = 4  # the only format read and written (ilogs 1.0)
@@ -168,7 +168,7 @@ def _sha8(path):
 def _versions():
     """the coder registry: the released coders, plus, with ILOGS_RESEARCH=1, the research coders of the repo's research
     package (ilogs_research, when installed)"""
-    from .versions import VERSIONS
+    from ilogs.versions import VERSIONS
     if os.environ.get("ILOGS_RESEARCH") == "1":
         try:
             import ilogs_research.versions  # noqa: F401  (adds its coders to VERSIONS)
@@ -311,7 +311,7 @@ def _selftest_xz_text():
 
 def _selftest_hashes(coder, opts):
     """sha256 prefixes of the self-test archives of a loaded coder (None when a round trip differs)"""
-    from . import gb_archive
+    from ilogs.archive import gb as gb_archive
     text = _selftest_text()
     base = {k: v for k, v in opts.items() if k != "size_tiers" and k not in API_OPTS}  # each size tier forced (its bytes do not depend on the
     variants = [dict(base, size_tiers=[(1 << 62, t)]) for _, t in sorted(opts.get("size_tiers") or [], key=lambda x: x[0])]
@@ -373,8 +373,8 @@ def _coder(name):
     _drop()
     if "NUMBA_CACHE_DIR" not in os.environ and not os.access(Path(__file__).parent, os.W_OK) and _cache_dir():
         os.environ["NUMBA_CACHE_DIR"] = str(_cache_dir() / "numba")  # site-packages may be read-only
-    from . import pairs
-    from .engine_coder import EngineCoder
+    from ilogs.archive import pairs
+    from ilogs.engine.coder import EngineCoder
     VERSIONS = _versions()
     if pairs_dir is not None:
         pairs.PAIRS_DIR = str(pairs_dir)
@@ -639,7 +639,7 @@ def _encode(data, name, verify):
 
 
 def _encode_model(data, name, verify, text, mode, jobs):
-    from . import gb_archive
+    from ilogs.archive import gb as gb_archive
     try:
         arch = _model_call(name, lambda c, o: gb_archive.compress_archive(c, [text], **{k: v for k, v in o.items()
                                                                                       if k not in API_OPTS}))
@@ -684,7 +684,7 @@ def _decode(mode, payload, name, n):
                             f"the installed {name} has {hw.hex()} / {ht.hex()}, so it cannot decode it")
     if _read_varint(f) != 0:
         raise FormatError("corrupted ilogs archive (reserved field)")
-    from . import gb_archive
+    from ilogs.archive import gb as gb_archive
     (text,) = _model_call(name, lambda c, o: gb_archive.decompress_archive(c, payload[f.tell():]))
     return _unpua(text) if mode == MODEL_PUA else text.encode("utf-8")
 

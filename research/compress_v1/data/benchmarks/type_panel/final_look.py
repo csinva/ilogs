@@ -84,7 +84,7 @@ def run(label):
                 for n in (512 << 10, 2 << 20, 6 << 20):
                     api.decompress(api.compress(bench.warm_text(n), coder=coder))
                     if api._cur[2].get("nmix_probe"):
-                        from ilogs import gb_archive
+                        from ilogs.archive import gb as gb_archive
                         api._model_call(coder, lambda c, o: gb_archive.decompress_archive(
                             c, gb_archive.compress_archive(c, [bench.warm_text(n).decode()], **{k: v for k, v in dict(o, nmix=None, nmix_probe=False).items() if k not in api.API_OPTS})))  # API-only options (xz_pick) are not gb_archive options
                 res["jit_warmup_s"][coder] = time.time() - t

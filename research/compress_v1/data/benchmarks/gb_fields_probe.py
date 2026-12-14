@@ -13,15 +13,16 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-from ilogs import gb_archive, hoist as hoist_mod  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import hoist as hoist_mod  # noqa: E402
 
 CACHE = Path("/data20/chandan.singh/runs/gbfields")
 TOKJ = "/data20/chandan.singh/runs/lp03_ft/v24w_heal/merged/tokenizer.json"
 
 # order matters: earlier classes win where spans overlap
-from ilogs.gb_fields import TS_RE, HEX_RE  # noqa: E402
+from ilogs.archive.fields import TS_RE, HEX_RE  # noqa: E402
 
-CLASSES = [  # ts and hex are exactly the fields ilogs/gb_fields.py extracts
+CLASSES = [  # ts and hex are exactly the fields ilogs/archive/fields.py extracts
     ("ts", TS_RE.pattern),
     ("hex", HEX_RE.pattern),
     ("b64", r"(?<![A-Za-z0-9+/_-])[A-Za-z0-9+/_-]{24,}={0,2}(?![A-Za-z0-9+/_-])"),
@@ -58,7 +59,7 @@ def char_class(text):
 def analyze(gset, mb=64):
     texts = load_texts(gset, mb)
     from transformers import AutoTokenizer
-    from ilogs.vllm_coder import VllmCoder
+    from ilogs.engine.vllm_coder import VllmCoder
     tok = AutoTokenizer.from_pretrained(str(Path(TOKJ).parent))._tokenizer  # with the added tokens (<think>), as the coder
     t = time.time()
     H = [hoist_mod.hoist(x, 64)[0] for x in texts]
@@ -153,7 +154,7 @@ def removal_gain(gset, mb=64, classes=("ts",)):
 def dedup_gain(gset, mb=64, m_far=32, m_near=96, hole_bits=44):
     """lower GB copy thresholds on the base archive's tokens: newly copied residual tokens, their LLM bits and hits, simulated
     slot-steps saved, and the net bytes (LLM bits saved - copy-list growth - hole_bits per new copy for splice damage)."""
-    from ilogs import dedup as dedup_mod
+    from ilogs.archive import dedup as dedup_mod
     P = np.load(CACHE / f"{gset}_{mb}_prep.npz")
     S = np.load(CACHE / f"score_{gset}_{mb}_base.npz")
     G, keep0, bits = P["G"], P["keep"], S["bits"]

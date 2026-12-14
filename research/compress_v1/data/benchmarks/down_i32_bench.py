@@ -1,7 +1,7 @@
 """ILOGS_DOWN_I32 microbench (Fable follow-up, 2026-12-12): _igemm_down_b on REAL inputs (D8 / exponents / weights of the 14 layers,
 captured from a v19.9 zip of 4 MB of rate_pairlogs and 4 MB of rate_enwik8 docs at 16,384 rows per call), at 16,384 rows (zip) and
 on the first 3,200 rows (unzip step size), with the engine's tile configs: base (int64 block sum), F64 (float64 block sum) and I32
-(int32 block sum on tiles that pass the bound, ilogs.engine_intv3.DOWN_I32), plus a small tile sweep for I32. Every arm must give
+(int32 block sum on tiles that pass the bound, ilogs.engine.intv3.DOWN_I32), plus a small tile sweep for I32. Every arm must give
 the base's int64 output (torch.equal). Also the fraction of 64-column tiles that pass the I32 bound. Times: CUDA events, mean of 50.
 Writes data/benchmarks/results/fk/down_i32_bench.json. Run: .venv/bin/python data/benchmarks/down_i32_bench.py"""
 import json, os, sys
@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, os.environ.get("AB_CODE", str(ROOT))); sys.path.insert(1, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import engine_intv3 as E  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine import intv3 as E  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/fk" / ("down_pair_bench.json" if os.environ.get("PAIR_SWEEP") else "down_i32_bench.json")
 V = versions.VERSIONS["ilogs-gpu-v19.9"]

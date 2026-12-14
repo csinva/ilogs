@@ -69,7 +69,7 @@ def n_inputs():
 #     24 KB to 288 KB): t(n) = F + r n with F >= 0 (process start, paq8px -8LT's dictionary pre-training), so
 #     t(1 MB) = F + r 1e6; F is paid once, never scaled up.
 #   ilogs on CPU: the 10 KB cuts plus one 100 KB input per dataset (results/timing_long/). The coder's work is replayed
-#     for the input's token count with its window / keep rebuild schedule (ilogs/prefill.py): zip runs every fed row
+#     for the input's token count with its window / keep rebuild schedule (ilogs/cpu/prefill.py): zip runs every fed row
 #     through a forward, rebuilt history included; unzip decodes the fed rows one at a time and prefills the rebuilt history.
 #     A row at context length c costs a + b c (attention grows with c), fitted per dataset (non-negative least squares on
 #     relative error). Unzip's rebuild prefills are priced with zip's (a, b) since they are the same batched forward.

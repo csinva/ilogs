@@ -18,9 +18,9 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmark
 from ilogs_research.finetune import qwen3  # noqa: E402,F401  (before prepare)
 from ilogs_research.finetune import archive_gains as AG  # noqa: E402
 import gb_header_probe as GH  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 log = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)  # noqa: E731
 gset, out = sys.argv[1], Path(sys.argv[2])

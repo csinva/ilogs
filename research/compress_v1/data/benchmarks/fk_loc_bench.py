@@ -1,7 +1,7 @@
 """Local-attention kernel variants for the GPU-kernel design memo, timed inside a CUDA graph (20 calls per replay, no launch
 gaps; data/benchmarks/results/fk/loc_bench.json). Shapes of one steady v18.2 unzip step (2,007 one-slot tiles, rows-per-tile
 histogram of the profiled step, W 64 / 128, ring caches, random K / V / q). Each variant must give the engine kernel's integers:
-  engine wN   ilogs.engine_int_attn._iattn_loc at num_warps N
+  engine wN   ilogs.engine.int_attn._iattn_loc at num_warps N
   aux wN      window tile of exactly W keys + a 32-key tile holding the QT - 1 overflow window keys and the sinks (the engine
               uses next_power_of_2(W + QT - 1) = 2 W window keys + a 32-key sink tile)
   auxT8 wN    aux, keys as the left MMA operand, 8 query rows (tiles with <= 4 positions; the others checked on those rows only)
@@ -13,8 +13,8 @@ import triton
 import triton.language as tl
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(1, str(ROOT / "data/benchmarks"))
-import ilogs.engine_int_attn as IA  # noqa: E402
-from ilogs.engine import ring_sizes  # noqa: E402
+import ilogs.engine.int_attn as IA  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/fk/loc_bench.json"
 POLY = (22671, 7610, 1327)

@@ -28,8 +28,8 @@ INT_V15B = "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safet
 
 
 def model(name, S=8192, K=8):
-    from ilogs.engine import tiles_for
-    from ilogs.engine_intv3 import IntV3Fast
+    from ilogs.engine.qwen3 import tiles_for
+    from ilogs.engine.intv3 import IntV3Fast
     st = D.stream(name, S)
     y, seg = st["y"], st["seg"]
     m = IntV3Fast(D.INT, 1, S + 8)

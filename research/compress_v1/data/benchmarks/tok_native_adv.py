@@ -1,4 +1,4 @@
-"""Adversarial exactness test of ilogs/tok_native.py against the HF fast tokenizer (2026-12-12): every code point in several
+"""Adversarial exactness test of ilogs/tok/native.py against the HF fast tokenizer (2026-12-12): every code point in several
 contexts, random mixed-script / combining / emoji / rare code point / digit and whitespace run / \\r\\n / contraction /
 added-token strings, run with small work units (ILOGS_TOK_NATIVE_UNIT=64) so the safe cuts are exercised too.
 Run: ILOGS_TOK_NATIVE_UNIT=64 .venv/bin/python data/benchmarks/tok_native_adv.py [N_RANDOM]
@@ -11,7 +11,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import tok_native_bench as B  # noqa: E402
-from ilogs import tok_native  # noqa: E402
+from ilogs.tok import native as tok_native  # noqa: E402
 
 
 def texts(n_random, seed=0):

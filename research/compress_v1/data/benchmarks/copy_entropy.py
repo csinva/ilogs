@@ -1,7 +1,7 @@
 """How small could the GB archive's copy list be with a context-modeled integer coder, and what does per-input framing cost?
 CPU only (tokenizer + native dedup parse; no GPU, no model).
 
-Per set, the copies are produced exactly as ilogs/gb_archive.py compress_archive does (hoist 64, the coder's encode_texts on the
+Per set, the copies are produced exactly as ilogs/archive/gb.py compress_archive does (hoist 64, the coder's encode_texts on the
 Qwen tokenizer with its normalizer removed, one native dedup parse over the chunk with m_far / m_near, segment 32768), and checked
 against stats.copies / stats.copy_bytes in data/benchmarks/results/v15_gb/bench.jsonl. Then:
 
@@ -27,10 +27,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GP  # noqa: E402
-from ilogs import gb_archive, dedup as dedup_mod, hoist as hoist_mod  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import dedup as dedup_mod
+from ilogs.archive import hoist as hoist_mod  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
-from ilogs.vllm_coder import _varint  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
+from ilogs.engine.vllm_coder import _varint  # noqa: E402
 
 M_FAR, M_NEAR = 64, 192
 VER = "ilogs-gpu-v15.3"

@@ -107,7 +107,7 @@ def layer_strides(cfg, windows, stride=None):
 def strided_engine_class():
     """Qwen3Engine whose global layers with a stride run _attn_st (cache writes as _attn2's path)."""
     import json, os
-    from ilogs import engine as E
+    from ilogs.engine import qwen3 as E
 
     class StridedEngine(E.Qwen3Engine):
         def __init__(self, path, *a, stride=None, **k):

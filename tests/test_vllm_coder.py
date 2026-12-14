@@ -1,11 +1,11 @@
-"""The gpu-int CDF profile and the zip / unzip streams of ilogs/vllm_coder.py, on CPU tensors (no vLLM needed).
+"""The gpu-int CDF profile and the zip / unzip streams of ilogs/engine/vllm_coder.py, on CPU tensors (no vLLM needed).
 The GPU end-to-end round trip runs in data/benchmarks/vllm_zip.py."""
 
 from pathlib import Path
 
 import torch
 
-from ilogs.vllm_coder import TOTAL, _UnzipStream, _ZipStream, bounds_rows, cdf_rows, decode_rows, search
+from ilogs.engine.vllm_coder import TOTAL, _UnzipStream, _ZipStream, bounds_rows, cdf_rows, decode_rows, search
 
 
 def logits(rows, vocab=3000, seed=0):
@@ -68,7 +68,7 @@ def test_fast_paths_match_the_full_cdf():
 def test_v2_block_paths_match_the_cumsum_paths():
     """ZN2: bounds and the decode search from block sums equal the int64 cumsum versions bit for bit (any vocabulary size,
     tokens at block edges and at both ends, peaked and flat rows, float16 logits)."""
-    from ilogs.vllm_coder import bounds_rows_block, decode_rows_block
+    from ilogs.engine.vllm_coder import bounds_rows_block, decode_rows_block
     for vocab, seed, scale in ((3000, 3, 4.0), (151936, 4, 20.0), (1025, 5, 0.01), (151936, 6, 1.0)):
         g = torch.Generator().manual_seed(seed)
         x = torch.randn(24, vocab, generator=g) * scale
@@ -90,7 +90,7 @@ def test_v2_c_drafter_and_simulator():
     """The C drafter proposes the continuation of the longest earlier match (as _NgramDrafter); simulate counts rounds."""
     import numpy as np
     from ilogs import _native
-    from ilogs.vllm_coder import _CDrafter, _NgramDrafter
+    from ilogs.engine.vllm_coder import _CDrafter, _NgramDrafter
 
     class S:
         def __init__(self, tokens):
@@ -109,7 +109,7 @@ def test_v2_c_drafter_and_simulator():
 
 def test_v2_block_paths_in_chunks():
     """More rows than one chunk: the chunked block paths still equal the cumsum paths."""
-    from ilogs import vllm_coder as vc
+    from ilogs.engine import vllm_coder as vc
     g = torch.Generator().manual_seed(7)
     x = torch.randn(vc._CHUNK * 2 + 5, 2000, generator=g) * 6
     t = torch.randint(0, 2000, (len(x),), generator=g)
@@ -124,7 +124,7 @@ def test_v2_block_paths_in_chunks():
 def test_v3_fast_cuts_match_the_real_bisection():
     """fast-cuts: the integer-threshold search gives the same eq-rounds cuts as bisecting a real threshold 40 times."""
     import numpy as np
-    from ilogs.vllm_coder import _n3_greedy_search
+    from ilogs.engine.vllm_coder import _n3_greedy_search
 
     def old(cs, lens, segment, target):
         def greedy(tau):

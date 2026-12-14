@@ -1,6 +1,6 @@
 #!/bin/bash
 # Native zip tokenizer A/B (2026-12-12): ilogs-gpu-v19.4 at 16K, 48/128/mk, same job, one GPU, ABAB order.
-# Arms: base (v19.4: tok_seg + HF tokenizer); nat (ILOGS_TOK_NATIVE=1, ilogs/tok_native.py). First: build ilogs._tok in the
+# Arms: base (v19.4: tok_seg + HF tokenizer); nat (ILOGS_TOK_NATIVE=1, ilogs/tok/native.py). First: build ilogs._tok in the
 # snapshot, CPU microbenchmark + id equality on the six post-field 64 MB sets (tok_native_bench.py), prep profile digests
 # (prep_prof.py), 2 MB sha checks; then 64 MB x2, 256 MB enwik9 x2.
 # Usage: SNAP=<clean HEAD snapshot> sbatch ... il01_tok_native.sh

@@ -1,9 +1,11 @@
-"""CPU check of ilogs/copy_dp.py with a stand-in coder whose segment bounds depend only on the segment's events and markers:
+"""CPU check of ilogs/archive/copy_dp.py with a stand-in coder whose segment bounds depend only on the segment's events and markers:
 every reused or rescored segment must equal a fresh scoring of the final parse, and copies + events must give back G."""
 import numpy as np
 
-from ilogs import copy_dp as C, gb_archive as A, pairs as P
-from ilogs.engine_coder import EngineCoder
+from ilogs.archive import copy_dp as C
+from ilogs.archive import gb as A
+from ilogs.archive import pairs as P
+from ilogs.engine.coder import EngineCoder
 
 
 class Fake:

@@ -1,6 +1,6 @@
 """Unzip-only knob sweep on one GB archive (report 01b, unzip step work 2026-12-12): zip SET once (or load it from the archive
 cache), then unzip it once per arm and repeat, the arms interleaved (ABAB...), all in one process on one GPU. An arm sets
-ilogs.engine_coder module flags (UNZIP_PIPE, DRAIN_ROWS, GATE_CAP, ...) that only change the unzip schedule, never the archive,
+ilogs.engine.coder module flags (UNZIP_PIPE, DRAIN_ROWS, GATE_CAP, ...) that only change the unzip schedule, never the archive,
 so every arm decodes the same bytes; the round trip is checked per run. Slot counts (kv_gb) need another process: GB_KVGB as in
 gb_archive_bench.py, with the archive read from the cache (zip does not depend on the slot count).
 
@@ -14,10 +14,10 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import engine_coder as EC  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine import coder as EC  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 reps = int(sys.argv[sys.argv.index("--reps") + 1]) if "--reps" in sys.argv else 1

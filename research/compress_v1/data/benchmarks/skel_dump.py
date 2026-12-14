@@ -18,9 +18,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as GH  # noqa: E402
-from ilogs import copy_dp, gb_archive, pairs as P  # noqa: E402
+from ilogs.archive import copy_dp
+from ilogs.archive import gb as gb_archive
+from ilogs.archive import pairs as P  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v18.12-short-window-model")
 OUT = Path("/data20/chandan.singh/runs/skel") / VER

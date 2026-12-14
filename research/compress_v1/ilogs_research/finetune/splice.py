@@ -1,5 +1,5 @@
 """Splice-robust training data (v15 item 2): training units with long repeats cut out, as ilogs v15's GB-scale dedup
-cuts them before the LM sees the stream (ilogs/gb_archive.py: one dedup parse over the whole chunk, copies of at least
+cuts them before the LM sees the stream (ilogs/archive/gb.py: one dedup parse over the whole chunk, copies of at least
 m_far = 64 tokens, m_near = 192 when the source sits in the residual segment the copy starts in).
 
 Opt-in (train.py --splice A|B; default none, which leaves data.make_row and the data cache untouched). For a training unit
@@ -39,7 +39,7 @@ def copies_in(stream, u0, m_far=M_FAR):
     """Copies (i, j, L) of a parse of stream whose target lies at or after u0, clipped to start at u0, filtered by the
     engine's far / near minimum (near: source at or after u0). m_far (train.py --splice-min): the minimum copy length of
     the parse and of a far copy, to follow the GB archive's m_far; a near copy needs max(M_NEAR, m_far)."""
-    from ilogs import dedup as DD
+    from ilogs.archive import dedup as DD
     m_near = max(M_NEAR, m_far)
     _, cp = DD.dedup(np.asarray(stream, np.int32), 1 << 30, m_far, m_far)
     out = []

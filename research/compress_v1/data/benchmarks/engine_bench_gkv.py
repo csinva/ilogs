@@ -1,4 +1,4 @@
-"""engine_bench.py with per-layer KV heads (research/compress_v1/ilogs_research/engine_gkv.py; v11 candidate, until it moves into ilogs/engine.py):
+"""engine_bench.py with per-layer KV heads (research/compress_v1/ilogs_research/engine_gkv.py; v11 candidate, until it moves into ilogs/engine/qwen3.py):
 EngineCoder builds GkvEngine. ILOGS_GKV=n (and ILOGS_GSPLIT=CH: split-K over chunks of CH keys in those layers) forces n KV heads on the global layers of any hybrid checkpoint, pooled from its
 heads (a stand-in for timing and exactness; the ratio needs a trained model); else the checkpoint's "ilogs_kv_heads".
 --kv-gb is scaled so the cache holds the same bytes as with the given value (more slots fit). Same arguments as
@@ -8,8 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import ilogs.engine_coder as EC  # noqa: E402
-from ilogs.engine import layer_windows, ring_sizes, BN_ATT  # noqa: E402
+import ilogs.engine.coder as EC  # noqa: E402
+from ilogs.engine.qwen3 import layer_windows, ring_sizes, BN_ATT  # noqa: E402
 from ilogs_research.engine_gkv import GkvEngine, global_layers  # noqa: E402
 
 FORCE = int(os.environ.get("ILOGS_GKV", 0)) or None

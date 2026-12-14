@@ -1,4 +1,4 @@
-"""ilogs/engine_intv3.py against the ilogs-int-v3 test vector (data/agent_logs/results/v11/int_v3_test_vector.json):
+"""ilogs/engine/intv3.py against the ilogs-int-v3 test vector (data/agent_logs/results/v11/int_v3_test_vector.json):
 the short rows prefilled half and decoded one token per call; the long row (crossing the window) prefilled in calls of 256
 positions with ring caches for the windowed layers (as EngineCoder zip) and its tail decoded one token per call. Hashes of
 the embedding, logits and CDF bounds must equal the reference's. Also times the int8 head against v2's int16 head.
@@ -8,10 +8,10 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs.engine import ring_sizes  # noqa: E402
-from ilogs.engine_intv2 import tiles_for  # noqa: E402
-from ilogs.engine_intv3 import IntV3Fast  # noqa: E402
-from ilogs.intv2_ref import sha  # noqa: E402
+from ilogs.engine.qwen3 import ring_sizes  # noqa: E402
+from ilogs.engine.intv2 import tiles_for  # noqa: E402
+from ilogs.engine.intv3 import IntV3Fast  # noqa: E402
+from ilogs.engine.intv2_ref import sha  # noqa: E402
 
 K4 = "--k4" in sys.argv  # the v15 draft: global layers with K4 keys (research/compress_v1/ilogs_research/finetune/intv4_k4_draft.py)
 R11 = ROOT / "data/agent_logs/results/v11"

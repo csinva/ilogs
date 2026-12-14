@@ -28,9 +28,9 @@ J = 1.2 x zip + unzip = 21.96.
 
 ## 1. Timelines read from the code
 
-Files: `ilogs/engine_coder.py` (`_zip_bounds`, `_decode_spec`, `_graph_gate`, `_cpu_rows_h2d`), `ilogs/gb_archive.py`
-(`_compress_archive`, `_decompress_archive`), `ilogs/gate_fused.py` (`make_step`), `ilogs/ngram_mix.py` (`ZipLazy`, unzip
-rows kernel), `ilogs/cpu_draft.py`, `ilogs/unzip_stream.py`.
+Files: `ilogs/engine/coder.py` (`_zip_bounds`, `_decode_spec`, `_graph_gate`, `_cpu_rows_h2d`), `ilogs/archive/gb.py`
+(`_compress_archive`, `_decompress_archive`), `ilogs/engine/gate_fused.py` (`make_step`), `ilogs/engine/ngram_mix.py` (`ZipLazy`, unzip
+rows kernel), `ilogs/engine/cpu_draft.py`, `ilogs/archive/unzip_stream.py`.
 
 **Zip** (`gb_archive._compress_archive` -> `compress_tokens_many` -> `_zip_bounds`):
 

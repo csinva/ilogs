@@ -23,7 +23,7 @@ Drafters (per step):
   c<t>      head if its depth-1 top-1 probability >= t (t = 0.5, 0.7, 0.9), else n-gram
 Two n-gram tables:
   exact     collision-free dict (draft_ceiling.py)
-  gpu       collision-faithful copy of ilogs/gpu_draft.py: one direct-mapped table of 2^20 slots per order (ILOGS_DRAFT_TBITS),
+  gpu       collision-faithful copy of ilogs/engine/gpu_draft.py: one direct-mapped table of 2^20 slots per order (ILOGS_DRAFT_TBITS),
             key = polynomial hash (x 1000003 + token + 1, int64 wrap, 0 -> 1), slot = draft.c mix() of the key & mask, a new
             window overwrites the slot (eviction), a lookup hits only if the stored 64-bit key equals the window's key.
             (Not modelled: concurrent insert / lookup races inside one GPU step.)

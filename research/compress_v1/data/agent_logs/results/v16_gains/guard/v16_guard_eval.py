@@ -23,8 +23,8 @@ import torch
 from ilogs_research.finetune import qwen3  # noqa: F401  (before prepare)
 from ilogs_research.finetune import archive_gains as AG
 from ilogs_research.finetune.splice import MARKER
-from ilogs.engine_intv2 import tiles_for
-from ilogs.engine_intv3 import IntV3Fast
+from ilogs.engine.intv2 import tiles_for
+from ilogs.engine.intv3 import IntV3Fast
 
 INT = "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors"
 HO = "/data20/chandan.singh/data/heldout_engine"

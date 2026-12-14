@@ -1,6 +1,6 @@
 import sys, torch
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2])); sys.path.insert(1, str(__import__("pathlib").Path(__file__).resolve().parent))
-from ilogs.engine_int_attn import iattn, iattn_split
+from ilogs.engine.int_attn import iattn, iattn_split
 from iattn_check import tiles, timed, TAB, SH, OSH, G, NH, NKV, D
 POLY = (22671, 7610, 1327)
 for name, S, P0, C, qt in (("unzip 130 @4096", 130, 4095, 1, 8), ("unzip 16 @32768", 16, 32767, 1, 8), ("unzip 64 @32768", 64, 32767, 1, 8),

@@ -87,7 +87,7 @@ def set_qat(spec):
 
 
 def engine_tables(pos, inv_freq_unused=None, theta=1e6, hd=128):
-    """cos / sin [..., D/2] in fp32 as the engine builds them (float64 angles, then fp32): ilogs/engine.py."""
+    """cos / sin [..., D/2] in fp32 as the engine builds them (float64 angles, then fp32): ilogs/engine/qwen3.py."""
     inv = 1.0 / (theta ** (torch.arange(0, hd, 2, dtype=torch.float64, device=pos.device) / hd))
     ang = pos.to(torch.float64)[..., None] * inv
     return ang.cos().float(), ang.sin().float()

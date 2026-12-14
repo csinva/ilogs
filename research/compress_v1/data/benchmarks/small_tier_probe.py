@@ -105,11 +105,13 @@ def fresh(role, name, cfg):
     for k, v in CFGS[cfg][1].items():  # decoder / engine env first: module constants read at import
         os.environ[k] = v
     imp = {"python_start": round(_tl - T0, 3)}
-    for m in ("numpy", "torch", "triton", "ilogs.engine_coder", "ilogs.gb_archive", "ilogs_research.versions"):  # (transformers: in EngineCoder)
+    for m in ("numpy", "torch", "triton", "ilogs.engine.coder", "ilogs.archive.gb", "ilogs_research.versions"):  # (transformers: in EngineCoder)
         t = time.time(); __import__(m); imp[m] = round(time.time() - t, 3)
     import torch
-    from ilogs import gb_archive, engine_intv3, engine_intv2_coder
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.archive import gb as gb_archive
+    from ilogs.engine import intv3 as engine_intv3
+    from ilogs.engine import intv2_coder as engine_intv2_coder
+    from ilogs.engine.coder import EngineCoder
     ini = {}
     _timed(engine_intv3.IntV3Engine, "__init__", ini, "int_engine")
     _timed(engine_intv2_coder, "install_fused", ini, "install_fused")
@@ -150,9 +152,9 @@ def fresh(role, name, cfg):
 
 def sweep(cfgs, sets):
     import torch
-    from ilogs import gb_archive
+    from ilogs.archive import gb as gb_archive
     from ilogs_research import versions
-    from ilogs.engine_coder import EngineCoder
+    from ilogs.engine.coder import EngineCoder
     V = versions.VERSIONS[VER]
     c = EngineCoder(V["model"], **V["coder"])
     job = os.environ.get("SLURM_JOB_ID")
@@ -194,7 +196,7 @@ def eexit(sets, nseg=4, T=2048, D=7):
     true tokens) -> steps per token vs 1 token per step. k = 14 (the full model) is the bound for any draft model of this head."""
     import numpy as np, torch
     from ilogs_research import versions
-    from ilogs import intv3_ref as R3
+    from ilogs.engine import intv3_ref as R3
     from transformers import AutoTokenizer
     V = versions.VERSIONS[VER]
     dev = torch.device("cuda")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Smoke test of token-pair packing (ilogs/pairs.py) on v17.4-s4k, 8 MB rate_pairlogs, arm 64/192/mk/g0, untrained pair rows
+# Smoke test of token-pair packing (ilogs/archive/pairs.py) on v17.4-s4k, 8 MB rate_pairlogs, arm 64/192/mk/g0, untrained pair rows
 # (rule a). Rows tagged [pairs-smoke-*] -> data/benchmarks/results/v15_gb/bench.jsonl.
 cd /data/chandan.singh/misc/ilogs/research/compress_v1
 export GB_SEGMENT=4096 GB_VERSION=ilogs-gpu-v17.4-s4k ILOGS_NGRAM_INDEX=0

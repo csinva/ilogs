@@ -1,4 +1,4 @@
-"""GB archive (ilogs/gb_archive.py) against per-input containers, same job: the first MB megabytes of sessions of a 1 GB probe set
+"""GB archive (ilogs/archive/gb.py) against per-input containers, same job: the first MB megabytes of sessions of a 1 GB probe set
 (data/benchmarks/gb_header_probe.py) zipped and unzipped by ilogs-gpu-v14.1's coder, once as per-input containers (dedup
 inside each input, today) and once as one archive with copies over the whole chunk (m_far / m_near from argv). Ratio = input
 bytes / output bytes; zip and unzip seconds (model load excluded, one run); round trip. Appends one JSON line per arm to
@@ -9,9 +9,9 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs.engine_coder import EngineCoder  # noqa: E402
+from ilogs.engine.coder import EngineCoder  # noqa: E402
 
 MARKER = 151669  # splice marker id (ilogs/finetune SPLICE=B): the first embedding row with no tokenizer entry
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -39,16 +39,16 @@ else:  # older form: m_far m_near pairs
 arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
-VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "fmt", "vfull_max_tokens", "compact_max_bytes", "size_tiers", "nmix", "nmix_probe", "nmix_skip_seg")}  # the version's mask rule (fmt, vfull_max_tokens: small-archive cuts, ilogs/gb_compact.py)
+VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "fmt", "vfull_max_tokens", "compact_max_bytes", "size_tiers", "nmix", "nmix_probe", "nmix_skip_seg")}  # the version's mask rule (fmt, vfull_max_tokens: small-archive cuts, ilogs/archive/compact.py)
 if os.environ.get("GB_FMT0") == "1":  # per-GB curve: the 1 GB archive is above compact_max_bytes, so score small sets in the v2 layout too
     VM.pop("fmt", None); VM.pop("compact_max_bytes", None); VM.pop("size_tiers", None)
-if os.environ.get("GB_PAIRS"):  # token pairs (ilogs/pairs.py): GB_PAIRS="dict=archive|model|<pairs.npy>,n=4096,seg=tokens|events,rule=a|mean|file"
+if os.environ.get("GB_PAIRS"):  # token pairs (ilogs/archive/pairs.py): GB_PAIRS="dict=archive|model|<pairs.npy>,n=4096,seg=tokens|events,rule=a|mean|file"
     VM["pairs"] = dict(x.split("=", 1) for x in os.environ["GB_PAIRS"].replace(";", ",").split(",") if x)  # ";" also separates (ab.py arms)
 if os.environ.get("GB_VPACK"):  # v17.5 probe: packed vocabulary on any version
     VM["vpack"] = os.environ["GB_VPACK"] == "1"
-if os.environ.get("GB_FIELDS"):  # typed-field side streams (ilogs/gb_fields.py): GB_FIELDS="ts+hex+id" or "auto"
+if os.environ.get("GB_FIELDS"):  # typed-field side streams (ilogs/archive/fields.py): GB_FIELDS="ts+hex+id" or "auto"
     VM["fields"] = tuple(os.environ["GB_FIELDS"].split("+"))
-if os.environ.get("GB_NMIX"):  # ngram-mix table id (ilogs/ngram_mix.py; 0 = $ILOGS_NMIX_TABLE), "-1": off under a version that has it
+if os.environ.get("GB_NMIX"):  # ngram-mix table id (ilogs/engine/ngram_mix.py; 0 = $ILOGS_NMIX_TABLE), "-1": off under a version that has it
     VM["nmix"] = None if os.environ["GB_NMIX"] == "-1" else int(os.environ["GB_NMIX"])
 VGAINS = V.get("archive", {}).get("gains")  # v16: the version's per-archive gains (an arm's /gN overrides the sample size)
 # GB_MODEL / GB_INT: another merged checkpoint and int file with the version's coder (the splice-trained probes)

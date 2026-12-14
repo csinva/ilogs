@@ -79,7 +79,7 @@ def cache():
     from ilogs_research.finetune.prepare_zip import zip_tokens
     from ilogs_research.finetune.splice import MARKER
     from ilogs_research.finetune.train import FileCorpus
-    from ilogs.gb_archive import parse
+    from ilogs.archive.gb import parse
     CACHE.mkdir(parents=True, exist_ok=True)
     cfg = json.loads((Path(MODEL) / "config.json").read_text())
     spec = ",".join(f"{k}={v}" for k, v in cfg["ilogs_qat"].items())

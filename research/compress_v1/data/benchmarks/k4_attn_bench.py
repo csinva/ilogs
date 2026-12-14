@@ -7,10 +7,10 @@ from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine_int_attn as A  # noqa: E402
-from ilogs.engine_int_attn import iattn  # noqa: E402
-from ilogs.engine_intv2 import tiles_for  # noqa: E402
-from ilogs.intv2_ref import POLY, OSH  # noqa: E402
+from ilogs.engine import int_attn as A  # noqa: E402
+from ilogs.engine.int_attn import iattn  # noqa: E402
+from ilogs.engine.intv2 import tiles_for  # noqa: E402
+from ilogs.engine.intv2_ref import POLY, OSH  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--slots", default="2019,2244")

@@ -1,4 +1,4 @@
-"""Int-v3 engine with trained pair rows (ilogs/pairs.py rule "file") against intv3_ref 1b (IntV3 with meta "pairs").
+"""Int-v3 engine with trained pair rows (ilogs/archive/pairs.py rule "file") against intv3_ref 1b (IntV3 with meta "pairs").
 Rows: PairLogs text, tokenized, packed with the file's dictionary (canonical rule), B rows of T events with pair ids.
 The engine (IntV3Engine, the coder's class) prefills half of each row in calls of 16 and decodes the rest one event per call,
 under pairs.full_pack (every token id < V and every pair present: packed columns = the reference's [V + n] columns).
@@ -11,11 +11,13 @@ import numpy as np
 import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import pairs as P, vllm_coder as vc, engine_intv2_coder as C2  # noqa: E402
-from ilogs.engine_intv2 import tiles_for  # noqa: E402
-from ilogs.engine_intv3 import IntV3Engine  # noqa: E402
-from ilogs.intv3_ref import IntV3  # noqa: E402
-from ilogs.intv2_ref import sha  # noqa: E402
+from ilogs.archive import pairs as P
+from ilogs.engine import vllm_coder as vc
+from ilogs.engine import intv2_coder as C2  # noqa: E402
+from ilogs.engine.intv2 import tiles_for  # noqa: E402
+from ilogs.engine.intv3 import IntV3Engine  # noqa: E402
+from ilogs.engine.intv3_ref import IntV3  # noqa: E402
+from ilogs.engine.intv2_ref import sha  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
 INT, MERGED = sys.argv[1], sys.argv[2]

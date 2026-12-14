@@ -15,9 +15,9 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive  # noqa: E402
+from ilogs.archive import gb as gb_archive  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import engine_coder as EC  # noqa: E402
+from ilogs.engine import coder as EC  # noqa: E402
 from ilogs_research.minify import minify_exact  # noqa: E402
 
 OUT = Path("/data20/chandan.singh/runs/ngram_mix")

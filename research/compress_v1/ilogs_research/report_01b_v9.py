@@ -192,7 +192,7 @@ def tab_zip(n_tab):
             '(those of unzip). A diagnostic (<code>data/benchmarks/attn_diff_diag.py</code>) shows that from 32 positions on the q&middot;k '
             'scores already differ: the dot then has 64 or more rows and the compiler picks another matrix instruction. Batched dots '
             'of 16 positions (<code>data/benchmarks/attn_multi_check.py</code>) neither keep the bits nor run faster. Lower rows: '
-            'the whole coder with 16-position zip tiles (<code>QZIP</code> in <code>ilogs/engine.py</code>) against 8 in the same job, '
+            'the whole coder with 16-position zip tiles (<code>QZIP</code> in <code>ilogs/engine/qwen3.py</code>) against 8 in the same job, '
             'ilogs-lm-0.02 with v8&rsquo;s settings, all inputs, plain unzip (unchanged at 82 to 121 s). Jobs 2662622, 2662630, '
             '2662631 and 2662626 (15 min).</caption><thead><tr><th>run</th><th>time</th><th>rows differing / check</th></tr></thead>'
             f'<tbody>{rows}</tbody></table>')
@@ -326,7 +326,7 @@ def win_text(t_win, t_e2e):
     return f"""<p id=sec-10-1><b>Engine side of the hybrid model</b> (<a href="#tab-{t_win}">Table {t_win}</a>,
 <a href="#tab-{t_e2e}">Table {t_e2e}</a>). The finetune session trains a local/global hybrid (most layers see the last 1,024
 keys and 4 sinks: the segment&rsquo;s [EOS] and first 3 tokens; a few layers stay global). The engine now runs such a model with
-the same bits in zip, decode and verify: a new attention kernel (<code>_attn2</code> in <code>ilogs/engine.py</code>) visits key
+the same bits in zip, decode and verify: a new attention kernel (<code>_attn2</code> in <code>ilogs/engine/qwen3.py</code>) visits key
 block 0 and then only the blocks in the tile&rsquo;s window, and a ring cache keeps only those keys for windowed layers. On
 lm-0.02 as a stand-in (not trained for windows, so its ratio drops and only the times count), windows on 12 of 14 layers make
 unzip {parts} and zip {zp}, and the gap grows with the segment, which is what lets segments grow. A 4-bit V cache is exact
@@ -738,7 +738,7 @@ def tab_plan(n_tab, n_prof, n_kv, n_ctx, n_voc, n_kvh):
           "spec3 is no faster than plain in v8 (34.2 vs 33.9 s): each draft row pays the full GEMMs, LM head and CDF",
           "after the vocabulary head: about 2x on PairLogsLong, about 1.1x on enwik8 [Fable estimate]", "done in the engine (<a href=\"#sec-10-1\">Sec. 10.1</a>): the head accepts 1.2 to 1.5 drafts per step when decoding (its 2.9 was an average over all chain starts), which does not pay on the H100; drafts per step are now chosen at run time (<code>spec_adapt</code>)"),
          ("<b>16-position zip tiles</b> (done)", "same bits as unzip&rsquo;s 8-position tiles", "zip 1.08x to 1.15x at 8,192, same bytes",
-          "in <code>ilogs/engine.py</code> (QZIP, now chosen per heads per KV head: 8 positions at 4 KV heads); larger exact tiles would need a hand-written kernel per device")]
+          "in <code>ilogs/engine/qwen3.py</code> (QZIP, now chosen per heads per KV head: 8 positions at 4 KV heads); larger exact tiles would need a hand-written kernel per device")]
     rows = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in R)
     return (f'<table id=tab-{n_tab} class=ideas><caption><b>Table {n_tab}.</b> The plan after the brainstorm with the Fable agent '
             '(read-only; it read the engine, the profiles and these probes), in order. Model changes come first because they cut '
@@ -858,7 +858,7 @@ recent ones, which is exact (which keys exist depends only on position) and cuts
 still 4.6% at 32k with a dense span of 8,192 keys (<a href="#tab-{t_str}">Table {t_str}</a>), above the 2% gate for a heal. Using
 half of each key&rsquo;s dimensions for the scores failed too (4x to 8x the bits untrained, whichever RoPE frequencies were
 kept). v11 instead targets the integer program for bytes that are the same on every device; its int8 GEMM runs exactly on
-the H100&rsquo;s int8 tensor cores (<code>ilogs/engine_int.py</code>, <code>data/benchmarks/igemm_check.py</code>: 0 mismatches
+the H100&rsquo;s int8 tensor cores (<code>ilogs/engine/int_kernels.py</code>, <code>data/benchmarks/igemm_check.py</code>: 0 mismatches
 in any tiling, a layer&rsquo;s GEMMs 1.26x faster than the engine&rsquo;s bf16 ones at 265 rows) and its lookup-table CDF weights
 cost under 0.0003% (<code>data/benchmarks/lut_cdf_probe.py</code>).</p>
 {tab_stride(t_str)}

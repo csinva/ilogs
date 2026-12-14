@@ -9,9 +9,10 @@ from pathlib import Path
 import torch, triton
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from ilogs import engine_intv3 as E, vllm_coder as vc  # noqa: E402
-from ilogs.engine_int import igemm_rq  # noqa: E402
-from ilogs import engine_intv2_coder as C2  # noqa: E402
+from ilogs.engine import intv3 as E
+from ilogs.engine import vllm_coder as vc  # noqa: E402
+from ilogs.engine.int_kernels import igemm_rq  # noqa: E402
+from ilogs.engine import intv2_coder as C2  # noqa: E402
 vc._OPT.clear(); vc._OPT.update(zn2_zip=True, zn2_unzip=True, fused_cdf=True, gpu_range=True, sparse_mask=True)
 C2.install_fused(vc)  # the int coder's fused CDF, as EngineCoder with an int model
 

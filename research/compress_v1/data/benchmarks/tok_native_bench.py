@@ -1,4 +1,4 @@
-"""Native tokenizer (ilogs/tok_native.py, ILOGS_TOK_NATIVE=1) vs the current zip tokenize path (tok_seg.SegTok), 2026-12-12.
+"""Native tokenizer (ilogs/tok/native.py, ILOGS_TOK_NATIVE=1) vs the current zip tokenize path (tok_seg.SegTok), 2026-12-12.
   dump SET MB: hoist + field extraction as gb_archive's prep (ilogs-gpu-v19.4), texts pickled to /data20/.../tok_native/SET_MB.pkl
   bench SET MB [--reps N]: times SegTok.encode and NativeTok.encode on the dumped texts in this process (CPU only) and checks
     that every text's ids are equal; appends a row to data/benchmarks/results/prep/tok_native.jsonl
@@ -11,7 +11,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-from ilogs import gb_archive as GA, gb_fields as F, hoist as H, cpu_par  # noqa: E402
+from ilogs.archive import gb as GA
+from ilogs.archive import fields as F
+from ilogs.archive import hoist as H
+from ilogs.archive import cpu_par  # noqa: E402
 from ilogs_research import versions  # noqa: E402
 
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v19.4")
@@ -40,7 +43,8 @@ def dump(gset, mb):
 
 
 def bench(gset, mb, reps):
-    from ilogs import tok_seg, tok_native
+    from ilogs_research import tok_seg
+    from ilogs.tok import native as tok_native
     texts = pickle.load(open(DUMP / f"{gset}_{mb:g}.pkl", "rb"))
     tok = tokenizer()
     t = time.perf_counter(); nt = tok_native.NativeTok(tok); t_init = time.perf_counter() - t

@@ -6,7 +6,7 @@ import sys, numpy as np
 sys.path.insert(0, "/data/chandan.singh/misc/ilogs"); sys.path.insert(0, "/data/chandan.singh/misc/ilogs/research/compress_v1/data/benchmarks")
 import gb_header_probe as G_
 from tokenizers import Tokenizer
-from ilogs.gb_archive import parse
+from ilogs.archive.gb import parse
 name, mb = sys.argv[1], float(sys.argv[2])
 tok = Tokenizer.from_file(G_.TOK)
 docs = [d.decode("utf-8", "replace") for d in G_.docs(name, int(mb * (1 << 20)))]

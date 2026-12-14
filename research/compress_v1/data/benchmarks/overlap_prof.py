@@ -20,10 +20,12 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 import gb_header_probe as G  # noqa: E402
-from ilogs import gb_archive, ngram_mix, unzip_stream  # noqa: E402
+from ilogs.archive import gb as gb_archive
+from ilogs.engine import ngram_mix
+from ilogs.archive import unzip_stream  # noqa: E402
 from ilogs_research import versions  # noqa: E402
-from ilogs import engine_coder as EC  # noqa: E402
-from ilogs import cpu_draft as CD  # noqa: E402
+from ilogs.engine import coder as EC  # noqa: E402
+from ilogs.engine import cpu_draft as CD  # noqa: E402
 
 gset, mb = sys.argv[1], float(sys.argv[2])
 PLAIN = "--plain" in sys.argv

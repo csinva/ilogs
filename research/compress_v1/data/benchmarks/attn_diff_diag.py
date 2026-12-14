@@ -1,4 +1,4 @@
-"""Which op of ilogs.engine._attn changes bits between tiles of 16 and 32 positions (report 01b Sec. 10, Fable step A2).
+"""Which op of ilogs.engine.qwen3._attn changes bits between tiles of 16 and 32 positions (report 01b Sec. 10, Fable step A2).
 
 A copy of _attn that stops after the first key block and stores, per row: the scores sc of that block, the row max m,
 the row sum l and the unnormalized acc. Also variants of the full kernel that change one thing:

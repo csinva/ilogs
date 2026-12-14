@@ -20,8 +20,8 @@ while the GPU codes chunk k in this process (compress_archive(prepped=...)). Sam
 import os
 import traceback
 
-from ilogs import gb_archive
-from ilogs.vllm_coder import _read_varint, _varint
+from ilogs.archive import gb as gb_archive
+from ilogs.engine.vllm_coder import _read_varint, _varint
 
 MMAGIC, MVERSION = b"ILGM", 1
 GB = 10 ** 9

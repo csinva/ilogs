@@ -26,7 +26,7 @@ def main(model):
     P = lambda s: [w for w, _ in pt.pre_tokenize_str(s)]
     N = 0x110000
     L, Nn, S = [False] * N, [False] * N, [False] * N
-    from ilogs.fast_detok import _byte_decoder
+    from ilogs.tok.detok import _byte_decoder
     bd = _byte_decoder()
     raw = lambda w: bytes(bd[ch] for ch in w).decode("utf-8")
     for cp in range(N):
