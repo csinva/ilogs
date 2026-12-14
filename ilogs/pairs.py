@@ -30,6 +30,7 @@ Header record (GB archive flag 64), after the gains record:
   start) and it, so unzip knows each marker's event index before decoding (a GPU-side token counter would make this
   record unnecessary; see report 01b Table 0b).
 """
+from . import _research  # research options only (ilogs/_research.py)
 import glob
 import hashlib
 import os
@@ -76,7 +77,7 @@ def sha8(pairs):
 
 
 def load_shared(path, n=None):
-    """a pairs.npy, or a dictionary dir holding one (ilogs/finetune/pairs.PairDict's meta "path")"""
+    """a pairs.npy, or a dictionary dir holding one (research/compress_v1/ilogs_research/finetune/pairs.PairDict's meta "path")"""
     if os.path.isdir(path):
         path = os.path.join(path, "pairs.npy")
     p = np.load(path).astype(np.int32)
@@ -348,7 +349,7 @@ def torch_long(x, dev):
 
 
 def file_pairs(eng):
-    """The dictionary of an int file with trained pair rows (ilogs/finetune/intv3_ref.py 1b: meta "pairs" = {base, n,
+    """The dictionary of an int file with trained pair rows (ilogs/intv3_ref.py 1b: meta "pairs" = {base, n,
     dict_path (a dir with pairs.npy), dict_sha256, ...}; tensors pair.in.w / pair.in.m (untied input rows) and pair.out.w /
     pair.out.m (head rows)), else None."""
     m = (getattr(eng, "meta", None) or {}).get("pairs")
@@ -368,7 +369,7 @@ def _rows_file(eng, pairs, emb, hw, hm):
     N = len(pairs)
     if fp is None or len(fp) < N or not np.array_equal(fp[:N], pairs):
         raise ValueError("the int file has no trained rows for this pair dictionary")
-    from .finetune.intv2_ref import FRES, I64, requant as rq_ref
+    from .intv2_ref import FRES, I64, requant as rq_ref
     from .engine_intv2_fused import SATV
     import torch
     sh = torch.tensor(-(FRES + eng.E), device=emb.device)  # engine_intv3.IntV3Fast's emb32 rule
@@ -381,12 +382,12 @@ ROW_RULES["file"] = _rows_file
 
 def _rows_c1(eng, pairs, emb, hw, hm):
     """rule "c1" (pairs B: per-archive dictionaries): exact integer composition of each pair's rows from its constituents'
-    int8 head rows (ilogs/finetune/pairs.py c1_rows; int file tensors pair.c1.{F1, F2, G1, G2}, meta pair_rule {s1, t1}).
+    int8 head rows (research/compress_v1/ilogs_research/finetune/pairs.py c1_rows; int file tensors pair.c1.{F1, F2, G1, G2}, meta pair_rule {s1, t1}).
     Input rows are in x0 units (the emb32 rule, saturated at SATV as every embedding row); head rows are int8 w with m."""
     import torch
     from safetensors import safe_open
-    from .finetune.pairs import c1_rows
-    from .finetune.intv2_ref import FRES
+    c1_rows = _research.load('finetune.pairs').c1_rows
+    from .intv2_ref import FRES
     from .engine_intv2_fused import SATV
     path = getattr(eng, "_pair_int_path", None)
     rule = ((getattr(eng, "meta", None) or {}).get("pair_rule") or {})

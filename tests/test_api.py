@@ -190,23 +190,15 @@ def test_research_coders_need_flag(monkeypatch):
         api._paths("ilogs-gpu-v20.2")
 
 
-def test_wheel_versions_slim():
-    """the wheel's versions.py (setup.released_versions): the released coders only, no local paths, same identity entries"""
-    import ast
-    root = Path(__file__).resolve().parents[1]
-    tree = ast.parse((root / "setup.py").read_text())  # its RELEASED and released_versions only (setup() runs on import)
-    ns = {}
-    exec(compile(ast.Module([n for n in tree.body if getattr(n, "name", None) == "released_versions"
-                             or (isinstance(n, ast.Assign) and n.targets[0].id == "RELEASED")], []), "setup.py", "exec"), ns)
-    src = ns["released_versions"](str(root / "ilogs" / "versions.py"))
-    slim = ast.literal_eval(src.split("VERSIONS = ", 1)[1])
-    assert set(slim) == set(api.CODERS) and "/data" not in src and "chandan" not in src
+def test_versions_released_only():
+    """ilogs/versions.py holds the released coders only, naming weight directories (part of the fingerprint), not paths"""
     from ilogs.versions import VERSIONS
-    for name, v in slim.items():
-        full = VERSIONS[name]
-        assert {k: x for k, x in v.items() if k != "model"} | {"coder": None} == {k: x for k, x in full.items() if k != "model"} | {"coder": None}
-        assert {k: x for k, x in v["coder"].items() if k != "int_model"} == {k: x for k, x in full["coder"].items() if k != "int_model"}
-        assert Path(v["model"]).name == Path(full["model"]).name and Path(v["coder"]["int_model"]).parent.name == Path(full["coder"]["int_model"]).parent.name
+    assert tuple(VERSIONS) == api.CODERS or set(VERSIONS) >= set(api.CODERS)  # research coders appear once ilogs_research is imported
+    for name in api.CODERS:
+        v = VERSIONS[name]
+        if Path(v["model"]).is_absolute():
+            continue  # the research registry (ilogs_research.versions) gives local paths
+        assert v["model"] == "merged" and v["coder"]["int_model"].split("/")[0] == api.HUB[name][0].split("/")[1]
 
 
 def test_coder_mismatch(fake, monkeypatch):
@@ -366,49 +358,38 @@ def test_cli(fake, tmp_path, capsys):
     assert cli.main([str(tmp_path / "missing")]) == 1
 
 
-def test_wheel_has_every_imported_module():
-    """setup.py's wheel filter keeps every ilogs module that a shipped module imports (lazily included): a gap would break
-    pip installs only on the code path that needs it (e.g. reading an archive that used a newer side stream)"""
+def test_package_is_self_contained():
+    """every module ilogs imports from itself exists in the package, and no ilogs module imports the research code
+    (ilogs_research), except api._versions's optional registry hook for ILOGS_RESEARCH=1"""
     import ast
-    import sys
-    import types
-    from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    fake = types.ModuleType("setuptools")
-    fake.setup, fake.Extension = (lambda **k: None), (lambda *a, **k: None)
-    cmd = types.ModuleType("setuptools.command")
-    bp = types.ModuleType("setuptools.command.build_py")
-    bp.build_py = type("build_py", (), {})
-    saved = {k: sys.modules.get(k) for k in ("setuptools", "setuptools.command", "setuptools.command.build_py")}
-    sys.modules.update({"setuptools": fake, "setuptools.command": cmd, "setuptools.command.build_py": bp})
-    try:
-        ns = {}
-        exec(compile((root / "setup.py").read_text(), "setup.py", "exec"), ns)
-    finally:
-        for k, v in saved.items():
-            if v is None:
-                sys.modules.pop(k, None)
-            else:
-                sys.modules[k] = v
-    shipped = {}
-    for f in (root / "ilogs").rglob("*.py"):
+    bad = []
+    for f in sorted((root / "ilogs").rglob("*.py")):
+        if "__pycache__" in f.parts:
+            continue
         rel = f.relative_to(root).with_suffix("")
-        pkg, mod = ".".join(rel.parts[:-1]), rel.parts[-1]
-        if "__pycache__" not in rel.parts and not ns["_skip"](pkg, mod):
-            shipped[".".join(rel.parts) if mod != "__init__" else pkg] = f
-    missing = []
-    for name, f in shipped.items():
-        base = name.split(".") if f.name == "__init__.py" else name.split(".")[:-1]
+        base = list(rel.parts[:-1])  # the package a relative import starts from
         for node in ast.walk(ast.parse(f.read_text())):
-            if isinstance(node, ast.ImportFrom) and node.level:
-                parts = base[:len(base) - node.level + 1] + (node.module.split(".") if node.module else [])
-                targets = [".".join(parts)] if node.module else [".".join(parts + [a.name]) for a in node.names]
-                for t in targets:
+            if isinstance(node, ast.ImportFrom):
+                if node.level:
+                    parts = base[:len(base) - node.level + 1] + (node.module.split(".") if node.module else [])
+                    targets = [".".join(parts)] if node.module else [".".join(parts + [a.name]) for a in node.names]
+                else:
+                    targets = [node.module or ""]
+            elif isinstance(node, ast.Import):
+                targets = [a.name for a in node.names]
+            else:
+                continue
+            for t in targets:
+                if t.startswith("ilogs_research"):
+                    if not (f.name == "api.py" and t == "ilogs_research.versions"):
+                        bad.append(f"{rel}:{node.lineno} imports {t}")
+                elif t.startswith("ilogs.") and t.split(".")[-1] != "__version__":
                     src = root / Path(*t.split("."))
-                    native = not src.with_suffix(".py").exists() and not (src / "__init__.py").exists()  # a C extension
-                    if t not in shipped and not native and t.split(".")[-1] != "__version__":
-                        missing.append((name, t))
-    assert not missing, f"wheel filter drops modules that shipped code imports: {sorted(set(missing))}"
+                    if not (src.with_suffix(".py").exists() or (src / "__init__.py").exists()
+                            or any(src.parent.glob(src.name + ".*.so")) or src.parent.joinpath(src.name).exists()):
+                        bad.append(f"{rel}:{node.lineno} imports missing {t}")
+    assert not bad, "\n".join(bad)
 
 
 def test_import_is_light():

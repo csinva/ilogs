@@ -5,11 +5,12 @@ for the int-v2 CDF (intv2_ref.IntV2.bounds: table weights exp_cdf[min(max - l, 1
 so zip, unzip, dedup, framing and the GPU range decoder of EngineCoder run unchanged on integer logits.
 The CDF search follows vllm_coder._decode_rows_block (block sums of 512, then one block) with int64 sums.
 """
+from . import _research  # research options only (ilogs/_research.py)
 import torch
 
 from .engine import ring_sizes, layer_windows
 from .engine_intv2_fused import IntV2Fast, head_init, head_logits
-from .finetune.intv2_ref import bitlen, TOTAL
+from .intv2_ref import bitlen, TOTAL
 
 BLOCK = 512
 _ENG = [None]
@@ -48,7 +49,7 @@ class IntV2Engine(IntV2Fast):
 def _weights(lg):
     e = _ENG[0]
     if CDF_FMT[0]:
-        from . import cdf_tile
+        cdf_tile = _research.load('cdf_tile')
         return cdf_tile.weights(lg, e.exp_cdf32)
     d = (lg.amax(-1, keepdim=True) - lg).clamp(max=e.exp_cdf.shape[0] - 1)
     return e.exp_cdf32[d.long()]
@@ -140,7 +141,7 @@ import triton  # noqa: E402
 import triton.language as tl  # noqa: E402
 
 
-# CDF format of the installed engine: 0 the int-v1 CDF (counts against the row max), 1 the tile-octave CDF (ilogs/cdf_tile.py).
+# CDF format of the installed engine: 0 the int-v1 CDF (counts against the row max), 1 the tile-octave CDF (research/compress_v1/ilogs_research/cdf_tile.py).
 # Set by EngineCoder (cdf_tile) before any kernel is compiled or captured; every count site passes it as a constexpr.
 CDF_FMT = [0]
 

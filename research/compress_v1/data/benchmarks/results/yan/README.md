@@ -1,0 +1,16 @@
+# Yan et al. 2026 baseline (arXiv 2611.05871, "The Invocation Bottleneck in LLM-Based Lossless Compression")
+
+- **Code**: the authors' repository github.com/Angie-Yan/LLM-based-Data-Compression @ 1dba115. It has **no licence file**, so it was only cloned to /data20/chandan.singh/baselines/yan/src and run unmodified, never copied into this repo. Wrapper `data/benchmarks/yan_bench.py` calls their `MedusaACEncoder.encode_file`, `MedusaACDecoder.decode_file` and `verify` from `Compression/MSMC_AC.py`.
+- **Model**: Qwen/Qwen2.5-0.5B-Instruct in FP16, the paper's model (Apache-2.0).
+- **Settings**: the paper's lossless point with the best ratio, "MSMC + AC (n=1)" (Table 1, and Table 3 "Our pipeline, AC"). Their GPU-resident arithmetic-coding pipeline (target intervals gathered on GPU, CPU coder in a background thread, batched searchsorted on decode), batch-invariant Triton attention and fixed-tile linear kernels (`--batch_invariant_attention --batch_invariant_linear`, eager attention; the README's COMMON flags), B = 256 streams, context 1024 cut to the last 512 KV entries, T = 2^24, teacher-forced encode over 8 rounds per call, one backbone call per token on decode. n = 1 never uses a head, but their loader wants a heads directory, so we pass an empty one (num_heads 0, no weights).
+- **Environment**: their environment.yml pins (torch 2.5.1+cu121, transformers 4.46.3, numpy 1.26.4, accelerate 1.2.1, Python 3.10), installed with uv, plus setuptools, which triton needs to build kernels.
+- **Timing**: zip = encode_file (read, tokenize, coding, write); unzip = decode_file (parse, decode, detokenize, write). load_s = model load plus one warm-up zip+unzip per job (Triton compile): 20 KB in the enwik8 job, 100 KB in the pairlogs/loghub job. Round trip is byte-compared by us and by their `verify` on every file. One run per file.
+- **Archive** = their file: JSON header with first tokens and per-stream bit lengths, AC payloads, raw tail bytes.
+- **Hardware**: one NVIDIA H100 80GB HBM3 (Xeon Platinum 8468V host).
+- **Command**: `sbatch -J il01-llmb-yan -p P4 --qos=p4_qos --gres=gpu:1 ... --export=ALL,METHOD=yan,ARGS="--part enwik8;--part pairlogs;--part t1_loghub" slurm_scripts/il01_llmbase.sh`
+
+## Configuration choices (best recommended setting, checked 2026-12-13)
+- **Faithful row** (`<set>.json`): MSMC + AC n=1 with Qwen2.5-0.5B-Instruct, FP16, B 256, context 1024 cut to 512. This is the paper's main configuration for 1 MB files (Table 1) and its best ratio among the 0.5B rows.
+- **Extra row, best model that fits one H100** (`<set>_7b.json`, `--model Qwen2.5-7B`): the paper's Table 4 runs the same AC pipeline with the Qwen2.5-7B target of its SDMC section and gets the best bpb in the paper (Wiki 0.65 vs 0.88 for 0.5B; one file per dataset). Run here with the same n=1 AC pipeline, FP16, B 256, batch-invariant kernels.
+- **Extra row, author-implied speed tweak** (`<set>_b1024.json`, `--batch-size 1024`): the paper's Fig. 7 shows n=1 decode throughput still rising up to B=1024 (55.8 KB/s vs 43.2 at B=256), at some ratio cost from shorter streams.
+- **Not run**: n>1 (heads not released; ratio cost), Rank-Tier coding (lower ratio), SDMC (about as slow as AC 7B to decode in their Table 4, and lower in ratio); see status.json.

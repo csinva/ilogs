@@ -5,7 +5,7 @@
 </picture>
 </p>
 <p align="center">
-  <a href="https://csinva.io/ilogs/reports/index.html">📊 reports</a> •
+  <a href="https://csinva.io/ilogs/research/compress_v1/reports/index.html">📊 reports</a> •
   <a href="#quickstart">🚀 quickstart</a> •
   <a href="#research-side-projects">🧪 research</a>
 </p>
@@ -23,14 +23,14 @@ We will soon be swamped with agent logs, like agent traces recording how swarms 
 <!-- user-written:end -->
 
 ilogs codes text losslessly by letting a small language model predict each next token: an arithmetic coder spends few bits
-on likely tokens, so the more predictable the logs, the smaller the file. Results so far ([report 01](https://csinva.io/ilogs/reports/01_runs.html)):
+on likely tokens, so the more predictable the logs, the smaller the file. Results so far ([report 01](https://csinva.io/ilogs/research/compress_v1/reports/01_runs.html)):
 
 - **Ratio:** on eight 10 KB inputs (four [Loghub](https://github.com/logpai/loghub) logs and four stored agent sessions from
   SWE-chat and PairLogs), the best ilogs ratio is 1.16x to 2.54x that of the best classical compressor (paq8px, zstd with a
   trained dictionary, PPMd, xz, brotli, gzip), 1.68x on geometric mean.
 - **Speed:** on one H100, Qwen3-0.6B with vLLM zips 1 GB in 2.0 h and unzips it in 27 h; on the whole Loghub files it reaches
   ratio 20.8, 1.4x to 2.7x zstd -22's. On CPU ilogs takes days per GB, so speed is the main open problem.
-- **How it works:** [report 00](https://csinva.io/ilogs/reports/00_blog_post.html) describes the coding loop and what ilogs changes from
+- **How it works:** [report 00](https://csinva.io/ilogs/research/compress_v1/reports/00_blog_post.html) describes the coding loop and what ilogs changes from
   [gptzip](https://github.com/jxmorris12/gptzip).
 
 ## Quickstart
@@ -75,15 +75,18 @@ The CLI draws a progress bar on stderr when it is a terminal (`-q` turns it off)
   `$ILOGS_HOME` (default `~/.cache/ilogs`; `python -m ilogs.bundle ilogs-gpu-v21.1 DIR` writes one from a machine that has
   them); archives are byte-identical either way.
 - **Speed.** On one H100, 1.2 x zip time + unzip time is about 23 min per GB at ratio 12.75; a 1 MB file zips in under
-  1 s and unzips in about 3 s, a 40 MB file in 17 s and 42 s ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
+  1 s and unzips in about 3 s, a 40 MB file in 17 s and 42 s ([report 01](https://csinva.io/ilogs/research/compress_v1/reports/01_runs.html)).
 
 **CPU coder** (in the package): `ilogs.ArithmeticCoder(lm, tok, parallel_zip=True)` codes text with any Hugging Face causal
 LM on the CPU (fp32; `parallel_zip` needs AVX-512 and gcc, and compiles its kernels on first use). It is much slower than the
 GPU engine and its archives are not `.ilog` files.
 
-**Research code** (`pip install -e ".[dev,reports]"`): the vLLM coder `ilogs.vllm_coder.VllmCoder`, finetuning
-(`ilogs/finetune/`), the report generators and the research coders of `ilogs/versions.py` stay in the repo but are left out
-of the wheel; the API runs a research coder only with `ILOGS_RESEARCH=1`. Run the tests with `python -m pytest`.
+**Research code** (`research/compress_v1/`, package `ilogs_research`): everything behind the results, not needed to use
+ilogs: training sets and finetuning, evaluation data ([how to rebuild it](research/compress_v1/data/benchmarks/eval_data/README.md)),
+baselines and benchmarks, the reports and their generators, the slurm jobs, and the research coders
+(`ilogs_research/versions.py`; the API runs one only with `ILOGS_RESEARCH=1`). Install it next to the package with
+`pip install -e . -e research/compress_v1` and run its scripts from `research/compress_v1`. Package tests:
+`python -m pytest` (research tests: `cd research/compress_v1 && python -m pytest tests`).
 
 ## Research side projects
 
@@ -91,7 +94,7 @@ of the wheel; the API runs a research coder only with `ILOGS_RESEARCH=1`. Run th
   among the tokens the large model's nucleus allows, so the logs come out cheap to code. At GPT-2 scale it cuts the coding cost
   from 2.79 to 0.30-0.57 bits per token, but mostly by making the text repeat
   ([report](https://csinva.io/ilogs/research/congruent_decoding/reports/01_congruent_gpt2.html), [plan](research/congruent_decoding/README.md)).
-- **Hutter Prize** (`research/hutter/`): a reproduction of the record fx2-cmix-T on one H100, with faster training and looped
+- **Hutter Prize** (`research/hutter_prize/`): a reproduction of the record fx2-cmix-T on one H100, with faster training and looped
   transformers ([report](https://csinva.io/ilogs/research/hutter_prize/reports/01_runs_hutter.html)).
 
 # ⏳ Step 2 & 3 (Screening & Monitoring) coming soon!
@@ -102,11 +105,10 @@ of the wheel; the API runs a research coder only with `ILOGS_RESEARCH=1`. Run th
 
 | path | what |
 |---|---|
-| `ilogs/` | the package: public API (`api.py`, `cli.py`), coder versions (`versions.py`), GPU engine (`engine_coder.py`, `engine_intv3.py`), archive (`gb_archive.py`), C extensions (`native/`); research coders and finetuning alongside |
-| `tests/` | pytest suite (`test_api.py` covers the public API without a GPU) |
-| `data/` | benchmark inputs (`sample_texts/`) and benchmark scripts with their results (`benchmarks/`; run from the repo root) |
-| `reports/` | HTML reports and their index ([rendered](https://csinva.io/ilogs/reports/index.html)); `slurm_scripts/` holds the slurm jobs |
-| `research/` | side projects, each with its code, `results/`, `scripts/` and numbered `reports/` |
+| `ilogs/` | the package, only what runs ilogs: public API (`api.py`, `cli.py`, `bundle.py`), the released coders (`versions.py`), GPU engine (`engine_coder.py`, `engine_intv3.py`), archive (`gb_archive.py`), C extensions (`native/`), CPU coder (`codec.py`); `_research.py` is the one hook research options load their code through |
+| `tests/` | pytest suite of the package (`test_api.py` covers the public API without a GPU) |
+| `research/compress_v1/` | the research behind ilogs 1.0: `ilogs_research/` (finetuning, research coders, report generators), `data/` (benchmark inputs, scripts and results), `reports/` (HTML reports, [rendered](https://csinva.io/ilogs/research/compress_v1/reports/index.html)), `slurm_scripts/`, `tests/` |
+| `research/hutter_prize/`, `research/congruent_decoding/` | side projects, each with its code, `results/`, `scripts/` and numbered `reports/` |
 
 ## Acknowledgements
 

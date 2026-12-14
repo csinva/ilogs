@@ -162,6 +162,6 @@ def test_v3_gpu_range_matches_the_c_decoder():
     if not torch.cuda.is_available():
         pytest.skip("needs a GPU (data/benchmarks/gpu_range_check.py runs it in the vLLM container)")
     import importlib.util
-    spec = importlib.util.spec_from_file_location("grc", Path(__file__).resolve().parents[1] / "data/benchmarks/gpu_range_check.py")
+    spec = importlib.util.spec_from_file_location("grc", Path(__file__).resolve().parents[1] / "research/compress_v1/data/benchmarks/gpu_range_check.py")
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     assert m.run(streams=60) is None

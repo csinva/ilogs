@@ -29,6 +29,7 @@ after 192 blocks that only feed the source tables) estimates each covered segmen
 runs only if at least GATE of the covered events sit in segments of estimated gain >= 0.2 bits per event (dp_gate_share;
 dp_share_full is the same share from the full DP).
 """
+from . import _research  # research options only (ilogs/_research.py)
 import json
 import math
 import os
@@ -54,7 +55,7 @@ SCORE_PIPE = int(os.environ.get("ILOGS_DP_SCORE_PIPE", "0"))  # pass scoring in 
 UNION = os.environ.get("ILOGS_DP_UNION", "0") == "1"  # final parse = the pass-2 chunks' own clipped copies (no pass-3 rescoring of
 # segments whose copies were clipped against a neighbour that another chunk accepted); changes the bytes
 SPEC_SEL = os.environ.get("ILOGS_DP_SPEC_SEL", "1") == "1"  # default on since v19.3 (A/B 2678069: same bytes, PairLogs zip -7.1% with SPLIT)  # pass 2: build the next chunk's parse in a thread while the GPU scores this one
-SPLIT = os.environ.get("ILOGS_DP_SPLIT", "1") == "1"  # default on since v19.3  # plan's source search in a background thread during pass 1 (ilogs/copy_dp_split.py)
+SPLIT = os.environ.get("ILOGS_DP_SPLIT", "1") == "1"  # default on since v19.3  # plan's source search in a background thread during pass 1 (research/compress_v1/ilogs_research/copy_dp_split.py)
 GATE = float(os.environ.get("ILOGS_COPY_DP_GATE", 0.05))  # least share of sampled events in segments of estimated gain >= GATE_DENS
 GATE_DENS = 0.2  # bits per event
 # parsed share of the tokens (at least GATE_MIN tokens) in runs of GATE_RUN blocks, each after GATE_WARM remembered blocks (3M
@@ -476,7 +477,7 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     p1.src = np.arange(len(p1.segs))
     bg = None
     if SPLIT and FRAC > 0 and len(G):  # ILOGS_DP_SPLIT: the plans' source search (tokens and anchors only) runs during pass 1
-        from . import copy_dp_split
+        copy_dp_split = _research.load('copy_dp_split')
         bg = copy_dp_split.Background(G.astype(np.int32), np.ascontiguousarray(copies1, dtype=np.int64), _gate_act(len(G)) if GATE > 0 else None)
     pieces1, bits1, gpu1 = _score(coder, p1.segs, p1.segm)
     heads1 = _heads(coder, res1, flags)

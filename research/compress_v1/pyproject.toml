@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ilogs-research"
+version = "1.0.0"
+description = "Research code behind ilogs 1.0: finetuning, benchmarks, baselines and report generators (not published)"
+requires-python = ">=3.11"
+dependencies = ["ilogs", "markdown-it-py>=4.3.0"]  # markdown-it: report 00 is built from reports/00_blog_post.md
+
+[tool.setuptools.packages.find]
+include = ["ilogs_research*"]

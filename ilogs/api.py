@@ -165,9 +165,21 @@ def _sha8(path):
     return h.digest()[:8]
 
 
+def _versions():
+    """the coder registry: the released coders, plus, with ILOGS_RESEARCH=1, the research coders of the repo's research
+    package (ilogs_research, when installed)"""
+    from .versions import VERSIONS
+    if os.environ.get("ILOGS_RESEARCH") == "1":
+        try:
+            import ilogs_research.versions  # noqa: F401  (adds its coders to VERSIONS)
+        except ImportError:
+            pass
+    return VERSIONS
+
+
 def _paths(name):
     """(model dir, int model file, pairs dir or None) of a coder version."""
-    from .versions import VERSIONS
+    VERSIONS = _versions()
     if name not in CODERS and (name not in VERSIONS or os.environ.get("ILOGS_RESEARCH") != "1"):
         raise ValueError(f"unknown ilogs coder {name!r}: ilogs {__version__} ships {', '.join(CODERS)} (default "
                          f"{DEFAULT_CODER}; `ilogs --long` picks {LONG_CODER})")
@@ -242,7 +254,7 @@ def _ids(name):
 
 def _identity(name):
     """16 hex digits identifying a coder version: its integer weights and its versions.py entry (paths excluded)"""
-    from .versions import VERSIONS
+    VERSIONS = _versions()
     v = {k: x for k, x in VERSIONS[name].items() if k != "model"}
     v["coder"] = {k: x for k, x in v["coder"].items() if k != "int_model"}
     return hashlib.sha256(_ids(name)[0] + repr(v).encode()).hexdigest()[:16]
@@ -363,7 +375,7 @@ def _coder(name):
         os.environ["NUMBA_CACHE_DIR"] = str(_cache_dir() / "numba")  # site-packages may be read-only
     from . import pairs
     from .engine_coder import EngineCoder
-    from .versions import VERSIONS
+    VERSIONS = _versions()
     if pairs_dir is not None:
         pairs.PAIRS_DIR = str(pairs_dir)
     v = VERSIONS[name]
