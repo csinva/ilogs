@@ -30,7 +30,7 @@ on likely tokens, so the more predictable the logs, the smaller the file. Result
   trained dictionary, PPMd, xz, brotli, gzip), 1.68x on geometric mean.
 - **Speed:** on one H100, Qwen3-0.6B with vLLM zips 1 GB in 2.0 h and unzips it in 27 h; on the whole Loghub files it reaches
   ratio 20.8, 1.4x to 2.7x zstd -22's. On CPU ilogs takes days per GB, so speed is the main open problem.
-- **How it works:** [report 00](https://csinva.io/ilogs/research/compress_v1/reports/00_blog_post.html) describes the coding loop and what ilogs changes from
+- **How it works:** [report 00](https://csinva.io/ilogs/research/compress_v1/) describes the coding loop and what ilogs changes from
   [gptzip](https://github.com/jxmorris12/gptzip).
 
 ## Quickstart

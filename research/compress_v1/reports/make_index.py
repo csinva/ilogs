@@ -49,6 +49,20 @@ def card(path):
             f'  <div class="f">{os.path.relpath(path, os.path.dirname(REP))}</div>\n  {d}\n  {h}\n</a>\n')
 
 
+FRONT = "00_blog_post.html"  # served at the folder above (research/compress_v1/index.html = csinva.io/ilogs/research/compress_v1/)
+
+
+def front_page(html):
+    """the blog post as the research folder's index.html: relative links and sources rebased into reports/ (in-page
+    #anchors, absolute URLs and JS template links stay), so the short URL shows the post itself rather than redirecting"""
+    keep = ("#", "http:", "https:", "mailto:", "data:", "/", "${")
+    html = re.sub(r'(\b(?:href|src)=")([^"]*)"', lambda m: m.group(0) if m.group(2).startswith(keep) or not m.group(2)
+                  else f'{m.group(1)}reports/{m.group(2)}"', html)
+    note = (f'<link rel="canonical" href="reports/{FRONT}">\n'
+            f'<!-- Copy of reports/{FRONT} written by reports/make_index.py; edit reports/00_blog_post.md, not this file. -->\n')
+    return html.replace("</head>", note + "</head>", 1)
+
+
 def main():
     reps = sorted(glob.glob(os.path.join(REP, "[0-9]*.html")), reverse=True)
     series = {d: sorted(glob.glob(os.path.join(REP, d, "[0-9]*.html")), reverse=True) for d in SERIES}
@@ -66,6 +80,10 @@ def main():
 """
     open(os.path.join(REP, "index.html"), "w").write(page)
     print("wrote", os.path.join(REP, "index.html"), len(reps) + sum(map(len, series.values())), "reports")
+    front = os.path.join(REP, FRONT)
+    if os.path.exists(front):
+        open(os.path.join(REP, "..", "index.html"), "w").write(front_page(open(front, encoding="utf-8").read()))
+        print("wrote", os.path.normpath(os.path.join(REP, "..", "index.html")), "(the blog post at the folder URL)")
 
 
 if __name__ == "__main__":
