@@ -261,7 +261,7 @@ BOLD.add("v20gb")
 # v20.2 and the v21 candidate (2026-12-13): same-job per-GB rows of prn_gb_table.py --v21 (prn_gb_table_v21.json); v20.2's line is
 # its control in the w53b jobs (control_for "v21w53b"); the other three candidates are in the candidate line's hover (V21_NOTE)
 V21GB = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21.json")
-V21FINAL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json")  # prn_gb_table.py --final --r128: ilogs-gpu-v21 (model v21v7s), 512-32K
+V21FINAL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_1.json")  # ilogs-gpu-v21.1 (model "v21.1"; v21's bytes, faster zip), 512-32K; v21 was prn_gb_table_v21_final.json (v21v7s)
 V21FINAL_LONG = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_final_long.json")  # prn_gb_table_long.py: ilogs-gpu-v21-long-window (model v21v7l), 8K-32K
 V21FULL = Path("data/benchmarks/results/v15_gb/prn_gb_table_v21_full.json")  # prn_gb_table.py --full: w53b on v20.3 rules at 512-2K and 32K, the long-window model
 V21_NAME = {"v21s22500": "v21-cand-s22500", "v21s30000": "v21-cand-s30000", "v21w53": "v21-cand-w53", "v21w53b": "v21-cand-w53b"}
@@ -283,11 +283,11 @@ def _v21_note():
 
 NEWGB += [("v202gb", "ilogs-gpu-v20.2", "v20.2 (the default): v20&rsquo;s bytes with pipelined zip edges, the same-job control of the w53b candidate jobs, 4K-16K", "#e64980", [])]
 NEWGB += [("v21w53bgb", "ilogs-gpu-v21-cand-w53b", "candidate, not promoted (failed its pre-registered FINAL look: type-mean ratio +0.16% against the +0.3% bar): v20.2 / v20.3 on the mix-v6 13-layer model (stored layer 7 dropped, window 53, 9K heal steps), 512-32K, dashed", "#f59f00", [])]
-NEWGB += [("v21gb", "ilogs-gpu-v21", "v21 (the final release, short-window line): v21-cand-v7s, the v7 short-window model with the final-eng + xz_pick rules, 512-32K (prn_gb_table_v21_final.json); bold", "#2b8a3e", [])]
+NEWGB += [("v21gb", "ilogs-gpu-v21.1", "v21.1 (the final release, short-window line): v21&rsquo;s archives (v21-cand-v7s, the v7 short-window model) with a cheaper mixture probe at zip, the v7 short-window model with the final-eng + xz_pick rules, 512-32K (prn_gb_table_v21_1.json); bold", "#2b8a3e", [])]
 BOLD.add("v21gb")
 NEWGB += [("v21lgb", "ilogs-gpu-v21-long-window", "v21 long-window line (the final release): v21-cand-v7l, the v7 long-window model with the final-eng + xz options, 8K-32K (prn_gb_table_v21_final_long.json)", "#2b8a3e", [])]
 FINAL_MB10 = {}  # (slot kind, label) -> {part: 10 MB row}: the release's 10 MB rows under Fig. 1's slots (report 00's 10 MB view)
-FINAL_RUNS = {"v21gb": dict(ver="ilogs-gpu-v21-cand-v7s", file=V21FINAL, model="v21v7s"),
+FINAL_RUNS = {"v21gb": dict(ver="ilogs-gpu-v21-cand-v7s", file=V21FINAL, model="v21.1"),  # ver: Loghub rows stay v21's (same archives; v21.1 has no full Loghub run)
               "v21lgb": dict(ver="ilogs-gpu-v21-cand-v7l", file=V21FINAL_LONG, model="v21v7l")}  # FIG1_FINAL kinds: their bench.jsonl version (Loghub rows) and 10 MB rows
 CAND_GB = {"v21w53bgb"}
 ZOOM_KINDS = {"v21gb", "v20gb", "v202gb", "v21w53bgb", "v199sgb", "v1911sgb"}  # Fig. 2a zoom panels frame these lines at 4K-16K  # candidates: dashed lines in Fig. 2a
@@ -320,9 +320,9 @@ LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamond
 FIG1_FINAL = ("v21gb", "v21lgb")  # the final release: ilogs-gpu-v21 (short line) and ilogs-gpu-v21-long-window
 if os.environ.get("ILOGS_FIG1_FINAL"):
     FIG1_FINAL = tuple((os.environ["ILOGS_FIG1_FINAL"].split(",") + [None])[:2])
-FIG1_WHO = ("ilogs-gpu-v21 (the final release)" + ("" if (FIG1_FINAL[1] if len(FIG1_FINAL) > 1 else None) else ", with ilogs-gpu-v19.7's long-window line") if FIG1_FINAL else "ilogs-gpu-v19.7")
-FIG1_NEWEST = (("ilogs-gpu-v21, the final release, one GB archive per part: its short-window model (stars, 512-32K segments, the only stars in this report) and "
-                + ("its long-window model (stars, 8K-32K)" if (FIG1_FINAL[1] if len(FIG1_FINAL) > 1 else None) else "ilogs-gpu-v19.7&rsquo;s long-window model (circles, 8K-32K; the release&rsquo;s long-window model is still in its checks)")
+FIG1_WHO = ("ilogs-gpu-v21.1 (the final release)" + ("" if (FIG1_FINAL[1] if len(FIG1_FINAL) > 1 else None) else ", with ilogs-gpu-v19.7's long-window line") if FIG1_FINAL else "ilogs-gpu-v19.7")
+FIG1_NEWEST = (("the final release, one GB archive per part: its short-window model ilogs-gpu-v21.1 (stars, 512-32K segments, the only stars in this report) and "
+                + ("its long-window model ilogs-gpu-v21-long-window (stars, 8K-32K)" if (FIG1_FINAL[1] if len(FIG1_FINAL) > 1 else None) else "ilogs-gpu-v19.7&rsquo;s long-window model (circles, 8K-32K; the release&rsquo;s long-window model is still in its checks)")
                 + " share a colour, and")
                if FIG1_FINAL else "ilogs-gpu-v19.7, the newest version, one GB archive per part: its short-window model (circles, 2K-16K segments) and long-window model (circles, 8K-32K) share its colour, and")
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
@@ -1949,9 +1949,9 @@ def gb_points(V15):
                 out[("v21w53bgb", f"v21-cand-w53b {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
     if V21FINAL.exists():  # ilogs-gpu-v21, the final release's short-window line (FIG1_FINAL: "v21gb")
         for r in json.load(open(V21FINAL))["rows"]:
-            if r["model"] == "v21v7s":
+            if r["model"] == FINAL_RUNS["v21gb"]["model"]:
                 sl = f"{r['segment'] // 1024}K" if r["segment"] >= 1024 else str(r["segment"])
-                out[("v21gb", f"v21 {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
+                out[("v21gb", f"v21.1 {sl}")] = {k: tuple(v) for k, v in r["parts"].items()}
     if V21FINAL_LONG.exists():  # ilogs-gpu-v21-long-window, the final release's long-window line (FIG1_FINAL: "v21lgb")
         for r in json.load(open(V21FINAL_LONG))["rows"]:
             if r["model"] == "v21v7l":
@@ -2251,7 +2251,7 @@ def fig_loghub():
     panels = [scatter([dict(p, x=p[k], **est_unzip(p, k)) for p in pts if p.get(k)], k.capitalize(), f"{k.capitalize()} time per GB (estimated)", "compression ratio (higher is better)",
                       tick, 5 if max(p["y"] for p in pts) - lo_y > 20 else 2, xfmt=fmt, bold_first=True) for k in ("zip", "unzip")]
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">{legend_icon(c, mk, key)}{t}</span>'
-                  for c, mk, key, t in ((ILOGS_BLUE["v197sgb"], "star" if FIG1_FINAL else "circle", "v197sgb", "ilogs-gpu-v21 (final release), short-window model: one star per segment length" if FIG1_FINAL else "ilogs-gpu-v19.7, short-window model: one dot per segment length (2K to 16K)"),
+                  for c, mk, key, t in ((ILOGS_BLUE["v197sgb"], "star" if FIG1_FINAL else "circle", "v197sgb", "ilogs-gpu-v21.1 (final release), short-window model: one star per segment length" if FIG1_FINAL else "ilogs-gpu-v19.7, short-window model: one dot per segment length (2K to 16K)"),
                                         (ILOGS_BLUE["v197lgb"], "diamond", "v197lgb", "long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model"),
                                         (CLASSIC_GRAY, "square", "classical", "classical compressors incl. paq8px -8 (no LSTM), 16 logical CPUs (8 physical cores)"),
                                         (NEURAL_GRAY, "square", "neural", "neural baselines: cmix v21 and paq8px -8L / -8LT (CPU, with their online LSTM), NNCP, TRACE, Hybrid-LLM, llama-zip (line over 3 models), AlphaZip, LMIC, LLMZip, Adams et al., Yan et al. (line) (one H100; LMIC&rsquo;s unzip hollow: estimated), ts_zip, StateSMix, lstm-compress (CPU)"),
@@ -2290,7 +2290,7 @@ def fig_loghub():
     ok = all(v['ok'] for d in P.values() for v in d.values()) and all(v['ok'] for v in C.values())
     jobs = sorted({j for d in P.values() for v in d.values() for j in v["jobs"]}) + sorted({v["job"] for v in C.values()})
     return ('<figure id=fig-2d><figcaption>Fig. 2d. Loghub, never fine-tuned on: compression ratio against estimated zip time (left) and unzip time (right) per GB on one H100, '
-            f'for {"ilogs-gpu-v21, the final release (dark blue: short-window model, stars, joined over 2K-16K segments), with ilogs-gpu-v19.7&rsquo;s long-window model (diamonds, 8K-32K, dotted line to the short-window model)" if FIG1_FINAL else "ilogs-gpu-v19.7 (dark blue: short-window model, dots, joined over 2K-16K segments; long-window model, diamonds, 8K-32K, dotted line to the short-window model)"} '
+            f'for {"the final release (dark blue; its Loghub runs are ilogs-gpu-v21&rsquo;s, whose archives ilogs-gpu-v21.1 writes byte for byte: short-window model, stars, joined over 2K-16K segments; ilogs-gpu-v21-long-window, stars, 8K-32K, dotted line to the short-window model)" if FIG1_FINAL else "ilogs-gpu-v19.7 (dark blue: short-window model, dots, joined over 2K-16K segments; long-window model, diamonds, 8K-32K, dotted line to the short-window model)"} '
             f'and the classical compressors of <a href="#fig-1">Fig. 1</a> (light gray), the neural baselines cmix, paq8px -8L / -8LT, NNCP, TRACE, ts_zip, StateSMix, lstm-compress, Hybrid-LLM, llama-zip (a line over the three models of its README: Phi-3.1-mini-128k-instruct Q4_K_M at 32K context, Meta-Llama-3.1-8B Q4_K_M at 8K, Qwen3.5-35B-A3B-Base Q8_0 at 32K), AlphaZip, LMIC, LLMZip, Adams et al. and Yan et al. (a line over its three settings) (dark gray; set up as in <a href="#fig-1">Fig. 1</a>) and five log compressors on their official code (brown: Logzip with its lzma kernel, LogReducer, LogShrink, Denum, LogLite-BL; LogLite-BL, LogReducer and LogShrink (their decoder bugs fixed) restore every byte, Denum does not, since its decoder handles Apache only, and Logzip, which has no decompressor, is only in the zip panel); all ratios pooled over the 14 files, except llama-zip, AlphaZip and LLMZip, run on 2 files (Mac and HPC; llama-zip the first 256 KB and AlphaZip 64 KB of each, LLMZip whole files), and Hybrid-LLM, run on the first 128 KB of each file. Hybrid-LLM: every 8 KB block of these logs has a zstd-1 ratio above 3, so every block goes to zstd-19 and the LLM never runs (its time is zstd plus the model load). AlphaZip, llama-zip, LLMZip, Adams et al. and Yan et al. round-trip exactly; LMIC&rsquo;s unzip time is an estimate (hollow square) and its round trip was not checked. Every baseline uses its authors&rsquo; best settings that we could find for 1 MB inputs (data/benchmarks/results/baseline_audit.md): cmix with 28 processes, NNCP with its own lstm profile, ts_zip on full inputs with 64 single-thread processes, TRACE at batch 128 with 7 processes. {summ}.</figcaption>'
             '<div class=sub><b>Data:</b> the 14 systems of <a href="https://github.com/logpai/loghub">Loghub</a> 2.0 (' + systems + '), raw logs from the unofficial upload '
             '<a href="https://huggingface.co/datasets/bolu61/loghub_2">bolu61/loghub_2</a> (the first 8 MB of each, data/loghub/make_sets.py): t1_loghub, 384 KiB per system '
