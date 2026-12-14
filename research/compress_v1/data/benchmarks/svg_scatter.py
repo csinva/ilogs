@@ -98,7 +98,7 @@ def axis_range(pts, ystep, xfmt=None, xextra=0):
     return lo, hi, ylo, yhi
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False, rect=None, tight=False):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False, rect=None, tight=False, fs=11):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
@@ -117,7 +117,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         lo, hi = 0.0, max(p["x"] for p in pts) * 1.18
         X = lambda s: L + s / hi * (W - L - R)  # noqa: E731
     Y = lambda v: Tp + (1 - (v - ylo) / (yhi - ylo)) * (H - Tp - B)  # noqa: E731
-    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
+    k_ = fs / 11  # fs: the chart's font size (px); label widths, line heights and boxes scale with it (11: the old fixed size)
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:{fs}px system-ui,sans-serif">',
          ('' if bold_first else f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>')]
     xlabel, ylabel = xlabel[:1].upper() + xlabel[1:], ylabel[:1].upper() + ylabel[1:]  # axis labels: first word capitalized
     if isinstance(bold_first, str) and xlabel.startswith(bold_first):  # bold_first="Zip + unzip": bold that phrase
@@ -226,10 +227,11 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         bb = lambda c: (min(xy[i][0] for i in c), min(xy[i][1] for i in c), max(xy[i][0] for i in c), max(xy[i][1] for i in c))  # noqa: E731
         main = max(cl, key=len)
         x0, y0, x1, y1 = bb(main)
-        w = 6.1 * len(nt["text"]) + 6  # bold 11 px text (Lato), about 6.1 px a character
+        w = 6.1 * k_ * len(nt["text"]) + 6  # bold 11 px text (Lato), about 6.1 px a character
         lx = min(max((x0 + x1) / 2 - w / 2, L + 2), W - R - w - 2)
         ly = min(y1 + 30, H - B - 6) if nt.get("below") else max(y0 - 24, Tp + 12)  # below: under the cluster instead of above
-        box = (lx - 2, ly - 12, lx + w + 2, ly + 4)
+        lx, ly = lx + nt.get("dx", 0), ly + nt.get("dy", 0)  # dx / dy: a hand nudge off a marker (px)
+        box = (lx - 4, ly - 15 * k_, lx + w + 4, ly + 7 * k_)  # a margin all round, so no point label touches a group note
         labels.append(box)
         note_svg.append(f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{nt["color"]}" font-weight="700">{E(nt["text"])}</text>')
         for c in cl:
@@ -278,7 +280,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     def place_all(order):  # one greedy pass: each label in turn takes its first free spot
         for i in order:
             rows = text[i].split("\n")  # a label may break into lines at "\n"
-            w, h = 6.1 * max(len(r) for r in rows) + 6, 13 * (len(rows) - 1)
+            w, h = 6.1 * k_ * max(len(r) for r in rows) + 6, 13 * k_ * (len(rows) - 1)
             def nears(x, y):
                 asked = {"below": [(x - w / 2, y + 19)], "above": [(x - w / 2, y - 11 - h)], "right": [(x + 9, y + 4)]}.get(pts[i].get("lpos"), [])
                 return asked, asked + [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16)]
@@ -337,7 +339,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         def total():  # leader length, plus a penalty when a label sits nearer another series' marker than its own (it would read as theirs)
             t = 0
             for i, (lx, ly, w) in place.items():
-                box = (lx - 1, ly - 11, lx + w + 1, ly + 3 + 13 * text[i].count("\n"))
+                box = (lx - 1, ly - 11 * k_, lx + w + 1, ly + 3 * k_ + 13 * k_ * text[i].count("\n"))
                 e = leader(xy[i][0], xy[i][1], box)
                 t += math.hypot(e[0] - xy[i][0], e[1] - xy[i][1]) if e else 0
                 d = lambda k: math.hypot(max(box[0] - xy[k][0], 0, xy[k][0] - box[2]), max(box[1] - xy[k][1], 0, xy[k][1] - box[3]))  # noqa: E731
@@ -380,12 +382,13 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             o.append(dot)
             continue
         lx, ly, w = place[i]
+        lx += p.get("ldx", 0)  # ldx: a hand nudge of the placed label (px), e.g. toward its dot when the width estimate leaves a gap
         rows = text[i].split("\n")
-        ax, ay = min(max(x, lx), lx + w), min(max(y, ly - 10), ly + 2 + 13 * (len(rows) - 1))
+        ax, ay = min(max(x, lx), lx + w), min(max(y, ly - 10 * k_), ly + 2 + 13 * k_ * (len(rows) - 1))
         crowded = any(math.hypot(x - u, y - v) < 14 for k, (u, v) in enumerate(xy) if k != i)  # say which dot a label belongs to
         if not p.get("noleader") and (math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6)):  # noleader: no line to the dot
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
-        lab = "".join(f'<tspan x="{lx:.1f}" dy="{0 if k == 0 else 13}">{E(r)}</tspan>' for k, r in enumerate(rows)) if len(rows) > 1 else E(text[i])
+        lab = "".join(f'<tspan x="{lx:.1f}" dy="{0 if k == 0 else 13 * k_:.1f}">{E(r)}</tspan>' for k, r in enumerate(rows)) if len(rows) > 1 else E(text[i])
         lab = lab if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{lab}</tspan>'  # hl: the label acts as a legend entry (HOVER)
         bold = ' font-weight="700"' if p.get("tbold") else ""  # tbold: a bold label
         halo = ' stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"' if tight else ""  # tight: a white halo keeps a label over a line readable

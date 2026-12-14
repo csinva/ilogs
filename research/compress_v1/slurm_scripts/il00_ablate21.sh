@@ -18,7 +18,7 @@ for S in $SETS; do
     L="$L; $REF"
     for A in $ARMS; do
       K=${A%%:*}; C=48/128/mk; [ "$A" != "$K" ] && C=${A#*:}
-      E=""; case $K in noengine|basemodel-noengine) E=$NOENV;; nospec) E="GB_SPEC=0";; esac
+      E=""; case $K in noengine|basemodel-noengine) E=$NOENV;; nospec|nospec-*) E="GB_SPEC=0";; esac
       L="$L; env GB_VERSION=ilogs-gpu-v21.1-abl-$K GB_SEGMENT=$G GB_TAG=abl21-$K $E $PY data/benchmarks/gb_archive_bench.py $S $MB $C --no-base || echo ARM_FAILED $K"
     done
     L="$L; $REF"

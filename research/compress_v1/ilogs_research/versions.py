@@ -1398,6 +1398,16 @@ _ABL21 = {
 }
 _ABL21["basemodel-noengine"] = dict(_ABL21["basemodel"], coder=dict(_ABL21["basemodel"]["coder"], **_NOENG_C),
                                     archive=dict(_ABL21["basemodel"]["archive"], fields=(), m_far=10**9, m_near=10**9, nmix=None))
+# bisecting the failed "nospec" arm (2026-12-14, ilogs-reports): its unzip fails (gpu-range streams), while "noengine" (spec 0 with the
+# whole engine off) decodes; each arm below is "nospec" with one more engine part off, to find the part that breaks without drafts
+_NS = _ABL21["nospec"]
+_ABL21.update({
+    "nospec-nocopies": dict(_NS, coder=dict(_NS["coder"], dedup=0, dedup_near=0)),
+    "nospec-nohoist": dict(_NS, coder=dict(_NS["coder"], hoist=0, dedup_cols=False)),
+    "nospec-nopipe": dict(_NS, coder=dict(_NS["coder"], zip_stream=False, zip_up32=False)),
+    "nospec-nofields": dict(_NS, archive=dict(_NS["archive"], fields=())),
+    "nospec-noframe2": dict(_NS, coder=dict(_NS["coder"], frame2=False)),
+})
 for _k, _v in _ABL21.items():
     VERSIONS[f"ilogs-gpu-v21.1-abl-{_k}"] = _v
 

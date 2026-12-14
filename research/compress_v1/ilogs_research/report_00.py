@@ -3,6 +3,7 @@ reports/00_index.md, and the benchmark data."""
 import argparse
 import html
 import json
+import math
 import re
 from pathlib import Path
 import subprocess
@@ -349,6 +350,9 @@ def better(svg, left=46, top=26):
     return svg[:open_end] + wash + head + pill + sep + tail
 
 
+FS = 12.5  # the blog's desktop charts: font size (px); the phone charts keep 11 (user, 2026-12-14: "make font sizes bigger")
+
+
 def benchmark_charts(overview, ablations):
     from svg_scatter import darken, legend_icon, scatter
     from long_bench_table import CLASSIC_GRAY, NEURAL_GRAY, fmt, tick
@@ -367,7 +371,7 @@ def benchmark_charts(overview, ablations):
     unzip = [dict(p, x=p["unzip"]) for p in overview]
     zip_ = [dict(p, x=p["zip"]) for p in overview]
 
-    def panel(points, title, xlabel, width, height, *, zoom=False):
+    def panel(points, title, xlabel, width, height, *, zoom=False, nudge=None):
         points = [p for p in points if p.get("src", ("",))[0] not in ("gpu", "gptzip")]  # no ilogs-v0.5 and no unbatched gptzip in the blog's figures (user, 2026-12-13)
         points = [dict(p, **{k: "gptzip" for k in ("glabel", "label") if p.get(k) and "batched" in p[k]}) for p in points]  # batched gptzip is the only gptzip: plain name
         points = [dict(p, **{k: p[k].replace("ilogs-v1", "ilogs") for k in ("glabel", "label", "tip") if isinstance(p.get(k), str) and "ilogs-v1" in p[k]}) for p in points]  # "ilogs", no version (user, 2026-12-13)
@@ -375,7 +379,8 @@ def benchmark_charts(overview, ablations):
         points = [dict(p, marker="circle") if p.get("marker") == "star" and p.get("src", ("",))[0] in ("v197sgb", "v197lgb") else p for p in points]  # report 01 stars the final release; report 00 keeps circles  # llama-zip's line bottom to top, by ratio (no fold in any view)
         desktop = scatter(points, title, xlabel, "Compression ratio", tick, 0.5 if zoom else 2,
                           W=width, H=height, xfmt=fmt, left=58 if zoom else 46,
-                          notes=() if zoom else notes, bold_first=xlabel.split(" time")[0], tight=not zoom)
+                          notes=() if zoom else tuple(dict(n, **(nudge or {}).get(n["id"], {})) for n in notes),
+                          bold_first=xlabel.split(" time")[0], tight=not zoom, fs=FS)
         # A second viewBox keeps labels readable on phones without changing any plotted value.
         small = [dict(p, glabel="ilogs (vLLM)") if p.get("glabel") == "ilogs (early vLLM implementation)" else p
                  for p in points]
@@ -387,6 +392,8 @@ def benchmark_charts(overview, ablations):
             desktop = better(desktop)  # desktop only: the phone chart has no free corner
         return f'<div class="chart-desktop">{desktop}</div><div class="chart-mobile">{mobile}</div>'
 
+    LDX = {("classical", "paq8px -8"): 10, "yan": 20}  # Fig. 1: these labels sit left of their squares; closer to them (user, 2026-12-14)
+    total = [dict(p, ldx=LDX.get(p["src"], LDX.get(p["src"][0], 0))) for p in total]
     hero = panel(with_cards(total, "per GB"), "Compression ratio against zip + unzip time", "Zip + unzip time for 1 GB", 780, 270)
     zoom = panel(ablations, "Unzip detail for selected ilogs versions", "Unzip time for 1 GB (detail)", 760, 275, zoom=True)
     series = {p["key"]: p for p in ablations}
@@ -455,9 +462,10 @@ def benchmark_charts(overview, ablations):
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
+    NUDGE = {"zip": {"neural": dict(dx=70, dy=-5)}}  # the zip view: "Language model baselines" sat on a square (user, 2026-12-14)
     UNIT = {"maczip": "per GB on the Mac", "macunzip": "per GB on the Mac", "mb10": "for one 10 MB archive", "wiki": "per GB of Wikipedia",
             "logs": "per GB of agent logs", "loghub": "per GB of Loghub"}
-    panels = "".join(f'<div class="view view-{k}">{panel(with_cards(pts, UNIT.get(k, "per GB")), f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290)}</div>'
+    panels = "".join(f'<div class="view view-{k}">{panel(with_cards(pts, UNIT.get(k, "per GB")), f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290, nudge=NUDGE.get(k))}</div>'
                      for k, name, pts, xl in views)
     rules = "".join(f"figure:has(#fig3-{k}:checked) .vsub-{k} {{display:block}} "
                     f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#1864ab; color:#fff}} "
@@ -565,15 +573,29 @@ def abl21(knob, seg=8192):
     return out
 
 
-ABL21_KNOBS = (  # Table 1 under Fig. 3: knob, what is taken out (the final release, one change each, 8K; the groups are in Fig. 3)
-    ("nocopies", "Copies of long repeats"),
-    ("nohoist", "Hoisting of repeated lines"),
-    ("nmix", "N-gram mixture"),
-    ("nofields", "Side streams (timestamps, IDs)"),
-    ("w53b", "Last fine-tune"),
-    ("nospec", "Speculative unzip"),
-    ("nocpudraft", "CPU drafts"),
-    ("nopipe", "Pipelined zip"))
+ABL21_ROWS = (  # Table 1 (collapsed under Fig. 3): (group, change, source). source: an abl21 knob measured against ilogs-gpu-v21.1 at
+    # 8K, ("group", key) for a Fig. 3 group point, or ("note", text) for a change the final version cannot run without (the text gives
+    # the gain measured when it was added, from report 01)
+    ("Model", "Our model (Qwen3-0.6B-Base instead)", ("group", "model")),
+    ("Model", "Last fine-tune, on decontaminated data", "w53b"),
+    ("Model", "Pruning 28 to 13 layers, with distillation", ("note", "Not separable; when added: unzip about 2× faster")),
+    ("Model", "Sliding windows (53 to 1,024 tokens)", ("note", "Not separable; keeps each stream's cache the same size at any length")),
+    ("Model", "Split head windows", ("note", "Not separable; when added: unzip about 12% faster at the same ratio")),
+    ("Model", "Integer weights & activations", ("note", "Not separable; needed for bit-exact unzip on other machines")),
+    ("Model", "Token pairs", ("note", "Not separable; fewer model steps for the same text")),
+    ("Model", "Vocabulary trimmed via the archive header", ("note", "Token pairs require it; the output layer scores only the ids that occur")),
+    ("Engine", "The whole compression engine", ("group", "engine")),
+    ("Engine", "Copies of long repeats", "nocopies"),
+    ("Engine", "Hoisting of repeated lines", "nohoist"),
+    ("Engine", "N-gram mixture", "nmix"),
+    ("Engine", "Side streams (timestamps, IDs)", "nofields"),
+    ("Engine", "CPU drafts", "nocpudraft"),
+    ("Engine", "Speculative unzip", ("note", "The final engine does not unzip without it; when added: unzip about 1.5× faster")),
+    ("Engine", "Base64 side stream", ("note", "Fires on none of these sets; about 1% higher ratio on base64-heavy files")),
+    ("Engine", "LZMA fallback", ("note", "Fires on none of these sets; codes a frame with LZMA when that is smaller")),
+    ("Kernels", "Our kernels (vLLM instead)", ("group", "kernels")),
+    ("Kernels", "Pipelined zip", "nopipe"),
+    ("Kernels", "Coder on the GPU", ("note", "Not separable; when added: unzip about 20% faster")))
 
 
 def ablation_chart21(overview):
@@ -592,52 +614,86 @@ def ablation_chart21(overview):
     o8 = next(p for p in ours if p["src"][1].endswith(" 8K"))
     v05 = next(p for p in overview if p["src"][0] == "gpu" and p["src"][1].startswith("8,192"))
     ab = F["basemodel-noengine"]["mix"]
-    meas = {"model": F["basemodel"]["mix"], "engine": F["noengine"]["mix"],
+    meas = {"model": abl21_gb("basemodel", F["basemodel"]["mix"]), "engine": F["noengine"]["mix"],
             "kernels": (1.0, v05["zip"] / (o8["zip"] * ab[1]), v05["unzip"] / (o8["unzip"] * ab[2]))}
     pts, factors = [], {}
     for grp, kind in ((ours, "main model"), (longw, "long-window model")):
         for p in grp:
             pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs (ours)" if grp is ours else None, label=None, marker="circle",
-                            mr=6, noleader=True, lsolid=True, gwidth=2.6,
+                            mr=6 if p is o8 else 0, noleader=True,  # only the 8K point the ablations start from keeps its marker lsolid=True, gwidth=2.6,
                             tip=f'ilogs (ours), {kind}, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
                                 f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
-    for key, name, what, kinds, color, _ in GROUPS:
+    for key, name, what, kinds, _, _ in GROUPS:
         fr, fz, fu = meas[key]
+        color, name = "#4dabf7", name.replace("language model", "LM")  # one lighter blue for every ablation (user, 2026-12-14)
         factors[key] = (100 * (1 / fr - 1), fz, fu, True)
         r, z, u = o8["y"] * fr, o8["zip"] * fz, o8["unzip"] * fu
-        pts.append(dict(label=None, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, marker="circle", mr=6, key=key,
-                        group=(key,), glabel=name, gany=True, lpos="right", noleader=True, tbold=False, src=(key, "8K"),
+        pts.append(dict(label=None, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor="#1c7ed6", gcolor="#1c7ed6", marker="circle", mr=6, key=key,
+                        group=(key,), glabel=name, gany=True, lpos="left" if key == "model" else "right", noleader=True, tbold=False, src=(key, "8K"),
                         tip=f'Measured, {what}, 8K segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                             f'zip + unzip {duration(z + u)} per GB'))
+    pq = next(p for p in overview if p["src"] == ("classical", "paq8px -8"))  # the strongest classical compressor, for scale
+    pts.append(dict({k: v for k, v in pq.items() if k not in ("group", "glabel", "gany")}, x=pq["zip"] + pq["unzip"], label="paq8px -8",
+                    lpos="left", noleader=True, tbold=False, tip=f'paq8px -8 (classical, no language model) · ratio {pq["y"]:.1f}× · zip + unzip {duration(pq["zip"] + pq["unzip"])} per GB'))
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]
-    chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
-                    bold_first="Zip + unzip")
+    chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=50,
+                    bold_first="Zip + unzip", fs=FS)
     rows = []  # the table: (what is off, ratio %, zip x, unzip x, zip + unzip at 8K in min, its change %)
     J0 = (o8["zip"] + o8["unzip"]) / 60
-    for knob, what in ABL21_KNOBS:
-        f = abl21(knob)
-        if not f:
+    for grp, what, src in ABL21_ROWS:
+        if isinstance(src, tuple) and src[0] == "note":
+            rows.append((grp, what, None, src[1]))
             continue
-        fr, fz, fu = f["mix"]
-        if knob == "nospec":  # measured on the mixture-free build: over the "nmix" arm, which differs only in speculation
-            g = abl21("nmix")
-            if not g:
+        if isinstance(src, tuple):  # a Fig. 3 group: its measured factors (kernels: times only, per-dataset ratios not split)
+            fr, fz, fu = meas[src[1]]
+            f = {"model": F["basemodel"], "engine": F["noengine"]}.get(src[1])
+            e, pl = (f["enwik8"][0], f["pairlogs"][0]) if f else (None, None)
+        else:
+            f = abl21(src)
+            if not f:
                 continue
-            fr, fz, fu = fr / g["mix"][0], fz / g["mix"][1], fu / g["mix"][2]
+            (fr, fz, fu), e, pl = f["mix"], f["enwik8"][0], f["pairlogs"][0]
         J = (o8["zip"] * fz + o8["unzip"] * fu) / 60
-        rows.append((what, 100 * (fr - 1), fz, fu, J, 100 * (J / J0 - 1), f["enwik8"][0], f["pairlogs"][0]))
+        rows.append((grp, what, (100 * (fr - 1), fz, fu, J, e, pl), None))
     return f'<div class="benchmark-hero">{chart}</div>', factors, (rows, J0, F)
 
 
+def abl21_gb(knob, mix, seg=8192):
+    """(ratio, zip x, unzip x) of an abl21 arm on the per-GB footing of ilogs' own points: the arm's 1 GB estimate (gb_estimate, from
+    its 64 MB run, which needs every slot busy for a third of the run) over ilogs-gpu-v21.1's published per-GB seconds per set
+    (prn_gb_table_v21_1.json), weighted 1/4 enwik8, 3/4 PairLogs. Only the base model keeps its (116) slots busy at 64 MB; ilogs
+    (3,141 slots) never does there, so for other arms this returns `mix` (the same-job 64 MB factors) unchanged."""
+    import long_bench_table as bench
+    v = next(r for r in json.load(open(bench.V21FINAL))["rows"] if r["model"] == "v21.1" and r["segment"] == seg)["parts"]
+    f = {}
+    for line in open("data/benchmarks/results/v15_gb/bench.jsonl"):
+        if f"[abl21-{knob}]" in line:
+            r = json.loads(line)
+            if r["segment"] == seg and r["set"].startswith("rate_") and (e := bench.gb_estimate(r)):
+                f[r["set"][5:]] = (e[0] / v[r["set"][5:]][1], e[1] / v[r["set"][5:]][2])
+    if set(f) != {"enwik8", "pairlogs"}:
+        return mix
+    g = lambda k: math.exp(0.25 * math.log(f["enwik8"][k]) + 0.75 * math.log(f["pairlogs"][k]))  # noqa: E731
+    return mix[0], g(0), g(1)
+
+
 def ablation_table21(caption, rows, J0):
-    """The ablation table under Fig. 3 (one row per knob of ABL21_KNOBS that ran)."""
-    pc = lambda x: "0%" if abs(x) < 0.05 else f"{x:+.1f}%"  # noqa: E731 no "-0.0%"
-    tr = "".join(f'<tr><td>{E(w)}</td><td>{pc(r)}</td><td>{pc(e)}</td><td>{pc(p)}</td><td>{z:.2f}×</td><td>{u:.2f}×</td>'
-                 f'<td>{j:.1f}</td></tr>' for w, r, z, u, j, dj, e, p in
-                 ((w, r, z, u, j, dj, 100 * (e - 1), 100 * (p - 1)) for w, r, z, u, j, dj, e, p in rows))
-    return (f'<table id="tab-ablate" class="abl"><caption>{caption}</caption><thead><tr><th>Taken out</th><th>Ratio</th>'
+    """Table 1 under Fig. 3: one row per change of ABL21_ROWS, tagged by group; measured rows show the change against ilogs at 8K."""
+    pc = lambda x: "n/a" if x is None else "0%" if abs(x) < 0.05 else f"{x:+.1f}%"  # noqa: E731 no "-0.0%"
+    tr, last = [], None
+    for grp, what, m, note in rows:
+        g = f'<td class="grp">{grp}</td>' if grp != last else "<td></td>"
+        cls = ' class="gstart"' if grp != last and last else ""
+        last = grp
+        if m is None:
+            tr.append(f'<tr{cls}>{g}<td>{E(what)}</td><td class="note" colspan=6>{E(note)}</td></tr>')
+            continue
+        r, z, u, j, e, pl = m
+        tr.append(f'<tr{cls}>{g}<td>{E(what)}</td><td>{pc(None if e is None else r)}</td><td>{pc(None if e is None else 100 * (e - 1))}</td>'
+                  f'<td>{pc(None if pl is None else 100 * (pl - 1))}</td><td>{z:.2f}×</td><td>{u:.2f}×</td><td>{j:.1f}</td></tr>')
+    return (f'<table id="tab-ablate" class="abl"><caption>{caption}</caption><thead><tr><th>Group</th><th>Taken out</th><th>Ratio</th>'
             f'<th>Wikipedia</th><th>Agent logs</th><th>Zip</th><th>Unzip</th><th>Min for 1 GB</th></tr></thead>'
-            f'<tbody><tr class="ref"><td>Nothing (ilogs)</td><td colspan=5></td><td>{J0:.1f}</td></tr>{tr}</tbody></table>')
+            f'<tbody><tr class="ref"><td></td><td>Nothing (ilogs)</td><td colspan=5></td><td>{J0:.1f}</td></tr>{"".join(tr)}</tbody></table>')
 
 
 LOGHUB_PTS = []  # Fig. 2's Loghub view points, kept for the text
@@ -703,8 +759,8 @@ def ablation_chart(overview):
                             f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     # ilogs-v0.5 is not drawn in the blog's figures (user, 2026-12-13); its runs still set the kernel factor above
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # Fig. 1's dotted join only within ilogs-v1
-    chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
-                    bold_first="Zip + unzip")
+    chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=50,
+                    bold_first="Zip + unzip", fs=FS)
     return f'<div class="benchmark-hero">{chart}</div>', factors
 
 
@@ -947,6 +1003,7 @@ def number_blocks(text):
     text = "\n".join(out)
     for ident, (w, n) in label.items():
         text = re.sub(r"\[(?:Figs?\.|Tables?)\s*[A-Z]?\d+\]\(#" + re.escape(ident) + r"\)", f"[{w} {n}](#{ident})", text)
+        text = re.sub(r"\b(Figs?\.|Tables?)(\s+)\[[A-Z]?\d+\]\(#" + re.escape(ident) + r"\)", lambda m: f"{m[1]}{m[2]}[{n}](#{ident})", text)  # Fig. [1](#id): only the number is linked
     return text
 
 
@@ -1065,10 +1122,13 @@ def side_contents(body):
 
 SIDE_TOC_CSS = """
 table.abl {margin:1rem auto; font-size:.82rem; width:auto}
-table.abl caption {caption-side:bottom; text-align:left; font-size:.85rem; padding-top:.5rem; color:var(--text-2)}
+table.abl caption {caption-side:top; text-align:left; font-size:.85rem; padding-bottom:.5rem; color:var(--text-2)}
 table.abl th, table.abl td {padding:.25rem .6rem; text-align:right; white-space:nowrap}
-table.abl th:first-child, table.abl td:first-child {text-align:left}
+table.abl th:first-child, table.abl td:first-child, table.abl th:nth-child(2), table.abl td:nth-child(2) {text-align:left}
 table.abl tr.ref td {color:var(--text-2); font-style:italic}
+table.abl td.note {text-align:left; color:var(--text-2); white-space:normal}
+table.abl td.grp {font-weight:600}
+table.abl tr.gstart td {border-top:1px solid var(--border, #ddd)}
 .side-toc {position:fixed; top:5.5rem; width:205px; max-height:calc(100vh - 7rem); overflow-y:auto; display:none;
   font-size:.82rem; line-height:1.35; z-index:5}
 html.toc-side .side-toc {display:block}
