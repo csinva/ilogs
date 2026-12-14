@@ -981,6 +981,7 @@ def values(series=None, segment_k=8):
     if _m and _l:
         nums.update(cal_zip_meas=_m["zip_min"], cal_zip_est=_m["est_zip_min"], cal_unzip_meas=_m["unzip_min"], cal_unzip_est=_m["est_unzip_min"],
                     cal_long_zip_meas=_l["zip_min"], cal_long_zip_est=_l["est_zip_min"], cal_long_unzip_meas=_l["unzip_min"] / 60, cal_long_unzip_est=_l["est_unzip_min"] / 60)
+    nums["bib_author"] = "{{Voyage AI team}}"  # BibTeX author kept as one name (user, 2026-12-14); written via a placeholder since {{ }} is template syntax
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
                     for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress", "hybridllm",
                                                          "llamazip", "alphazip", "lmic", "llmzip", "adams")

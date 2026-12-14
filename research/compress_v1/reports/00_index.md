@@ -279,7 +279,7 @@ Please cite ilogs if you use it in an academic work :)
 	singh2026ilogs,
 	title        = {ilogs: A package for interpreting enormous AI logs},
 	year         = {2026},
-	author       = {Singh, Chandan and Verma, Sahil},
+	author       = {{bib_author}},
 	organization = {Voyage AI},
 	url          = {https://github.com/voyage-ai/ilogs},
 }

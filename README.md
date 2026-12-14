@@ -56,14 +56,13 @@ ilogs.compress_file("app.log")              # any size, streamed
 The [docs](https://voyage-ai.github.io/ilogs/docs/) cover every option, the Python API, memory use, offline installs and
 troubleshooting.
 
-## Research side projects
+## Research mini projects
 
-- **Compression** ([`research/compress_v1/`](https://github.com/voyage-ai/ilogs/tree/main/research/compress_v1/)): the finetuning, benchmarks and reports behind ilogs
+- **Further compression speedups** ([`research/compress_v1/`](https://github.com/voyage-ai/ilogs/tree/main/research/compress_v1/)): the finetuning, benchmarks and reports behind ilogs
   (see the [blog post](https://voyage-ai.github.io/ilogs/research/compress_v1/)).
 - **Congruent decoding** ([`research/congruent_decoding/`](https://github.com/voyage-ai/ilogs/tree/main/research/congruent_decoding)): steering an agent's
   generation so its logs come out cheaper to compress.
-- **Hutter Prize** ([`research/hutter_prize/`](https://github.com/voyage-ai/ilogs/tree/main/research/hutter_prize/)): a reproduction of the record fx2-cmix-T on one
-  H100, with faster training and looped transformers.
+- **Hutter Prize** ([`research/hutter_prize/`](https://github.com/voyage-ai/ilogs/tree/main/research/hutter_prize/)): ongoing attempt to improve the current best solutions on the hutter prize.
 
 <a id="steps-2-3"></a>
 
@@ -80,7 +79,7 @@ Please cite ilogs if you use it in an academic work :)
 	singh2026ilogs,
 	title        = {ilogs: A package for interpreting enormous AI logs},
 	year         = {2026},
-	author       = {Singh, Chandan and Verma, Sahil},
+	author       = {{Voyage AI team}},
 	organization = {Voyage AI},
 	url          = {https://github.com/voyage-ai/ilogs},
 }
