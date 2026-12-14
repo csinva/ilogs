@@ -64,11 +64,16 @@ FORMAT = 3  # written; READ_FORMATS are read
 READ_FORMATS = (2, 3)
 # coder ids of format 3 (append-only: an id is never reused or renumbered)
 CODER_IDS = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
-             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21"}
+             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21", 9: "ilogs-gpu-v21-long-window"}
 NO_CODER, NAMED = 0, 255
 SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
 OLD_SUFFIXES = (".ilg",)
 DEFAULT_CODER = "ilogs-gpu-v21"
+# released weights on the Hugging Face Hub: coder -> (repo, revision, sha256 of the integer weights). The repo holds the flat
+# layout of `python -m ilogs.bundle --hf`; revision None (before the upload) means the coder is not downloadable yet
+HUB = {"ilogs-gpu-v21": ("imodels/ilogs-v21", None, "eed7f465bab11ea8bc4ea005ce86589458ed7f547754e710f8166f318a5673ff"),
+       "ilogs-gpu-v21-long-window": ("imodels/ilogs-v21-long-window", None,
+                                     "c4fe32c50b8f37def42144fb23f3f5e01c49c2ecccc829112be329c0169ea60e")}
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PUA = 0.05  # a frame with more non-UTF-8 bytes than this fraction goes to xz (binaries, legacy CJK encodings, UTF-16)
@@ -87,7 +92,10 @@ TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", nu
 SELFTEST = {
     "ilogs-gpu-v21": ("61dcfb0f60acfc57", ("1b70b54a67842367", "87cece7cf34326fe", "f4b9ed14b6d4c2df",  # probe decides
                                        "9e8671a603bc6832", "4623820b9e1344e6", "d61c22c9b96d5f14",  # mixture forced
-                                       "cfe9064d2572006d+xz")),  # _selftest_xz_text: the model archive, and LZMA2 wins
+                                       "db50820bc9bd15fa+xz")),  # _selftest_xz_text: the model archive, and LZMA2 wins
+    "ilogs-gpu-v21-long-window": ("1cb7ddb5648d420b", ("ea66d0ad31c98243", "974d5d128f3d8aff", "8ad299328ef46028",
+                                                   "57e6950d14a00782", "c2a4ed9c4b88ce88", "bb60773493effb63",
+                                                   "80d81940f1c5353c")),  # xz text: the engine copies the repeats, model wins
     "ilogs-gpu-v20.3": ("e14407681ee0c5b8", ("845b6e212061bcf8", "81c456b773ce17f3", "4b850c23c0636e7d",  # probe: mixture off
                                          "f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # forced = v20.2
     "ilogs-gpu-v20.2": ("b3546ae8a853aff4", ("f9ffc32a8fc03755", "d3636b4918e37def", "718dcf887c15d217")),  # = v20.1 bytes
@@ -181,8 +189,56 @@ def _paths(name):
     for m, i, p in found + [(model, imodel, None), (bm, bi, b / "pairs")]:
         if (m / "config.json").exists() and (m / "tokenizer.json").exists() and i.exists():
             return m, i, p
+    if name in HUB and HUB[name][1] is not None:
+        return _from_hub(name, model, imodel, b)
     raise FileNotFoundError(f"weights of {name} not found: expected a model bundle at {b} (set ILOGS_HOME, or write one "
                             f"with `python -m ilogs.bundle {name} DEST` on a machine that has the weights)")
+
+
+FLAT = ("model.safetensors", "config.json", "tokenizer.json", "tokenizer_config.json")  # the Hub repo's files (plus pairs/)
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 24), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def _from_hub(name, model, imodel, b):
+    """download (once; the Hub cache) the pinned revision of a released coder, check its weights, and link it into bundle b
+    under the original directory names, which are part of the archive fingerprint (so archives are byte-identical)"""
+    try:
+        from huggingface_hub import snapshot_download
+        repo, rev, sha = HUB[name]
+        snap = Path(snapshot_download(repo, revision=rev))
+    except Exception as e:  # noqa: BLE001  (offline, no access, ...)
+        raise FileNotFoundError(f"weights of {name} not found locally and the download from huggingface.co/{repo} failed "
+                                f"({type(e).__name__}: {e})") from None
+    return _link_flat(snap, sha, model.name, imodel, b)
+
+
+def _link_flat(snap, sha, model_name, imodel, b):
+    """(model dir, int file, pairs dir or None) of bundle b made of symlinks to the flat directory snap; the weights are
+    checked against sha once per file (size and mtime remembered)"""
+    w = snap / "model.safetensors"
+    st = w.stat()
+    key = f"{w.resolve()}|{st.st_size}|{st.st_mtime_ns}"
+    if _cache("weights.json").get(key) != sha:
+        if _sha256(w) != sha:
+            raise RuntimeError(f"ilogs: {w} does not have the expected sha256 {sha} (a damaged download? delete it and retry)")
+        _cache("weights.json", {key: sha})
+    m, i = b / model_name, b / imodel.parent.name / imodel.name
+    m.mkdir(parents=True, exist_ok=True)
+    i.parent.mkdir(parents=True, exist_ok=True)
+    for src, dst in [(snap / f, m / f) for f in FLAT[1:]] + [(w, i)] + ([(snap / "pairs", b / "pairs")] if (snap / "pairs").exists() else []):
+        if dst.is_symlink() or dst.exists():
+            if dst.resolve() == src.resolve():
+                continue
+            dst.unlink()
+        dst.symlink_to(src.resolve())
+    return m, i, (b / "pairs") if (b / "pairs").exists() else None
 
 
 def _ids(name):
@@ -241,9 +297,9 @@ def _selftest_text():
 
 
 def _selftest_xz_text():
-    """a fixed 97 KB input on which LZMA2 beats the model (a 32 KB block of pseudorandom printable ASCII, written 3 times;
-    on ilogs-gpu-v21 LZMA2 27,226 bytes vs the model's 27,746): coders with the xz pick must choose LZMA2 for it"""
-    raw = b"".join(hashlib.sha256(f"p:{i}".encode()).digest() for i in range(1000))
+    """a fixed 193 KB input for the xz pick: a 64 KB block of pseudorandom printable ASCII written 3 times. LZMA2 beats
+    ilogs-gpu-v21 on it (its entry ends in "+xz"); the long-window engine copies the repeats and keeps the model frame"""
+    raw = b"".join(hashlib.sha256(f"p:{i}".encode()).digest() for i in range(2000))
     blk = "".join(chr(33 + b % 94) for b in raw)
     return "\n".join([blk[j:j + 80] for j in range(0, len(blk), 80)] * 3) + "\n"
 

@@ -12,6 +12,7 @@ license = "Apache-2.0"
 dependencies = [
     "numba>=0.60",
     "numpy>=2",
+    "huggingface_hub>=0.30",
     "safetensors>=0.4",
     "torch>=2.5",
     "transformers>=4.51",

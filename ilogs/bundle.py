@@ -1,9 +1,12 @@
 """Write a coder version's model bundle, the files ilogs.api needs on machines without the original paths.
 
-    python -m ilogs.bundle ilogs-gpu-v19.9 DEST     # then ILOGS_HOME=DEST
+    python -m ilogs.bundle ilogs-gpu-v19.9 DEST       # then ILOGS_HOME=DEST
+    python -m ilogs.bundle --hf ilogs-gpu-v21 DEST    # the flat layout of the version's Hugging Face Hub repo
 
 Copies the tokenizer and config files (not the float weights), the integer model file and the token-pair dictionary,
-keeping the directory names: they are part of the archive fingerprint, so archives come out byte-identical.
+keeping the directory names: they are part of the archive fingerprint, so archives come out byte-identical. The --hf layout
+is flat (model.safetensors, config.json, tokenizer.json, tokenizer_config.json, pairs/<dict>/pairs.npy, ilogs.json); the
+API links a downloaded copy back under the original names (api._link_flat).
 """
 import json
 import shutil
@@ -33,7 +36,35 @@ def write(version, dest):
     return root
 
 
+def write_hf(version, dest):
+    """the flat Hub layout of a released version (api.HUB): the files the API needs, plus ilogs.json describing them"""
+    from . import __version__, api
+    v = VERSIONS[version]
+    model, imodel = Path(v["model"]), Path(v["coder"]["int_model"])
+    root = Path(dest)
+    root.mkdir(parents=True, exist_ok=True)
+    for f in api.FLAT[1:]:
+        shutil.copy2(model / f, root / f)
+    shutil.copy2(imodel, root / "model.safetensors")
+    meta = json.loads(safe_open(str(imodel), "pt").metadata()["ilogs"])
+    pd = (meta.get("pairs") or {}).get("dict_path")
+    if pd:
+        (root / "pairs" / Path(pd).name).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(pd) / "pairs.npy", root / "pairs" / Path(pd).name / "pairs.npy")
+    sha = api._sha256(root / "model.safetensors")
+    if version in api.HUB and api.HUB[version][2] != sha:
+        raise SystemExit(f"{imodel} has sha256 {sha}, not the {api.HUB[version][2]} that api.HUB pins")
+    info = dict(coder=version, ilogs=f">={__version__}", weights_sha256=sha, identity=api._identity(version),
+                coder_id={n: k for k, n in api.CODER_IDS.items()}.get(version), layers=meta.get("layers"),
+                format=meta.get("format"), selftest=list(api.SELFTEST.get(version, (None, []))[1]))
+    (root / "ilogs.json").write_text(json.dumps(info, indent=1) + "\n")
+    return root
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: python -m ilogs.bundle VERSION DEST")
-    print(write(sys.argv[1], sys.argv[2]))
+    args = sys.argv[1:]
+    hf = args[:1] == ["--hf"]
+    args = args[1:] if hf else args
+    if len(args) != 2:
+        sys.exit("usage: python -m ilogs.bundle [--hf] VERSION DEST")
+    print((write_hf if hf else write)(*args))

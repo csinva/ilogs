@@ -3,6 +3,7 @@ The model coder is replaced by an identity fake, so these tests need no GPU or w
 coder is the integration test at the end (skipped without CUDA and the default coder's weights)."""
 import io
 import os
+from pathlib import Path
 
 import pytest
 
@@ -306,9 +307,7 @@ def test_selftest_entries():
     """each stored self-test entry still matches its version (else a redefined version silently loses its check)"""
     for name, (ident, shas) in api.SELFTEST.items():
         assert len(ident) == 16 and all(len(h.removesuffix("+xz")) == 16 for h in shas), name
-        xz = [h for h in shas if h.endswith("+xz")]  # the xz pick's entry: exactly one, last, for coders with the xz pick
-        from ilogs.versions import VERSIONS
-        assert xz == ([shas[-1]] if VERSIONS[name].get("archive", {}).get("xz_pick") else []), name
+        assert all(not h.endswith("+xz") for h in shas[:-1]), name  # the xz pick's entry, when there is one, is the last
         try:
             api._paths(name)
         except FileNotFoundError:
@@ -417,3 +416,30 @@ def test_gpu_roundtrip():
     data = "".join(f'{{"step": {i}, "tool": "bash", "cmd": "ls -la /tmp/{i % 7}"}}\n' for i in range(3000)).encode()
     blob = ilogs.compress(data)
     assert ilogs.decompress(blob) == data and ilogs.info(blob)["modes"] == ["model"] and len(blob) < len(data) / 5
+
+
+def test_hub_layout_links_back(tmp_path, monkeypatch):
+    """a flat Hub download is linked under the original directory names (part of the archive fingerprint); bad weights fail"""
+    import hashlib
+    monkeypatch.setenv("ILOGS_HOME", str(tmp_path / "home"))
+    snap = tmp_path / "snap"
+    (snap / "pairs" / "p1").mkdir(parents=True)
+    for f in api.FLAT:
+        (snap / f).write_bytes(f.encode())
+    (snap / "pairs" / "p1" / "pairs.npy").write_bytes(b"p")
+    sha = hashlib.sha256(b"model.safetensors").hexdigest()
+    imodel = Path("/x/ilogs-int-v3-abc/model.safetensors")
+    b = api._home() / imodel.parent.name
+    m, i, p = api._link_flat(snap, sha, "merged", imodel, b)
+    assert m.name == "merged" and i.parent.name == "ilogs-int-v3-abc" and (m / "tokenizer.json").read_bytes() == b"tokenizer.json"
+    assert i.read_bytes() == b"model.safetensors" and (p / "p1" / "pairs.npy").read_bytes() == b"p"
+    assert api._link_flat(snap, sha, "merged", imodel, b) == (m, i, p)  # idempotent
+    with pytest.raises(RuntimeError, match="sha256"):
+        api._link_flat(snap, "0" * 64, "merged", imodel, tmp_path / "other")
+
+
+def test_hub_pins():
+    """released coders pin a repo and weights sha256; a pinned revision is a full commit id"""
+    for name, (repo, rev, sha) in api.HUB.items():
+        assert name in api.CODER_IDS.values() and repo.startswith("imodels/") and len(sha) == 64
+        assert rev is None or len(rev) == 40
