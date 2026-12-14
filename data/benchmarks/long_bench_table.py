@@ -993,6 +993,7 @@ MAC_SET = {"rate_enwik8_64": "enwik8", "rate_pairlogs_64": "pairlogs"}  # the 64
 # same archives, so any of their Mac decodes is v19.7's unzip; zip: v19.7's own engine and prep only.
 MAC_UNZIP_V = re.compile(r"ilogs-gpu-v19\.[567]a?\b")
 MAC_ZIP_V = re.compile(r"ilogs-gpu-v19\.7\b")
+MAC_FINAL_V = re.compile(r"ilogs-gpu-v21(-long-window)?$")  # the final release's Mac rows (ilogs-mac: versions ilogs-gpu-v21 / ilogs-gpu-v21-long-window)
 MAC_MODEL = {"v197sgb": "s", "v197lgb": "l"}
 
 
@@ -1009,8 +1010,9 @@ def mac_ilogs_rates():
                 if p not in d or newest or r[hkey] < d[p][0]:
                     d[p] = (r[hkey], r.get("version_key") or r["version"])
         return out
-    return (best(json.load(open(MACU))["runs"] if MACU.exists() else [], MAC_UNZIP_V, "hours_per_gb", "exact", newest=True),
-            best(json.load(open(MACZ))["rows"] if MACZ.exists() else [], MAC_ZIP_V, "zip_h_per_gb_mac", "zip_identical"))
+    uv, zv = (MAC_FINAL_V, MAC_FINAL_V) if FIG1_FINAL else (MAC_UNZIP_V, MAC_ZIP_V)  # the final release: only its own Mac rows (none yet: no Mac ilogs line)
+    return (best(json.load(open(MACU))["runs"] if MACU.exists() else [], uv, "hours_per_gb", "exact", newest=True),
+            best(json.load(open(MACZ))["rows"] if MACZ.exists() else [], zv, "zip_h_per_gb_mac", "zip_identical"))
 
 
 def mac_tufazip():
@@ -1128,9 +1130,8 @@ def fig1_mac(pts):
             mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip, glabel=FIG1_GLABEL_MAC["gpu"], gany=True, lpos="below", noleader=True))  # label at a free point of the curve, below it; no leader line
             v05_own.append(own)
         elif kind in MAC_MODEL:
-            if FIG1_FINAL:  # the Mac rows are v19.7's runs: no Mac ilogs line until the final release has its own (MAC_MODEL's files)
-                continue
-            mdl, sg = MAC_MODEL[kind], int(re.findall(r"(\d+)K$", lab)[0]) * 1024
+            sl = lab.split()[-1]  # "8K", or "512" (the final release's shortest segment)
+            mdl, sg = MAC_MODEL[kind], int(sl[:-1]) * 1024 if sl.endswith("K") else int(sl)
             want[(mdl, sg)] = lab
             tm, rows = {}, []
             for k, D in (("zip", zp), ("unzip", unz)):
@@ -1185,7 +1186,7 @@ def fig1_mac(pts):
            'same model and segment length (same bytes).'
            + (" Other baselines on the Mac: their authors&rsquo; code, " + (CPU_MAC := "CPU tools as 6 single-thread processes at once on the 6 performance cores, times per GB divided by 6") + "; "
               + ", ".join(sorted({k[1] if k[0] == "classical" else NAME.get(k[0], k[0]) for k in mac_base})) + (" (hollow: only the decode path restores the input on MPS)" if mac_dp else "") + "." if mac_base else "")
-           + (" The final release&rsquo;s Mac runs are pending (the ilogs line here is left out until then)." if FIG1_FINAL else "")
+           + (" The final release&rsquo;s Mac runs are pending (the ilogs line here is left out until then)." if FIG1_FINAL and not any(mac_ilogs_rates()) else "")
            + (" Not runnable on macOS: " + " ".join(v["reason"] for v in mac_cant.values()) if mac_cant else "")
            + (f' Pending: {"; ".join(pend)}.' if pend else ""))
     return mpts, cap
