@@ -129,7 +129,7 @@ def ablation_points(bench, releases, current, version):
         points.append(dict(label=None, x=unzip_s, y=ratio, color=color, marker="star", key=kind, group=(kind,),
                            gord=-int(segment.rstrip("K")), glabel=None, gcolor=color, gwidth=3 if kind == current else 0,
                            gdash=kind != current, series_name=name,
-                           tip=f"{name}, {segment} segments · ratio {ratio:.1f}× · zip {duration(zip_s)} · "
+                           tip=f"{name}, {segment} segments · ratio {ratio:.1f}x · zip {duration(zip_s)} · "
                                f"unzip {duration(unzip_s)} · total {duration(zip_s + unzip_s)} per GB"))
     return points
 
@@ -168,7 +168,7 @@ def ten_mb(overview):
         else:
             d = {part: (v[0], v[1] / 100, v[2] / 100) for part, v in p["parts"].items()}
         r, z, u = bench.wmean(d)
-        out.append(dict(p, x=z + u, y=r, zip=z, unzip=u, tip=f'{p["tip"].split(":")[0]} · one 10 MB archive · ratio {r:.1f}× · zip {duration(z)} · '
+        out.append(dict(p, x=z + u, y=r, zip=z, unzip=u, tip=f'{p["tip"].split(":")[0]} · one 10 MB archive · ratio {r:.1f}x · zip {duration(z)} · '
                                             f'unzip {duration(u)} · total {duration(z + u)}'))
     return out
 
@@ -302,7 +302,7 @@ def with_cards(points, unit):
         setting = "" if setting in (name, CARDS[k][0].split()[0]) or k in ("tufazip", "cmix", "nncp") else setting + " · "
         z, u = p.get("zip"), p.get("unzip")
         times = "".join(f" · {n} {fmt(v)}" for n, v in (("zip", z), ("unzip", u)) if v)  # a side still to come (Mac 16K unzip) is left out
-        out.append(dict(p, card=k, cardnum=f"{setting}ratio {p['y']:.1f}×{times} {unit}".replace("×  ", "× ")))
+        out.append(dict(p, card=k, cardnum=f"{setting}ratio {p['y']:.1f}x{times} {unit}".replace("x  ", "x ")))
     return out
 
 
@@ -409,7 +409,7 @@ def benchmark_charts(overview, ablations):
     mac = [p for p in bench.fig1_mac(overview)[0]]
     def per_part(part):
         return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0], zip=p["parts"][part][1], unzip=p["parts"][part][2],
-                     tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
+                     tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}x · zip + unzip '
                          f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
     def loghub():  # Loghub (about 10 of 14 systems unseen; HDFS, OpenSSH, Linux, Apache partly in hcompany_cu, finetune leak_audit_full.json): ilogs-v1 and the classical compressors, the only ones run there
         P, C = bench.loghub_points(), bench.loghub_classical()
@@ -426,7 +426,7 @@ def benchmark_charts(overview, ablations):
                 continue
             if v:
                 out.append(dict(p, y=v["ratio"], zip=v["zip"], unzip=v["unzip"], x=v["zip"] + v["unzip"], parts=None,
-                                tip=f'{name}, Loghub · ratio {v["ratio"]:.1f}× · zip {duration(v["zip"])} · unzip {duration(v["unzip"])} · '
+                                tip=f'{name}, Loghub · ratio {v["ratio"]:.1f}x · zip {duration(v["zip"])} · unzip {duration(v["unzip"])} · '
                                     f'zip + unzip {duration(v["zip"] + v["unzip"])} per GB'))
         for kind, fn, *sub in MORE_LOGHUB:  # other baselines: their Fig. 1 point's style, Loghub's pooled ratio and per-GB times
             f = ROOT / "data/benchmarks/results" / kind / f"{fn}.json"  # (sub: which of the kind's Fig. 1 points, by its name)
@@ -439,7 +439,7 @@ def benchmark_charts(overview, ablations):
             name = tmpl.get("label") or tmpl["src"][1]
             out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None,  # own labels (the
                             **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
-                            tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
+                            tip=f'{name}, Loghub · ratio {y:.1f}x · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
         for tool, name, fn in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
             f = ROOT / "data/benchmarks/results" / tool / f"{fn}.json"  # per-GB times over 16 workers as for the classical ones
             r = json.loads(f.read_text()) if f.exists() else {}
@@ -451,7 +451,7 @@ def benchmark_charts(overview, ablations):
             ok = sum(bool(x["roundtrip"]) for x in fs)
             out.append(dict(label=name, y=y, zip=z, unzip=u, x=z + u, color=LOGTOOL_COLOR, tcolor=darken(LOGTOOL_COLOR), marker="square",
                             note="logtools", hl=True, src=("logtools", name),
-                            tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB · '
+                            tip=f'{name}, Loghub · ratio {y:.1f}x · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB · '
                                 f'{"every file restored exactly" if ok == len(fs) else f"{ok} of {len(fs)} files restored exactly"}'))
         LOGHUB_PTS[:] = out  # for the text's Loghub numbers (values())
         return out
@@ -639,7 +639,7 @@ ABL21_ROWS = (  # Table 1 (collapsed under Fig. 3): (group, change, source). sou
     # the gain measured when it was added, from report 01)
     ("Model", "Our model (Qwen3-0.6B-Base instead)", ("group", "model")),
     ("Model", "Last fine-tune, on decontaminated data", "w53b"),
-    ("Model", "Pruning 28 to 13 layers, with distillation", ("note", "Not separable; when added: unzip about 2× faster")),
+    ("Model", "Pruning 28 to 13 layers, with distillation", ("note", "Not separable; when added: unzip about 2x faster")),
     ("Model", "Sliding windows (53 to 1,024 tokens)", ("note", "Not separable; keeps each stream's cache the same size at any length")),
     ("Model", "Split head windows", ("note", "Not separable; when added: unzip about 12% faster at the same ratio")),
     ("Model", "Integer weights & activations", ("note", "Not separable; needed for bit-exact unzip on other machines")),
@@ -684,7 +684,7 @@ def ablation_chart21(overview):
         for p in grp:
             pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs (ours)" if grp is ours else None, label=None, marker="circle",
                             mr=6 if p is o8 else 0, noleader=True,  # only the 8K point the ablations start from keeps its marker lsolid=True, gwidth=2.6,
-                            tip=f'ilogs (ours), {kind}, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
+                            tip=f'ilogs (ours), {kind}, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}x · '
                                 f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, _, _ in GROUPS:
         fr, fz, fu = meas[key]
@@ -693,11 +693,11 @@ def ablation_chart21(overview):
         r, z, u = o8["y"] * fr, o8["zip"] * fz, o8["unzip"] * fu
         pts.append(dict(label=None, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor="#1c7ed6", gcolor="#1c7ed6", marker="circle", mr=6, key=key,
                         group=(key,), glabel=name, gany=True, lpos="left" if key == "model" else "right", noleader=True, tbold=False, src=(key, "8K"),
-                        tip=f'Measured, {what}, 8K segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
+                        tip=f'Measured, {what}, 8K segments · ratio {r:.1f}x · zip {duration(z)} · unzip {duration(u)} · '
                             f'zip + unzip {duration(z + u)} per GB'))
     pq = next(p for p in overview if p["src"] == ("classical", "paq8px -8"))  # the strongest classical compressor, for scale
     pts.append(dict({k: v for k, v in pq.items() if k not in ("group", "glabel", "gany")}, x=pq["zip"] + pq["unzip"], label="paq8px -8",
-                    lpos="left", noleader=True, tbold=False, tip=f'paq8px -8 (classical, no language model) · ratio {pq["y"]:.1f}× · zip + unzip {duration(pq["zip"] + pq["unzip"])} per GB'))
+                    lpos="left", noleader=True, tbold=False, tip=f'paq8px -8 (classical, no language model) · ratio {pq["y"]:.1f}x · zip + unzip {duration(pq["zip"] + pq["unzip"])} per GB'))
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]
     chart = scatter(pts, "Ablations", "Zip + unzip time for 1 GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=50,
                     bold_first="Zip + unzip", fs=FS, afs=AFS)
@@ -752,7 +752,7 @@ def ablation_table21(caption, rows, J0, R0):
         r = r0 * f
         d = round(r, 1) - round(r0, 1)  # the change in the shown values, so 12.5x next to 12.6x always gets its (-0.1)
         dd = "" if abs(d) < 0.05 else f' <span class="dd {"pos" if d > 0 else "neg"}">({d:+.1f})</span>'
-        return f"{r:.1f}×{dd}"
+        return f"{r:.1f}x{dd}"
     tr, last = [], None
     for grp, what, m, note in rows:
         g = f'<td class="grp">{grp}</td>' if grp != last else "<td></td>"
@@ -763,7 +763,7 @@ def ablation_table21(caption, rows, J0, R0):
             continue
         r, z, u, j, e, pl = m
         tr.append(f'<tr{cls}>{g}<td>{E(what)}</td><td class="cr">{rt(None if e is None else r, R0[0])}</td><td class="cr">{rt(e, R0[1])}</td>'
-                  f'<td class="cr">{rt(pl, R0[2])}</td><td class="ct t0">{z:.2f}×</td><td class="ct">{u:.2f}×</td><td class="ct">{j:.1f}</td></tr>')
+                  f'<td class="cr">{rt(pl, R0[2])}</td><td class="ct t0">{z:.2f}x</td><td class="ct">{u:.2f}x</td><td class="ct">{j:.1f}</td></tr>')
     # two column groups (user, 2026-12-14): spanning headers with a rule under each, a faint tint on the ratio cells and a
     # hairline before the time cells; note rows (one cell across both groups) stay untinted
     return (f'<table id="tab-ablate" class="abl"><caption>{caption}</caption><thead>'
@@ -771,8 +771,8 @@ def ablation_table21(caption, rows, J0, R0):
             f'<th colspan=3 class="ct t0"><span>Time</span></th></tr>'
             f'<tr><th class="cr">Mix</th><th class="cr">Wikipedia</th><th class="cr">Agent logs</th><th class="ct t0">Zip</th><th class="ct">Unzip</th>'
             f'<th class="ct">Min for 1 GB</th></tr></thead>'
-            f'<tbody><tr class="ref"><td></td><td>Nothing (ilogs)</td><td class="cr">{R0[0]:.1f}×</td><td class="cr">{R0[1]:.1f}×</td>'
-            f'<td class="cr">{R0[2]:.1f}×</td><td class="ct t0"></td><td class="ct"></td><td class="ct">{J0:.1f}</td></tr>{"".join(tr)}</tbody></table>')
+            f'<tbody><tr class="ref"><td></td><td>Nothing (ilogs)</td><td class="cr">{R0[0]:.1f}x</td><td class="cr">{R0[1]:.1f}x</td>'
+            f'<td class="cr">{R0[2]:.1f}x</td><td class="ct t0"></td><td class="ct"></td><td class="ct">{J0:.1f}</td></tr>{"".join(tr)}</tbody></table>')
 
 
 LOGHUB_PTS = []  # Fig. 2's Loghub view points, kept for the text
@@ -798,7 +798,7 @@ def ablation_chart(overview):
     pts, factors = [], {}
     for p in ours:
         pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=OURS, marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,
-                        tip=f'{OURS}, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
+                        tip=f'{OURS}, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}x · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
         meas = measured_factors(MEASURED[key]) if key in MEASURED else {}
@@ -830,11 +830,11 @@ def ablation_chart(overview):
             r, z, u = p["y"] / fr, p["zip"] * fz, p["unzip"] * fu
             pts.append(dict(p, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, gdash=not m, gwidth=1.6, mr=5, marker="circle",
                             tbold=False, key=key, group=(key,), glabel=name, parts=None, lpos="right", gany=True,
-                            tip=f'{"Measured" if m else "Estimate"}, {what}, {seg} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
+                            tip=f'{"Measured" if m else "Estimate"}, {what}, {seg} segments · ratio {r:.1f}x · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
     for p in (p for p in overview if p["src"][0] == "v197lgb"):  # the curve's upper part: the long-window model (8K-32K),
         pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=None, label=None, marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,  # one label (the lower part's); not ablated
-                        tip=f'{OURS}, long-window model, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
+                        tip=f'{OURS}, long-window model, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}x · '
                             f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     # ilogs-v0.5 is not drawn in the blog's figures (user, 2026-12-13); its runs still set the kernel factor above
     pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # Fig. 1's dotted join only within ilogs-v1
