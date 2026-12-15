@@ -1,0 +1,14 @@
+{
+ "method": "auglinear-v1_qwen3-emb-0.6b_gpu1",
+ "docs": 46743,
+ "MiB": 160.76324939727783,
+ "sec": 450.583291053772,
+ "docs_s": 103.73886677129747,
+ "MiB_s": 0.35678919433808426,
+ "host": "voyage-gpu-6.eu-iceland1-a.compute.internal",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "batch_docs": 2048,
+ "lm_ngrams": 13910996,
+ "unique_ngrams_per_batch_total": 13910996
+}

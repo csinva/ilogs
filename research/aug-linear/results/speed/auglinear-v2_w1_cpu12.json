@@ -1,0 +1,13 @@
+{
+ "method": "auglinear-v2_w1_cpu12",
+ "docs": 46743,
+ "MiB": 160.76324939727783,
+ "sec": 4.239260911941528,
+ "docs_s": 11026.21446779323,
+ "MiB_s": 37.922471095002805,
+ "host": "voyage-gpu-6.eu-iceland1-a.compute.internal",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "threads": 12,
+ "table_rows": 26649168,
+ "width": 1
+}

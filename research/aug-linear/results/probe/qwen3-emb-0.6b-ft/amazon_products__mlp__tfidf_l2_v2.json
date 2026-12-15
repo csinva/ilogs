@@ -1,0 +1,38 @@
+{
+ "device": "cuda",
+ "head": "mlp",
+ "lr": 0.01,
+ "weight_decay": 0.0,
+ "standardize": true,
+ "test": 0.6850857001432362,
+ "test_std": 0.00814470869050826,
+ "validation": 0.6878309168383759,
+ "runs": [
+  {
+   "test": 0.6965440354280753,
+   "validation": 0.6952277260263351,
+   "seed": 0,
+   "epochs": 25
+  },
+  {
+   "test": 0.6783395104484405,
+   "validation": 0.6823565653386553,
+   "seed": 1,
+   "epochs": 18
+  },
+  {
+   "test": 0.6803735545531927,
+   "validation": 0.6859084591501375,
+   "seed": 2,
+   "epochs": 20
+  }
+ ],
+ "emb": "qwen3-emb-0.6b-ft",
+ "task": "amazon_products",
+ "feat": "_tfidf",
+ "v2": true,
+ "l2norm": false,
+ "norm": "l2",
+ "dim": 1024,
+ "probe_sec": 41.396366596221924
+}
