@@ -1,0 +1,38 @@
+{
+ "device": "cuda",
+ "head": "mlp",
+ "lr": 0.01,
+ "weight_decay": 0.0,
+ "standardize": true,
+ "test": 0.6628767266075953,
+ "test_std": 0.0010059020079411626,
+ "validation": 0.6641049282988263,
+ "runs": [
+  {
+   "test": 0.6623068139490862,
+   "validation": 0.6638020357164625,
+   "seed": 0,
+   "epochs": 19
+  },
+  {
+   "test": 0.6642904689863842,
+   "validation": 0.6652022897529923,
+   "seed": 1,
+   "epochs": 19
+  },
+  {
+   "test": 0.6620328968873155,
+   "validation": 0.663310459427024,
+   "seed": 2,
+   "epochs": 21
+  }
+ ],
+ "emb": "qwen3-emb-4b",
+ "task": "stackoverflow_tags",
+ "feat": "",
+ "v2": false,
+ "l2norm": false,
+ "norm": "len",
+ "dim": 1024,
+ "probe_sec": 73.44155859947205
+}

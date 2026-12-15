@@ -19,6 +19,7 @@ dependencies = [
     "regex",
     "fasttext-wheel>=0.9.2",
     "playwright",
+    "bitsandbytes>=0.51.0",
 ]
 
 [tool.uv.sources]

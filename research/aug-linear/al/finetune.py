@@ -23,7 +23,8 @@ from al.embed_ngrams import H100_PEAK, MODELS, load_model, nonembedding_params, 
 from al.tasks import TASKS, load_split
 
 CKPT_ROOT = Path("/data20/chandan.singh/models/aug-linear")
-LR = {"modernbert-base": 5e-5, "modernbert-large": 3e-5, "qwen3-emb-0.6b": 2e-5, "voyage-4-nano": 3e-5}
+LR = {"modernbert-base": 5e-5, "modernbert-large": 3e-5, "qwen3-emb-0.6b": 2e-5, "voyage-4-nano": 3e-5, "qwen3-emb-4b": 2e-5,
+      "qwen3-emb-8b": 1e-5}
 
 
 def pool_hidden(h, mask, pool, dim):
@@ -48,6 +49,79 @@ def encode_targets(task, ys, labels):
             if l in idx:
                 t[r, idx[l]] = 1
     return t
+
+
+def bag_pool(h, lens, mask, pool):
+    """Pool each right-padded n-gram sequence: last real token (causal models) or masked mean."""
+    if pool == "last":
+        return h[torch.arange(h.shape[0], device=h.device), lens - 1]
+    mf = mask.unsqueeze(-1).to(h.dtype)
+    return (h * mf).sum(1) / mf.sum(1)
+
+
+class NgramBags:
+    """Samples K n-grams per document (with replacement, prob. proportional to count), so the mean of their
+    embeddings is an unbiased estimate of the mean-pooled Aug-Linear feature of the document."""
+
+    def __init__(self, task, model, split, rows, k, pad_id, max_tok=16, seed=0):
+        import scipy.sparse as sp
+        from al.tasks import WORK
+        self.C = sp.load_npz(WORK / "ngrams" / f"{task}_n2" / f"counts_{split}.npz").tocsr()[rows]
+        d = WORK / "tok" / model / task
+        self.flat = np.load(d / "ngrams_ids.npy")  # in RAM: random gathers from an NFS mmap are slow
+        self.off = np.load(d / "ngrams_off.npy")
+        self.k, self.pad_id, self.max_tok = k, pad_id, max_tok
+        self.rng = np.random.default_rng(seed)
+
+    def batch(self, docs):
+        docs = np.asarray(list(docs))
+        st, en = self.C.indptr[docs], self.C.indptr[docs + 1]
+        nn_ = en - st
+        # concatenated count weights of the batch's documents and their running sum
+        sel = np.concatenate([np.arange(a_, b_) for a_, b_ in zip(st, en)]) if nn_.sum() else np.zeros(0, np.int64)
+        G = np.cumsum(self.C.data[sel].astype(np.float64))
+        dstart = np.concatenate([[0], np.cumsum(nn_)[:-1]])
+        base = np.where(dstart > 0, G[np.maximum(dstart - 1, 0)], 0.0)
+        tot = np.where(nn_ > 0, G[np.maximum(dstart + nn_ - 1, 0)] - base, 1.0)
+        u = self.rng.random((len(docs), self.k))
+        tgt = base[:, None] + u * tot[:, None]
+        pick = np.searchsorted(G, tgt.ravel(), side="right")
+        pick = np.minimum(pick, np.repeat(dstart + np.maximum(nn_, 1) - 1, self.k))
+        cols = self.C.indices[sel][pick] if len(sel) else np.zeros(len(docs) * self.k, np.int64)
+        o0, o1 = self.off[cols], self.off[cols + 1]
+        L = np.minimum(o1 - o0, self.max_tok)
+        long_ = (o1 - o0) > self.max_tok  # keep the final (end-of-text) token for last-token pooling
+        groups = []
+        for lo, W in ((0, 4), (4, 8), (8, self.max_tok)):  # width buckets: little padding, few compiled shapes
+            idx = np.flatnonzero((L > lo) & (L <= W))
+            if len(idx) == 0:
+                continue
+            ar = np.arange(W)[None, :]
+            pos = o0[idx, None] + ar
+            lg = long_[idx]
+            if lg.any():
+                pos[lg, self.max_tok - 1] = o1[idx][lg] - 1
+            m = ar < L[idx, None]
+            T = np.where(m, self.flat[np.minimum(pos, len(self.flat) - 1)], self.pad_id).astype(np.int64)
+            groups.append(tuple(torch.from_numpy(x).pin_memory() for x in (idx, T, m.astype(np.int64), L[idx].astype(np.int64))))
+        return groups
+
+
+def bag_forward(fwd, groups, n, pool, dim, device):
+    """Embed the bucketed n-gram groups and scatter back to sampling order: [n, d]."""
+    out = None
+    for idx, T, m, L in groups:
+        m_d = m.to(device, non_blocking=True)
+        # causal model + last-token pooling: right padding sits after the pooled token, so no mask is needed
+        # (lets SDPA use the flash causal kernel); bidirectional models need the mask
+        kw = {} if pool == "last" else {"attention_mask": m_d}
+        h = fwd(input_ids=T.to(device, non_blocking=True), **kw).last_hidden_state
+        e = bag_pool(h, L.to(device, non_blocking=True), m_d, pool)
+        e = e[:, :dim] if dim else e
+        if out is None:
+            out = torch.empty((n, e.shape[1]), dtype=e.dtype, device=device)
+        out[idx.to(device, non_blocking=True)] = e
+    return out
 
 
 def main(a):
@@ -77,8 +151,21 @@ def main(a):
     head = nn.Linear(dim or d, len(labels)).to(device)
     Y = encode_targets(a.task, ys, labels)
     params = list(enc.parameters()) + list(head.parameters())
-    opt = torch.optim.AdamW(params, lr=a.lr or LR[a.model], weight_decay=0.01, betas=(0.9, 0.98), fused=True)
+    if a.grad_ckpt:
+        enc.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    if a.optim == "adam8bit":  # 8-bit AdamW states: lets a 4B model train on one 80 GB GPU with fp32 weights
+        import bitsandbytes as bnb
+        opt = bnb.optim.AdamW8bit(params, lr=a.lr or LR[a.model], weight_decay=0.01, betas=(0.9, 0.98))
+    else:
+        opt = torch.optim.AdamW(params, lr=a.lr or LR[a.model], weight_decay=0.01, betas=(0.9, 0.98), fused=True)
     steps = len(texts) // a.bs if a.static else math.ceil(len(texts) / a.bs)
+    # --min-steps (bag mode): small train sets get several shuffled passes; each pass resamples every
+    # document's n-grams. order[k] = row (within sel) of the k-th training example.
+    order = np.arange(len(texts))
+    if a.bag and a.min_steps and steps < a.min_steps:
+        reps = math.ceil(a.min_steps * a.bs / len(texts))
+        order = np.concatenate([np.arange(len(texts))] + [rng.permutation(len(texts)) for _ in range(reps - 1)])
+        steps = len(order) // a.bs
     warm = max(1, int(0.05 * steps))
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min((s + 1) / warm, max(0.0, (steps - s) / (steps - warm))))
     nparams = nonembedding_params(enc)
@@ -95,8 +182,13 @@ def main(a):
         from al.pretokenize import load as load_tok
         train_ids = load_tok(a.task, a.model, "train", rows=sel)
 
+    if a.bag:
+        bags = NgramBags(a.task, a.model, "train", sel, a.bag, pad_id, seed=a.seed)
+
     def cpu_batch(s):
         sl = slice(s * a.bs, (s + 1) * a.bs)
+        if a.bag:
+            return bags.batch(order[sl])
         ids = train_ids[sl] if pre else tokenize(tok, texts[sl], pool, a.max_len)
         bt, m = pad_batch(ids, pad_id, left=pool == "last", width=a.max_len if a.static else None)
         return bt.pin_memory(), m.pin_memory()
@@ -105,22 +197,30 @@ def main(a):
     futs = {s: pool_ex.submit(cpu_batch, s) for s in range(min(8, steps))}
     fwd = torch.compile(enc, dynamic=not a.static) if a.compile else enc
     for s in range(steps):
-        b = slice(s * a.bs, (s + 1) * a.bs)
-        bt, m = futs.pop(s).result()
+        b = order[s * a.bs : (s + 1) * a.bs]
+        got = futs.pop(s).result()
         if s + 8 < steps:
             futs[s + 8] = pool_ex.submit(cpu_batch, s + 8)
-        batch = {"input_ids": bt.to(device, non_blocking=True), "attention_mask": m.to(device, non_blocking=True)}
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            h = fwd(**batch).last_hidden_state
-            logits = head(pool_hidden(h, batch["attention_mask"], pool, dim).float())
-        y = Y[b].to(device)
+            if a.bag:
+                nd = len(b)
+                e = bag_forward(fwd, got, nd * a.bag, pool, dim, device)
+                logits = head(e.view(nd, a.bag, e.shape[-1]).mean(1).float())
+                n_real = sum(int(g[3].sum()) for g in got)
+            else:
+                bt, m = got
+                batch = {"input_ids": bt.to(device, non_blocking=True), "attention_mask": m.to(device, non_blocking=True)}
+                h = fwd(**batch).last_hidden_state
+                logits = head(pool_hidden(h, batch["attention_mask"], pool, dim).float())
+                n_real = int(batch["attention_mask"].sum())
+        y = Y[torch.from_numpy(b)].to(device)
         loss = F.cross_entropy(logits, y) if kind == "multiclass" else F.binary_cross_entropy_with_logits(logits, y)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step()
         sched.step()
-        n_tok += int(batch["attention_mask"].sum())
+        n_tok += n_real
         losses.append(loss.item())
         if s % 200 == 0 or s == steps - 1:
             el = time.time() - t0
@@ -132,8 +232,15 @@ def main(a):
     vt, vy = load_split(a.task, "validation")
     vt, vy = vt[:5000], vy[:5000]
     preds = []
-    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
-        for i in range(0, len(vt), 256):
+    if a.bag:
+        vb = NgramBags(a.task, a.model, "validation", np.arange(len(vt)), a.bag, pad_id, seed=1)
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+            for i in range(0, len(vt), a.bs):
+                nd = min(a.bs, len(vt) - i)
+                e = bag_forward(enc, vb.batch(range(i, i + nd)), nd * a.bag, pool, dim, device)
+                preds.append(head(e.view(nd, a.bag, e.shape[-1]).mean(1).float()).cpu())
+    for i in (range(0, len(vt), 256) if not a.bag else []):
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
             batch = batchify(vt[i : i + 256])
             preds.append(head(pool_hidden(enc(**batch).last_hidden_state, batch["attention_mask"], pool, dim).float()).cpu())
     P = torch.cat(preds)
@@ -144,7 +251,7 @@ def main(a):
         pb = (P > 0).float()
         tp = (pb * VY).sum()
         val = float(2 * tp / (pb.sum() + VY.sum()))
-    out = CKPT_ROOT / f"{a.model}__{a.task}"
+    out = CKPT_ROOT / f"{a.model}__{a.task}{'_bag' if a.bag else ''}"
     out.mkdir(parents=True, exist_ok=True)
     enc.to(torch.bfloat16).save_pretrained(out)
     tok.save_pretrained(out)
@@ -155,7 +262,7 @@ def main(a):
     for f in Path(snapshot_download(MODELS[a.model][0], allow_patterns=["*.py"])).glob("*.py"):
         shutil.copy(f, out / f.name)
     info = {"task": a.task, "model": a.model, "n_train": len(texts), "steps": steps, "bs": a.bs, "lr": a.lr or LR[a.model],
-            "max_len": a.max_len, "train_sec": train_sec, "tokens": n_tok,
+            "max_len": a.max_len, "bag": a.bag, "min_steps": a.min_steps, "optim": a.optim, "train_sec": train_sec, "tokens": n_tok,
             "mfu": 6 * nparams * n_tok / train_sec / H100_PEAK, "val_quick": val,
             "val_metric": "accuracy" if kind == "multiclass" else "micro-F1@0.5 (binary: F1)"}
     (out / "finetune_info.json").write_text(json.dumps(info, indent=1))
@@ -172,5 +279,10 @@ if __name__ == "__main__":
     ap.add_argument("--lr", type=float, default=None)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--compile", action="store_true")
+    ap.add_argument("--bag", type=int, default=0, help="K>0: train on bags of K sampled n-grams per document (the"
+                    " Aug-Linear model end to end) instead of full documents; ckpt saved as <model>__<task>_bag")
+    ap.add_argument("--optim", default="adamw", choices=["adamw", "adam8bit"])
+    ap.add_argument("--grad-ckpt", action="store_true", help="activation checkpointing (large models)")
+    ap.add_argument("--min-steps", type=int, default=0, help="bag mode: repeat shuffled passes until this many steps")
     ap.add_argument("--static", action="store_true", help="pad every batch to [bs, max-len]; drop the last partial batch")
     main(ap.parse_args())

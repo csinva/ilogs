@@ -240,6 +240,86 @@
    "model": null,
    "ckpt": null
   },
+  "qwen3-emb-0.6b-bag/amazon_products": {
+   "ngrams": 24702209,
+   "tokens": 102569644,
+   "gpu_sec_embed": 359.04540944099426,
+   "max_rank_total_sec": 165.8947057723999,
+   "mfu_mean": 0.2544587535046257,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-0.6b-bag/arxiv_subject": {
+   "ngrams": 8447906,
+   "tokens": 34864006,
+   "gpu_sec_embed": 121.05005264282227,
+   "max_rank_total_sec": 123.12066340446472,
+   "mfu_mean": 0.2565450644339357,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-0.6b-bag/book_genres": {
+   "ngrams": 1371149,
+   "tokens": 5301637,
+   "gpu_sec_embed": 18.51893949508667,
+   "max_rank_total_sec": 46.11365056037903,
+   "mfu_mean": 0.25500402536613437,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-0.6b-bag/fineweb_edu": {
+   "ngrams": 31159940,
+   "tokens": 128341066,
+   "gpu_sec_embed": 447.9562819004059,
+   "max_rank_total_sec": 191.94948720932007,
+   "mfu_mean": 0.25519836830031,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-0.6b-bag/goemotions": {
+   "ngrams": 287362,
+   "tokens": 993376,
+   "gpu_sec_embed": 3.6734893321990967,
+   "max_rank_total_sec": 95.48863768577576,
+   "mfu_mean": 0.24087322596212757,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-0.6b-bag/language_id": {
+   "ngrams": 76672875,
+   "tokens": 624572332,
+   "gpu_sec_embed": 2109.436982870102,
+   "max_rank_total_sec": 291.07636046409607,
+   "mfu_mean": 0.26373476520007666,
+   "world": 10,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-0.6b-bag/programming_language_id": {
+   "ngrams": 40058484,
+   "tokens": 206696741,
+   "gpu_sec_embed": 715.2339262962341,
+   "max_rank_total_sec": 197.21863913536072,
+   "mfu_mean": 0.257415780791599,
+   "world": 6,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-0.6b-bag/stackoverflow_tags": {
+   "ngrams": 13225733,
+   "tokens": 62582668,
+   "gpu_sec_embed": 217.11484456062317,
+   "max_rank_total_sec": 181.33108711242676,
+   "mfu_mean": 0.25675531785213357,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
   "qwen3-emb-0.6b-ft/amazon_products": {
    "ngrams": 24702209,
    "tokens": 102569644,
@@ -316,6 +396,166 @@
    "gpu_sec_embed": 210.65190410614014,
    "max_rank_total_sec": 181.16503429412842,
    "mfu_mean": 0.2646287400192774,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/amazon_products": {
+   "ngrams": 24702209,
+   "tokens": 102569644,
+   "gpu_sec_embed": 1634.4554119110107,
+   "max_rank_total_sec": 505.57760286331177,
+   "mfu_mean": 0.46112757668252513,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/arxiv_subject": {
+   "ngrams": 8447906,
+   "tokens": 34864006,
+   "gpu_sec_embed": 553.0782527923584,
+   "max_rank_total_sec": 355.8154284954071,
+   "mfu_mean": 0.4631973318279581,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/book_genres": {
+   "ngrams": 1371149,
+   "tokens": 5301637,
+   "gpu_sec_embed": 84.12904262542725,
+   "max_rank_total_sec": 93.6940290927887,
+   "mfu_mean": 0.46305600408957265,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/fineweb_edu": {
+   "ngrams": 31159940,
+   "tokens": 128341066,
+   "gpu_sec_embed": 2042.281890630722,
+   "max_rank_total_sec": 609.1428959369659,
+   "mfu_mean": 0.46176737178876426,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/goemotions": {
+   "ngrams": 287362,
+   "tokens": 993376,
+   "gpu_sec_embed": 15.878355264663696,
+   "max_rank_total_sec": 132.22490048408508,
+   "mfu_mean": 0.45970029179320404,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/language_id": {
+   "ngrams": 76672875,
+   "tokens": 624572332,
+   "gpu_sec_embed": 9803.90900349617,
+   "max_rank_total_sec": 1109.7446990013123,
+   "mfu_mean": 0.4681200298922752,
+   "world": 10,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/programming_language_id": {
+   "ngrams": 40058484,
+   "tokens": 206696741,
+   "gpu_sec_embed": 3268.6856141090393,
+   "max_rank_total_sec": 655.6962916851044,
+   "mfu_mean": 0.4646587267936151,
+   "world": 6,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b/stackoverflow_tags": {
+   "ngrams": 13225733,
+   "tokens": 62582668,
+   "gpu_sec_embed": 992.6279263496399,
+   "max_rank_total_sec": 607.68590092659,
+   "mfu_mean": 0.4632834738091087,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/amazon_products": {
+   "ngrams": 24702209,
+   "tokens": 102569644,
+   "gpu_sec_embed": 2653.972638607025,
+   "max_rank_total_sec": 762.3066413402557,
+   "mfu_mean": 0.542870238784284,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/arxiv_subject": {
+   "ngrams": 8447906,
+   "tokens": 34864006,
+   "gpu_sec_embed": 900.509361743927,
+   "max_rank_total_sec": 533.7102799415588,
+   "mfu_mean": 0.5438294777274031,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/book_genres": {
+   "ngrams": 1371149,
+   "tokens": 5301637,
+   "gpu_sec_embed": 136.61925888061523,
+   "max_rank_total_sec": 121.07201647758484,
+   "mfu_mean": 0.5450939081276333,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/fineweb_edu": {
+   "ngrams": 31159940,
+   "tokens": 128341066,
+   "gpu_sec_embed": 3316.3897247314453,
+   "max_rank_total_sec": 932.8964738845825,
+   "mfu_mean": 0.5435932597704776,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/goemotions": {
+   "ngrams": 287362,
+   "tokens": 993376,
+   "gpu_sec_embed": 25.728312015533447,
+   "max_rank_total_sec": 134.87216472625732,
+   "mfu_mean": 0.5423489982149541,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/language_id": {
+   "ngrams": 76672875,
+   "tokens": 624572332,
+   "gpu_sec_embed": 15953.105346679688,
+   "max_rank_total_sec": 1746.695564031601,
+   "mfu_mean": 0.5499351920981618,
+   "world": 10,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/programming_language_id": {
+   "ngrams": 40058484,
+   "tokens": 206696741,
+   "gpu_sec_embed": 5323.517355442047,
+   "max_rank_total_sec": 1018.3911707401276,
+   "mfu_mean": 0.5453925373390078,
+   "world": 6,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b/stackoverflow_tags": {
+   "ngrams": 13225733,
+   "tokens": 62582668,
+   "gpu_sec_embed": 1613.7440178394318,
+   "max_rank_total_sec": 935.2443029880524,
+   "mfu_mean": 0.544745343957965,
    "world": 2,
    "model": null,
    "ckpt": null
@@ -608,6 +848,22 @@
    "val_quick": 0.9381999969482422,
    "val_metric": "accuracy"
   },
+  "qwen3-emb-0.6b__amazon_products_bag": {
+   "task": "amazon_products",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 359916,
+   "steps": 2812,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "train_sec": 1423.0084714889526,
+   "tokens": 65776852,
+   "mfu": 0.12351917551516783,
+   "val_quick": 0.9178000092506409,
+   "val_metric": "accuracy"
+  },
   "qwen3-emb-0.6b__arxiv_subject": {
    "task": "arxiv_subject",
    "model": "qwen3-emb-0.6b",
@@ -620,6 +876,21 @@
    "tokens": 76536545,
    "mfu": 0.2211760273628114,
    "val_quick": 0.8133999705314636,
+   "val_metric": "accuracy"
+  },
+  "qwen3-emb-0.6b__arxiv_subject_bag": {
+   "task": "arxiv_subject",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 400000,
+   "steps": 3125,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "train_sec": 1749.8577873706818,
+   "tokens": 73158579,
+   "mfu": 0.11172009377461933,
+   "val_quick": 0.7071999907493591,
    "val_metric": "accuracy"
   },
   "qwen3-emb-0.6b__book_genres": {
@@ -636,6 +907,22 @@
    "val_quick": 0.6364917159080505,
    "val_metric": "micro-F1@0.5 (binary: F1)"
   },
+  "qwen3-emb-0.6b__book_genres_bag": {
+   "task": "book_genres",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 5394,
+   "steps": 632,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "train_sec": 555.2732214927673,
+   "tokens": 14753667,
+   "mfu": 0.07100060215206028,
+   "val_quick": 0.6061452627182007,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
   "qwen3-emb-0.6b__fineweb_edu": {
    "task": "fineweb_edu",
    "model": "qwen3-emb-0.6b",
@@ -648,6 +935,22 @@
    "tokens": 87326938,
    "mfu": 0.26377047504810497,
    "val_quick": 0.7638888955116272,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
+  "qwen3-emb-0.6b__fineweb_edu_bag": {
+   "task": "fineweb_edu",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 373939,
+   "steps": 2922,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "train_sec": 1476.5032296180725,
+   "tokens": 66981487,
+   "mfu": 0.12122415576884717,
+   "val_quick": 0.3207547068595886,
    "val_metric": "micro-F1@0.5 (binary: F1)"
   },
   "qwen3-emb-0.6b__goemotions": {
@@ -664,6 +967,22 @@
    "val_quick": 0.5788319110870361,
    "val_metric": "micro-F1@0.5 (binary: F1)"
   },
+  "qwen3-emb-0.6b__goemotions_bag": {
+   "task": "goemotions",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 29367,
+   "steps": 688,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "train_sec": 581.9931647777557,
+   "tokens": 15139063,
+   "mfu": 0.06951041749249225,
+   "val_quick": 0.46351557970046997,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
   "qwen3-emb-0.6b__language_id": {
    "task": "language_id",
    "model": "qwen3-emb-0.6b",
@@ -676,6 +995,23 @@
    "tokens": 101254546,
    "mfu": 0.27493886098709963,
    "val_quick": 0.9954000115394592,
+   "val_metric": "accuracy"
+  },
+  "qwen3-emb-0.6b__language_id_bag": {
+   "task": "language_id",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 400000,
+   "steps": 3125,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adamw",
+   "train_sec": 2193.591000318527,
+   "tokens": 113659772,
+   "mfu": 0.13845859160400914,
+   "val_quick": 0.9901999831199646,
    "val_metric": "accuracy"
   },
   "qwen3-emb-0.6b__programming_language_id": {
@@ -692,6 +1028,22 @@
    "val_quick": 0.998199999332428,
    "val_metric": "accuracy"
   },
+  "qwen3-emb-0.6b__programming_language_id_bag": {
+   "task": "programming_language_id",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 400000,
+   "steps": 3125,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "train_sec": 1547.9928069114685,
+   "tokens": 71691336,
+   "mfu": 0.12375607307467736,
+   "val_quick": 0.9865999817848206,
+   "val_metric": "accuracy"
+  },
   "qwen3-emb-0.6b__stackoverflow_tags": {
    "task": "stackoverflow_tags",
    "model": "qwen3-emb-0.6b",
@@ -704,6 +1056,89 @@
    "tokens": 70895005,
    "mfu": 0.20515765641599404,
    "val_quick": 0.750504195690155,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
+  "qwen3-emb-0.6b__stackoverflow_tags_bag": {
+   "task": "stackoverflow_tags",
+   "model": "qwen3-emb-0.6b",
+   "n_train": 400000,
+   "steps": 3125,
+   "bs": 128,
+   "lr": 5e-05,
+   "max_len": 256,
+   "bag": 64,
+   "train_sec": 1626.2022960186005,
+   "tokens": 69183801,
+   "mfu": 0.11368381354184726,
+   "val_quick": 0.5359250903129578,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
+  "qwen3-emb-4b__arxiv_subject_bag": {
+   "task": "arxiv_subject",
+   "model": "qwen3-emb-4b",
+   "n_train": 400000,
+   "steps": 3125,
+   "bs": 128,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 7789.54532623291,
+   "tokens": 73158736,
+   "mfu": 0.20703112141698585,
+   "val_quick": 0.722599983215332,
+   "val_metric": "accuracy"
+  },
+  "qwen3-emb-4b__fineweb_edu_bag": {
+   "task": "fineweb_edu",
+   "model": "qwen3-emb-4b",
+   "n_train": 373939,
+   "steps": 2922,
+   "bs": 128,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 7227.849773406982,
+   "tokens": 66981592,
+   "mfu": 0.20428096373418725,
+   "val_quick": 0.46197181940078735,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
+  "qwen3-emb-4b__programming_language_id_bag": {
+   "task": "programming_language_id",
+   "model": "qwen3-emb-4b",
+   "n_train": 400000,
+   "steps": 3125,
+   "bs": 128,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 7649.811613559723,
+   "tokens": 71691589,
+   "mfu": 0.2065851101715192,
+   "val_quick": 0.9872000217437744,
+   "val_metric": "accuracy"
+  },
+  "qwen3-emb-4b__stackoverflow_tags_bag": {
+   "task": "stackoverflow_tags",
+   "model": "qwen3-emb-4b",
+   "n_train": 400000,
+   "steps": 3125,
+   "bs": 128,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 7585.4861743450165,
+   "tokens": 69183728,
+   "mfu": 0.20104907963594357,
+   "val_quick": 0.5473504066467285,
    "val_metric": "micro-F1@0.5 (binary: F1)"
   },
   "voyage-4-nano__amazon_products": {
@@ -944,6 +1379,168 @@
    "job": "2693734",
    "name": "ilal01-qwentf",
    "sec": 899,
+   "gpus": 1
+  },
+  {
+   "job": "2693952",
+   "name": "ilal01-q4b",
+   "sec": 11855,
+   "gpus": 2
+  },
+  {
+   "job": "2693953",
+   "name": "ilal01-q8b",
+   "sec": 17896,
+   "gpus": 2
+  },
+  {
+   "job": "2693954",
+   "name": "ilal01-linA",
+   "sec": 3325,
+   "gpus": 1
+  },
+  {
+   "job": "2693955",
+   "name": "ilal01-linB",
+   "sec": 1475,
+   "gpus": 1
+  },
+  {
+   "job": "2693956",
+   "name": "ilal01-bagsmoke",
+   "sec": 369,
+   "gpus": 1
+  },
+  {
+   "job": "2693959",
+   "name": "ilal01-bagsmoke2",
+   "sec": 193,
+   "gpus": 1
+  },
+  {
+   "job": "2693960",
+   "name": "ilal01-bagsmoke3",
+   "sec": 63,
+   "gpus": 1
+  },
+  {
+   "job": "2693961",
+   "name": "ilal01-bagsmoke4",
+   "sec": 169,
+   "gpus": 1
+  },
+  {
+   "job": "2693962",
+   "name": "ilal01-bagsmoke5",
+   "sec": 334,
+   "gpus": 1
+  },
+  {
+   "job": "2693963",
+   "name": "ilal01-bagsmoke6",
+   "sec": 142,
+   "gpus": 1
+  },
+  {
+   "job": "2693964",
+   "name": "ilal01-bagsmoke7",
+   "sec": 509,
+   "gpus": 1
+  },
+  {
+   "job": "2694015",
+   "name": "ilal01-bag06",
+   "sec": 883,
+   "gpus": 2
+  },
+  {
+   "job": "2694090",
+   "name": "ilal01-bag06b",
+   "sec": 3006,
+   "gpus": 2
+  },
+  {
+   "job": "2694091",
+   "name": "ilal01-linC",
+   "sec": 3136,
+   "gpus": 1
+  },
+  {
+   "job": "2694284",
+   "name": "ilal01-bag06c",
+   "sec": 6697,
+   "gpus": 2
+  },
+  {
+   "job": "2694295",
+   "name": "ilal01-p4b",
+   "sec": 1543,
+   "gpus": 1
+  },
+  {
+   "job": "2694296",
+   "name": "ilal01-p8b",
+   "sec": 1212,
+   "gpus": 1
+  },
+  {
+   "job": "2694298",
+   "name": "ilal01-p06",
+   "sec": 1022,
+   "gpus": 1
+  },
+  {
+   "job": "2694307",
+   "name": "ilal01-bag4smoke",
+   "sec": 793,
+   "gpus": 1
+  },
+  {
+   "job": "2694314",
+   "name": "ilal01-bag4A",
+   "sec": 8552,
+   "gpus": 2
+  },
+  {
+   "job": "2694315",
+   "name": "ilal01-bag4B",
+   "sec": 8552,
+   "gpus": 2
+  },
+  {
+   "job": "2694551",
+   "name": "ilal01-bag06L",
+   "sec": 5781,
+   "gpus": 1
+  },
+  {
+   "job": "2694556",
+   "name": "ilal01-v2lin",
+   "sec": 3143,
+   "gpus": 1
+  },
+  {
+   "job": "2694567",
+   "name": "ilal01-pp4b",
+   "sec": 899,
+   "gpus": 1
+  },
+  {
+   "job": "2694568",
+   "name": "ilal01-pp8b",
+   "sec": 1034,
+   "gpus": 1
+  },
+  {
+   "job": "2694630",
+   "name": "ilal01-v2L",
+   "sec": 202,
+   "gpus": 1
+  },
+  {
+   "job": "2694650",
+   "name": "ilal01-bag4L",
+   "sec": 20,
    "gpus": 1
   }
  ]

@@ -25,9 +25,9 @@ if __name__ == "__main__":
     ap.add_argument("--lr", type=float, default=1e-2)
     ap.add_argument("--wd", type=float, default=0.0)
     ap.add_argument("--l2norm", action="store_true", help="L2-normalize embeddings before the probe")
-    ap.add_argument("--norm", default="none", choices=["none", "len", "l2"],
+    ap.add_argument("--norm", default="none", choices=["none", "len", "sqrt", "l2"],
                     help="len: divide the n-gram sum by the document's n-gram count (mean; keeps one coefficient per"
-                         " n-gram); l2: unit-normalize each document vector")
+                         " n-gram); sqrt: divide by sqrt(count); l2: unit-normalize each document vector")
     ap.add_argument("--std", type=int, default=None, help="standardize features (default: on for linear head and"
                     " for Aug-Linear sums, off for Luxical as in the paper)")
     ap.add_argument("--feat", default="", help="feature suffix for all splits, e.g. _tfidf")
@@ -41,16 +41,21 @@ if __name__ == "__main__":
     if out.exists() and not a.force:
         print("exists", out)
         raise SystemExit
-    d = WORK / "emb" / a.emb / a.task
+    # --emb a+b concatenates the per-n-gram vectors of several encoders (still one linear coefficient per n-gram)
     X, y = {}, {}
     for s in SPLITS:
-        f = d / f"{s}{a.feat}{'_v2' if a.v2 and s != 'train' else ''}.npy"
-        X[s] = np.load(f).astype(np.float32)
-        if a.l2norm or a.norm == "l2":
-            X[s] /= np.linalg.norm(X[s], axis=1, keepdims=True) + 1e-9
-        elif a.norm == "len":
-            n = np.load(d / f"{s}{'_v2' if a.v2 and s != 'train' else ''}_len.npy")
-            X[s] /= np.maximum(n, 1)[:, None]
+        parts = []
+        for e in a.emb.split("+"):
+            d = WORK / "emb" / e / a.task
+            f = d / f"{s}{a.feat}{'_v2' if a.v2 and s != 'train' else ''}.npy"
+            x = np.load(f).astype(np.float32)
+            if a.l2norm or a.norm == "l2":
+                x /= np.linalg.norm(x, axis=1, keepdims=True) + 1e-9
+            elif a.norm in ("len", "sqrt"):
+                n = np.maximum(np.load(d / f"{s}{'_v2' if a.v2 and s != 'train' else ''}_len.npy"), 1).astype(np.float32)
+                x /= (n if a.norm == "len" else np.sqrt(n))[:, None]
+            parts.append(x)
+        X[s] = np.concatenate(parts, 1) if len(parts) > 1 else parts[0]
         y[s] = load_split(a.task, s)[1]
     t0 = time.time()
     std = bool(a.std) if a.std is not None else (a.head == "linear" or not a.emb.startswith("luxical"))

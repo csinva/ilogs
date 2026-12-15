@@ -1,0 +1,38 @@
+{
+ "device": "cuda",
+ "head": "linear",
+ "lr": 0.001,
+ "weight_decay": 0.0,
+ "standardize": true,
+ "test": 0.6262391018623658,
+ "test_std": 0.0012386834904055829,
+ "validation": 0.6311375673765206,
+ "runs": [
+  {
+   "test": 0.6245047688921497,
+   "validation": 0.6270173341303048,
+   "seed": 0,
+   "epochs": 134
+  },
+  {
+   "test": 0.6273197444478248,
+   "validation": 0.6332819722650231,
+   "seed": 1,
+   "epochs": 200
+  },
+  {
+   "test": 0.6268927922471229,
+   "validation": 0.6331133957342335,
+   "seed": 2,
+   "epochs": 200
+  }
+ ],
+ "emb": "qwen3-emb-0.6b-ft",
+ "task": "book_genres",
+ "feat": "",
+ "v2": true,
+ "l2norm": false,
+ "norm": "len",
+ "dim": 1024,
+ "probe_sec": 6.640567064285278
+}

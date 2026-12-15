@@ -1,14 +1,17 @@
 #!/bin/bash
 # Aug-Linear n-gram embedding on one node: for each task, $NGPU ranks (one per GPU, default 8) then merge.
-# Usage: gpu_embed.sh MODEL OUTNAME CKPT_OR_- TASK [TASK...]   (CKPT "-" = base model; "auto" = finetuned ckpt per task)
+# Usage: gpu_embed.sh MODEL OUTNAME CKPT_OR_- TASK [TASK...]   (CKPT "-" = base model; "auto[SUF]" = finetuned ckpt <M>__<task>[SUF])
 cd ~/misc/ilogs/research/aug-linear
 W=${NGPU:-8}
 M=$1; OUT=$2; CK=$3; shift 3
 for t in "$@"; do
   [ -f /data20/chandan.singh/cache/aug-linear/emb/$OUT/$t/embed_stats.json ] && { echo "skip $OUT $t"; continue; }
   CKARG=""
-  [ "$CK" = "auto" ] && CKARG="--ckpt /data20/chandan.singh/models/aug-linear/${M}__${t}"
-  [ "$CK" != "-" ] && [ "$CK" != "auto" ] && CKARG="--ckpt $CK"
+  case "$CK" in
+    -) ;;
+    auto*) CKARG="--ckpt /data20/chandan.singh/models/aug-linear/${M}__${t}${CK#auto}" ;;  # auto_bag -> <M>__<t>_bag
+    *) CKARG="--ckpt $CK" ;;
+  esac
   # K virtual ranks per GPU (run sequentially) so each rank holds at most ~8M n-grams.
   V=$(python3 -c "import json;print(json.load(open('/data20/chandan.singh/cache/aug-linear/ngrams/${t}_n2/stats.json'))['vocab'])")
   K=$(( (V + W * 8000000 - 1) / (W * 8000000) ))
