@@ -25,3 +25,5 @@ for m in voyage-4-nano qwen3-emb-0.6b; do
   run taskset -c $C12 .venv/bin/python -m al.speed v1 --model $m --workers 12
   run taskset -c $C12 .venv/bin/python -m al.speed v1 --model $m --workers 12 --cache
 done
+# main model of report 01 (Table 5 row 7): Qwen3-Embedding-4B; speed does not depend on its fine-tuning
+run taskset -c $C12 .venv/bin/python -m al.speed v1 --model qwen3-emb-4b --workers 12 --cache
