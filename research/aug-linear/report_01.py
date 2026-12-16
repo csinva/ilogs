@@ -292,7 +292,7 @@ def render():
                 out[t] = d[t]["test"]
         return out
 
-    ENC_SHORT = {"qwen3-emb-0.6b": "", "qwen3-emb-8b": "", "qwen3-emb-0.6b-ft": "0.6B doc", "qwen3-emb-0.6b-bag": "0.6B bags", "qwen3-emb-4b-bag": "4B bags"}
+    ENC_SHORT = {"qwen3-emb-0.6b": "", "qwen3-emb-0.6b-ft": "0.6B doc", "qwen3-emb-0.6b-bag": "0.6B bags", "qwen3-emb-4b-bag": "4B bags"}
     LR_SHORT = {"len": "lr 1e-2", "len_lr3e-3": "lr 3e-3", "len_lr1e-3": "lr 1e-3"}
 
     def picks(r):
@@ -324,10 +324,6 @@ def render():
         ("4B, n-gram bags (main version)", "Row 6 with the larger Qwen3-Embedding-4B as the encoder. This is the "
          "main version of this report (<a href=\"#fig-1\">Fig. 1</a>).", tv(sel("qwen3-emb-4b-bag")),
          picks(sel("qwen3-emb-4b-bag")), True),
-        ("8B, off the shelf", "Row 4 with Qwen3-Embedding-8B, the largest Qwen3-Embedding model, not fine-tuned (compare "
-         "row 4 for 0.6B; 4B off the shelf scores {s4o:.3f}). 8B has not been fine-tuned on "
-         "n-gram bags as in row 7.".format(s4o=sum(tv(sel("qwen3-emb-4b")).values()) / max(len(sel("qwen3-emb-4b")), 1)),
-         tv(sel("qwen3-emb-8b")), picks(sel("qwen3-emb-8b")), False),
     ]
 
     def lrow(k, name, setup, vals, pk, bold):
@@ -343,10 +339,10 @@ def render():
     lux_cells = "".join(f"<td>{lux[t]:.3f}</td>" for t in TASKS)
     tab6 = (f'<div class=wide><table id=tab-4><caption><div class=capw><b>Table 4.</b> Step by step from the published Aug-Linear recipe to '
             f'the main <b>linear</b> Aug-Linear model (one coefficient per n-gram). Rows 1-6 each change one thing relative '
-            f'to the row above (row 6 replaces row 5); row 7, the main version, is row 6 with a larger encoder; row 8 is row 4 with the largest encoder, off the shelf. All rows embed '
+            f'to the row above (row 6 replaces row 5); row 7, the main version, is row 6 with a larger encoder. All rows embed '
             f'word 1-2-grams and re-embed unseen test n-grams with the LM. <b>"Validation score"</b>: there is no new split. Each '
             f'task comes with fixed train, validation and test splits (<a href="#tab-1">Table 1</a>); every model is trained '
-            f'on train, the learning rate (rows 4-8) is picked per task on the validation score, as early '
+            f'on train, the learning rate (rows 4-7) is picked per task on the validation score, as early '
             f'stopping already does, and only the test score of the picked option is shown. <b>mean</b>: average test score '
             f'over the 8 tasks; diffs in parentheses against our Luxical-Two run (shaded; blue higher, red lower). Per-task '
             f'scores are to the right (scroll); small gray text under a score is the learning rate picked for that task.'
@@ -367,7 +363,7 @@ def render():
     sft, sbag = mn(tv(sel("qwen3-emb-0.6b-ft"))), mn(tv(sel("qwen3-emb-0.6b-bag")))
     sec32 = f"""<p>Follow-up (Dec. 15): do larger encoders help, and can the linear model, which keeps one coefficient per
 n-gram, match the MLP head? Off the shelf, larger encoders help the linear model a little:
-{s06:.3f} (0.6B), {s4:.3f} (4B), {s8:.3f} (8B; <a href="#tab-4">Table 4</a> rows 4 and 8), so the gain levels off by 4B. <a href="#tab-4">Table 4</a> builds up
+{s06:.3f} (0.6B), {s4:.3f} (4B), {s8:.3f} (8B), so the gain levels off by 4B. <a href="#tab-4">Table 4</a> builds up
 the linear model step by step. The learning rate inherited from the paper's MLP probe (1e-2) under-trains it; choosing 1e-2,
 3e-3 or 1e-3 per task on validation lifts 0.6B from {s06d:.3f} to {s06:.3f}. Fine-tuning the encoder on whole documents, as
 in the Aug-Linear paper, gives {sft:.3f}. Fine-tuning it instead as the Aug-Linear model itself, on bags of sampled n-grams,
