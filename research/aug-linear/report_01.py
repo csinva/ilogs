@@ -171,11 +171,12 @@ def scatter_fig(pts, lines, fid, cap, sub):
     """Mean score (y) against throughput (x, log scale). pts: (label, MiB/s, score, kind, tooltip, (dx, dy, anchor));
     kind: ref (Luxical-Two), cpu / gpu (Aug-Linear on CPU / H100), pub (Aug-Linear as published). lines: (label, score)."""
     import math
+    import re
     W, H, L, R, T, B = 760, 430, 56, 24, 12, 40
     x0, x1, y0, y1 = 0.2, 80.0, 0.69, 0.79
     X = lambda v: L + (math.log10(v) - math.log10(x0)) / (math.log10(x1) - math.log10(x0)) * (W - L - R)
     Y = lambda v: T + (y1 - v) / (y1 - y0) * (H - T - B)
-    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(cap)}" style="max-width:{W}px;font:12px system-ui,sans-serif">']
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(re.sub('<[^>]+>', ' ', cap))}" style="max-width:{W}px;font:12px system-ui,sans-serif">']
     for v in (0.2, 0.5, 1, 2, 5, 10, 20, 50):
         o.append(f'<line x1="{X(v):.1f}" y1="{T}" x2="{X(v):.1f}" y2="{H - B}" stroke="var(--track)"/>'
                  f'<text x="{X(v):.1f}" y="{H - B + 15}" text-anchor="middle" fill="var(--text-3)">{v:g}</text>')
@@ -197,7 +198,7 @@ def scatter_fig(pts, lines, fid, cap, sub):
         o.append(f'<g><title>{E(tip)}</title>{mark}<text x="{cx + dx:.1f}" y="{cy + dy:.1f}" text-anchor="{anc}" '
                  f'fill="var(--text-1)" font-size="11.5">{E(lab)} {v:.3f}</text></g>')
     o.append("</svg>")
-    return f'<figure id={fid}>{"".join(o)}<figcaption><b>Fig. {fid.split("-")[1]}.</b> <span style="font-weight:400">{cap}</span><div class=sub style="font-weight:400">{sub}</div></figcaption></figure>'
+    return f'<figure id={fid}>{"".join(o)}<figcaption><b>Fig. {fid.split("-")[1]}.</b> <div style="font-weight:400;display:inline">{cap}</div><div class=sub style="font-weight:400">{sub}</div></figcaption></figure>'
 
 
 # ---------------------------------------------------------------------------------------------- render
@@ -547,30 +548,32 @@ and activation checkpointing (one GPU).</li></ul></details>"""
            ("Aug-Linear as published", q12, pub, "pub", "Aug-Linear as in the paper: voyage-4-nano off the shelf, sum of n-gram "
             "embeddings, linear model, lr 1e-2; one H100 (n-grams seen in train cached)", (9, 4, "start"))]
     pts = [p for p in pts if p[1] and p[2]]
+    LEG = {
+        "Luxical-Two": "our run of the released Luxical-Two model (TF-IDF-weighted subword 1-5-grams, 256-d vector, MLP head).",
+        "v2 linear": "Aug-Linear v2 with the linear model: one coefficient per n-gram seen in train, summed over the document's "
+                     "n-grams, so no LM runs at test time. Encoder per task among Qwen3-Embedding-0.6B and 4B, fine-tuned on "
+                     "documents or on n-gram bags (chosen on validation); the encoder does not change the speed.",
+        "v2 MLP head": "Aug-Linear v2 features with Luxical-Two's MLP head: cached 1,024-d vectors of the train n-grams, "
+                       "averaged per document; Qwen3-Embedding-0.6B fine-tuned on documents.",
+        "v1 linear": "Aug-Linear v1 with the linear model: the LM embeds test n-grams unseen in train (seen ones are cached); "
+                     "Qwen3-Embedding-0.6B fine-tuned on documents or n-gram bags. With the 4B encoder v1 reaches "
+                     f"{lin4 or float('nan'):.3f}, speed not measured.",
+        "v1 MLP head": "Aug-Linear v1 features with Luxical-Two's MLP head; Qwen3-Embedding-0.6B fine-tuned on documents.",
+        "Aug-Linear as published": "the original Aug-Linear recipe: voyage-4-nano off the shelf, sum of the n-gram embeddings, "
+                                   "linear model (lr 1e-2), v1.",
+    }
     fig0 = scatter_fig(
         pts, [("Qwen3-Embedding-0.6B, whole document (paper)", sum(PAPER["Qwen3-Emb-0.6B"]) / 8),
               ("sklearn TF-IDF and fastText (paper)", sum(PAPER["fastText"]) / 8)], "fig-1",
-        "Mean classification score over the 8 Luxical 2.0 tasks against throughput (higher and further right is better): "
-        "Luxical-Two (gray) and the best Aug-Linear model (blue) under each condition: v1 lets the LM embed test n-grams unseen "
-        "in train, v2 drops them and needs no LM; linear model or the MLP head of Luxical-Two. v1 points use Qwen3-Embedding-0.6B. "
-        "Circles: CPU (12 cores); squares: one H100. "
-        f"With a 4B encoder, Aug-Linear v1 reaches {lin4 or float('nan'):.3f} with the linear model, but its speed was not measured; "
-        "v2 runs at the same speed for any encoder, since it only looks up per-n-gram coefficients.",
+        "Mean classification score over the 8 Luxical 2.0 tasks against throughput (higher and further right is better). "
+        "Circles: CPU (12 cores); squares: one H100; gray: Luxical-Two; blue: Aug-Linear."
+        + "<ul style='margin:.3rem 0 0 1.1rem;padding:0'>" + "".join(
+            f"<li><b>{lab}</b> ({v:.3f}, {x:.1f} MiB/s): {LEG[lab]}</li>" for lab, x, v, *_ in pts) +
+        "<li><b>dashed lines</b>: scores reported in the Luxical 2.0 paper for Qwen3-Embedding-0.6B embedding the whole "
+        "document and for sklearn TF-IDF and fastText (both 0.761); their speed was not measured here.</li></ul>",
         "Scores: test, mean of 3 seeds per task (<a href=\"#tab-2\">Table 2</a>, <a href=\"#tab-5\">Table 5</a>); "
         "encoder and learning rate chosen per task on validation. Speeds: raw text to scores, measured in one job on the "
         "same machine (<a href=\"#tab-3\">Table 3</a>). Dashed lines: paper baselines whose speed we did not measure. Hover a point for its setup.")
-
-    summary = (f"We rebuilt the 8 classification tasks of <a href=\"https://arxiv.org/abs/2612.17639\">Luxical 2.0</a> with the "
-               f"paper's code and reproduced its main result: Luxical-Two scores <b>{lux_mean:.3f}</b> mean over the 8 tasks "
-               f"(paper {paper_lux:.3f}). In this first round, with a linear model as in the Aug-Linear paper, Aug-Linear stays below it: the best is "
-               f"{name(bestlin)} ({bestlin[0] - lux_mean:+.3f}). Feeding the same n-gram features to the paper's MLP head, "
-               f"{name(best)} ({best[0] - lux_mean:+.3f}, within the 0.001-0.007 seed spread) "
-               f"{'ties' if abs(best[0] - lux_mean) < 0.005 else ('beats' if best[0] > lux_mean else 'trails')} Luxical-Two "
-               f"(<a href=\"#tab-2\">Table 2</a>), ahead on {' and '.join(wins) if wins else 'no task'}. "
-               f"Three changes close the gap from plain Aug-Linear ({mean8(('voyage-4-nano', 'linear')):.3f} for voyage-4-nano): "
-               f"averaging instead of summing the n-gram embeddings, fine-tuning the encoder on the task, and the MLP head. "
-               + v2txt + speedtxt + lintxt + f"Generated {tz} ET.")
-
 
     cov = [v["train_vocab"] / v["vocab"] for v in ng.values()] or [0]
 
@@ -631,7 +634,7 @@ is good on all tasks, instead of choosing per task.</li>
 .note{{color:var(--text-3);font-size:.8em}} table td,table th{{white-space:nowrap}} table{{font-size:.78rem}} .wide caption{{white-space:normal}} #tab-2 .dd,#tab-4 .dd,#tab-5 .dd{{display:block;line-height:1.1}} #tab-5 td:first-child{{white-space:normal;max-width:15rem}} td.note{{white-space:normal;min-width:16rem;text-align:left}} .sub{{color:var(--text-3);font-size:.85em}} tr.grp td{{background:#f3f6fa}}</style></head><body>
 <nav class=topnav><a href="../../compress_v1/reports/index.html">&larr; All reports</a></nav>
 <h1>01. Aug-Linear as a baseline for Luxical 2.0</h1>
-<p class=box><b>Summary.</b> {summary}</p>
+<p class=sub>Generated {tz} ET.</p>
 {fig0}
 <ul class=lead>
 <li><b>Goal</b>: check whether Aug-Linear (<a href="https://www.nature.com/articles/s41467-023-43713-1">Singh et al., Nat. Commun. 2023</a>) beats Luxical-Two on the Luxical 2.0 classification suite (<a href="#tab-2">Table 2</a>), first in accuracy, then in speed (<a href="#tab-3">Table 3</a>).</li>
