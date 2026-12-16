@@ -30,8 +30,6 @@ H100_PEAK = 989e12
 
 # key -> (hf id, pooling, output dim kept)
 MODELS = {
-    "modernbert-base": ("answerdotai/ModernBERT-base", "mean", None),
-    "modernbert-large": ("answerdotai/ModernBERT-large", "mean", None),
     "qwen3-emb-0.6b": ("Qwen/Qwen3-Embedding-0.6B", "last", None),
     # larger Qwen3 embedders, truncated to their 1,024-d Matryoshka prefix (same width as the models above)
     "qwen3-emb-4b": ("Qwen/Qwen3-Embedding-4B", "last", 1024),

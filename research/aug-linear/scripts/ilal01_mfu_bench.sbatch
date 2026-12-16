@@ -13,7 +13,7 @@
 cd ~/misc/ilogs/research/aug-linear
 export HF_HOME=/data20/chandan.singh/cache/aug-linear/hf_cache TOKENIZERS_PARALLELISM=true
 nvidia-smi --query-gpu=name,memory.used,utilization.gpu --format=csv
-for m in modernbert-base qwen3-emb-0.6b voyage-4-nano; do
+for m in qwen3-emb-0.6b voyage-4-nano; do
   for tb in 32768 131072 524288; do
     echo "== $m token_budget=$tb"
     .venv/bin/python -m al.embed_ngrams --task arxiv_subject --model $m --out bench --rank 0 --world 8 --token-budget $tb --bench 2>&1 | grep -E '^\{|Error|error' | tail -3

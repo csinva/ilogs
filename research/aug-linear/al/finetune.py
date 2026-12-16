@@ -5,7 +5,7 @@ Model: encoder + pooling (as in al.embed_ngrams) + linear head; CE (multiclass) 
 multilabel). AdamW, linear warmup (5%) and decay, bf16 autocast, 1 epoch, documents truncated to
 --max-len tokens. Saves the encoder (no head) + tokenizer to /data20/chandan.singh/models/aug-linear/.
 
-Usage: python -m al.finetune --task arxiv_subject --model modernbert-base [--max-train 400000]
+Usage: python -m al.finetune --task arxiv_subject --model qwen3-emb-0.6b [--max-train 400000]
 """
 
 import argparse
@@ -23,7 +23,7 @@ from al.embed_ngrams import H100_PEAK, MODELS, load_model, nonembedding_params, 
 from al.tasks import TASKS, load_split
 
 CKPT_ROOT = Path("/data20/chandan.singh/models/aug-linear")
-LR = {"modernbert-base": 5e-5, "modernbert-large": 3e-5, "qwen3-emb-0.6b": 2e-5, "voyage-4-nano": 3e-5, "qwen3-emb-4b": 2e-5,
+LR = {"qwen3-emb-0.6b": 2e-5, "voyage-4-nano": 3e-5, "qwen3-emb-4b": 2e-5,
       "qwen3-emb-8b": 1e-5}
 
 

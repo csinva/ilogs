@@ -46,8 +46,7 @@ PAPER = {  # Luxical 2.0 (arXiv 2612.17639) Table 2, test
     "Qwen3-Emb-0.6B": [0.913, 0.683, 0.764, 0.986, 0.974, 0.680, 0.525, 0.723],
 }
 MODELS = [("voyage-4-nano", "voyage-4-nano", "https://huggingface.co/voyageai/voyage-4-nano"),
-          ("qwen3-emb-0.6b", "Qwen3-Emb-0.6B", "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B"),
-          ("modernbert-base", "ModernBERT-base", "https://huggingface.co/answerdotai/ModernBERT-base")]
+          ("qwen3-emb-0.6b", "Qwen3-Emb-0.6B", "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B")]
 H100_NODE_GPUS = 8
 
 
@@ -244,7 +243,7 @@ def render():
             row("Luxical-Two <span class=note>paper</span>", dict(zip(TASKS, PAPER["Luxical-Two"])))]
     for k in ("Qwen3-Emb-0.6B", "sklearn TF-IDF", "fastText"):
         rows.append(row(f"{k} <span class=note>paper</span>", dict(zip(TASKS, PAPER[k]))))
-    P1_ENC = ("voyage-4-nano", "qwen3-emb-0.6b", "modernbert-base")
+    P1_ENC = ("voyage-4-nano", "qwen3-emb-0.6b")
     groups = {"linear": [], "mlp": []}
     for (emb, key) in P:
         if emb == "luxical-two":
@@ -600,8 +599,8 @@ long documents dominate. Dividing by the n-gram count (still one coefficient per
 {m8('voyage-4-nano', 'mlp__len')} (MLP head). TF-IDF weighting with L2 normalization, Luxical's own weighting, gives the same as
 the mean ({m8('voyage-4-nano-ft', 'linear__tfidf_l2')} vs {m8('voyage-4-nano-ft', 'linear__len')} with the fine-tuned encoder).</li>
 <li><b>Fine-tuning helps every encoder.</b> With mean pooling, fine-tuning on each task's train split adds
-{ftgain('qwen3-emb-0.6b')} for Qwen3-Embedding-0.6B, {ftgain('voyage-4-nano')} for voyage-4-nano and
-{ftgain('modernbert-base')} for ModernBERT-base (linear model / MLP head). The gains are modest because the encoder is tuned
+{ftgain('qwen3-emb-0.6b')} for Qwen3-Embedding-0.6B and {ftgain('voyage-4-nano')} for voyage-4-nano (linear model / MLP
+head). The gains are modest because the encoder is tuned
 on whole documents but then embeds isolated 1-2-grams, so only part of what it learns transfers to the n-gram vectors.</li>
 <li><b>Where the gap is.</b> Per task, the best configuration trails Luxical-Two most on {losses}: tasks where longer
 phrases and document-level style matter, and where Luxical's subword 1-5-grams and its distillation from four full-document
@@ -609,9 +608,8 @@ embedding models help, while Aug-Linear sees only word 1-2-grams. It is ahead on
 Reddit comments with 29k training examples, where an LM's prior on what a word or bigram means matters more than weights
 learned from little data, and on Language ID ({gap('language_id')}).</li>
 <li><b>Encoders.</b> Off the shelf, voyage-4-nano and Qwen3-Embedding-0.6B are close ({m8('voyage-4-nano', 'mlp__len')}
-and {m8('qwen3-emb-0.6b', 'mlp__len')}, mean pooling, MLP head) and ModernBERT-base, a masked LM without embedding training,
-is behind ({m8('modernbert-base', 'mlp__len')}). After fine-tuning Qwen3 is best ({m8('qwen3-emb-0.6b-ft', 'mlp__len')}, against
-{m8('voyage-4-nano-ft', 'mlp__len')} for voyage-4-nano and {m8('modernbert-base-ft', 'mlp__len')} for ModernBERT).</li>
+and {m8('qwen3-emb-0.6b', 'mlp__len')}, mean pooling, MLP head). After fine-tuning Qwen3 is best
+({m8('qwen3-emb-0.6b-ft', 'mlp__len')}, against {m8('voyage-4-nano-ft', 'mlp__len')} for voyage-4-nano).</li>
 <li><b>Re-embedding unseen n-grams vs the n-gram dictionary only.</b> Unseen n-grams carry little signal once the table covers all train n-grams ({min(cov):.0%}-{max(cov):.0%} of all n-grams per task,
 <a href="#tab-1">Table 1</a>), so dropping them changes the per-task scores by {min(v1v2):+.3f} to {max(v1v2):+.3f} (<a href="#tab-2">Table 2</a>). The n-gram dictionary only variant is the one to deploy:
 it is a hash-table lookup plus a sum, {sp2['MiB_s'] / lx['MiB_s']:.1f}x faster than Luxical-Two on CPU with a linear model,
@@ -639,7 +637,7 @@ is good on all tasks, instead of choosing per task.</li>
 <ul class=lead>
 <li><b>Goal</b>: check whether Aug-Linear (<a href="https://www.nature.com/articles/s41467-023-43713-1">Singh et al., Nat. Commun. 2023</a>) beats Luxical-Two on the Luxical 2.0 classification suite (<a href="#tab-2">Table 2</a>), first in accuracy, then in speed (<a href="#tab-3">Table 3</a>).</li>
 <li><b>Data</b>: the paper's 8 tasks (<a href="#tab-1">Table 1</a>), rebuilt with the <a href="https://github.com/datologyai/luxical">luxical repo</a>'s prepare scripts. StackOverflow Tags uses an approximate StackSample (Kaggle-only) rebuilt from <a href="https://huggingface.co/datasets/mikex86/stackoverflow-posts">mikex86/stackoverflow-posts</a>.</li>
-<li><b>Aug-Linear</b>: word 1-2-grams of each document, each embedded by an encoder (<a href="{MODELS[0][2]}">voyage-4-nano</a>, <a href="{MODELS[1][2]}">Qwen3-Embedding-0.6B</a>, <a href="{MODELS[2][2]}">ModernBERT-base</a>), off the shelf or first fine-tuned on the task's train split; document vector = sum (as in the Aug-Linear paper) or mean of the n-gram embeddings; linear model fit on train (early stopping on validation), or the paper's MLP head for comparison.</li>
+<li><b>Aug-Linear</b>: word 1-2-grams of each document, each embedded by an encoder (<a href="{MODELS[0][2]}">voyage-4-nano</a>, <a href="{MODELS[1][2]}">Qwen3-Embedding-0.6B</a>), off the shelf or first fine-tuned on the task's train split; document vector = sum (as in the Aug-Linear paper) or mean of the n-gram embeddings; linear model fit on train (early stopping on validation), or the paper's MLP head for comparison.</li>
 <li><b>Evaluation</b>: the paper's protocol through the luxical repo's <code>embeval</code> (3 seeds, early stopping, multilabel threshold tuned on validation); test metrics as in the paper's Table 2.</li>
 <li><b>Layout</b>: <a href="#fig-1">Fig. 1</a> score against speed, <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> design, <a href="#sec-3">Sec. 3</a> results, <a href="#sec-4">Sec. 4</a> analysis, <a href="#sec-5">Sec. 5</a> next steps.</li>
 </ul>
@@ -658,8 +656,8 @@ n-grams; Luxical learns its table by distillation and adds a non-linear MLP, Aug
 {tab1}
 <ul>
 <li><b>Luxical-Two</b>: <a href="https://huggingface.co/DatologyAI/luxical-two">DatologyAI/luxical-two</a> through the native <code>luxical</code> API on CPU, then <code>embeval</code>'s 2-layer ReLU MLP (width 384, AdamW lr 1e-2, batch 4,096 (n/4 for Book Genres), early stopping patience 10 on validation loss, 3 seeds), exactly as Appendix D.1.</li>
-<li><b>Aug-Linear n-grams</b>: documents split into word tokens (Unicode <code>\\w+</code> runs and single punctuation marks, case kept), all 1- and 2-grams of the full document counted. Each unique n-gram is embedded alone by the encoder (mean pooling for voyage-4-nano, truncated to its 1,024-d Matryoshka prefix, and ModernBERT; last-token pooling with the appended end-of-text token for Qwen3-Embedding).</li>
-<li><b>Fine-tuning</b> (as in the Aug-Linear paper): encoder + same pooling + linear head trained on the task's train split only (full documents truncated to 256 tokens, 1 epoch, AdamW, batch 128, lr 4e-5 / 3e-5 / 8e-5 for voyage / Qwen3 / ModernBERT, 5% warmup then linear decay). The head is discarded; the fine-tuned encoder embeds the n-grams.</li>
+<li><b>Aug-Linear n-grams</b>: documents split into word tokens (Unicode <code>\\w+</code> runs and single punctuation marks, case kept), all 1- and 2-grams of the full document counted. Each unique n-gram is embedded alone by the encoder (mean pooling for voyage-4-nano, truncated to its 1,024-d Matryoshka prefix; last-token pooling with the appended end-of-text token for Qwen3-Embedding).</li>
+<li><b>Fine-tuning</b> (as in the Aug-Linear paper): encoder + same pooling + linear head trained on the task's train split only (full documents truncated to 256 tokens, 1 epoch, AdamW, batch 128, lr 4e-5 / 3e-5 for voyage / Qwen3, 5% warmup then linear decay). The head is discarded; the fine-tuned encoder embeds the n-grams.</li>
 <li><b>Aug-Linear model</b>: features standardized on train, then a linear layer trained with the same <code>embeval</code> trainer, early stopping and metrics as the MLP probe (logistic regression for binary and multilabel tasks, softmax regression for multiclass). The lower block of <a href="#tab-2">Table 2</a> instead feeds the same features to the paper's MLP head.</li>
 <li><b>Re-embed unseen n-grams vs n-gram dictionary only</b>: the first uses every n-gram of a test document (the LM embeds n-grams never seen in train); the second keeps only n-grams seen in train, i.e. a fixed table of per-n-gram coefficients and no LM at test time (<a href="#tab-2">Table 2</a>).</li>
 <li><b>Speed</b> (<a href="#tab-3">Table 3</a>): one Slurm job on one machine times Luxical-Two (native <code>luxical</code>, Rust tokenizer + Numba), Aug-Linear with the n-gram dictionary only (Python dict lookup of word 1-2-grams in forked worker processes; tables filled with random values, which does not change the work) and the re-embed unseen n-grams variant (CPU workers extract n-grams, one H100 embeds each batch's unique n-grams).</li>
@@ -700,8 +698,8 @@ scripts/launch_prepare.sh fineweb_edu amazon_products arxiv_subject language_id 
 .venv/bin/python scripts/build_stacksample_approx.py && scripts/launch_prepare.sh stackoverflow_tags
 scripts/luxical_all.sh &lt;tasks&gt;                         # Luxical-Two embeddings + MLP probe (CPU)
 scripts/cpu_prep.sh &lt;tasks&gt;                            # n-gram counts + pre-tokenization (CPU)
-sbatch -J ilal01-voyage scripts/ilal01_gpus.sbatch "scripts/pipeline_model.sh voyage-4-nano 4e-5 &lt;tasks&gt;"   # and qwen3-emb-0.6b 3e-5, modernbert-base 8e-5
-# pooling variants and the n-gram dictionary only variant (EMB = voyage-4-nano[-ft], qwen3-emb-0.6b[-ft], modernbert-base[-ft]), 1 GPU each:
+sbatch -J ilal01-voyage scripts/ilal01_gpus.sbatch "scripts/pipeline_model.sh voyage-4-nano 4e-5 &lt;tasks&gt;"   # and qwen3-emb-0.6b 3e-5
+# pooling variants and the n-gram dictionary only variant (EMB = voyage-4-nano[-ft], qwen3-emb-0.6b[-ft]), 1 GPU each:
 sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB 'linear mlp' '--norm len --tag len' &lt;tasks&gt;"
 sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB 'linear mlp' '--norm len --v2 --tag len_v2' &lt;tasks&gt;"
 sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB 'mlp' '--feat _tfidf --norm l2 --tag tfidf_l2' &lt;tasks&gt;"
@@ -720,8 +718,8 @@ sbatch scripts/ilal01_gpus.sbatch "SUF=_bag ATTN=eager scripts/gpu_finetune.sh q
 </pre>
 <p>Prompt for a coding agent: "Reproduce the main classification result (Table 2) of arXiv 2612.17639 (Luxical 2.0) with the
 datologyai/luxical repo's evaluations/*/prepare.py scripts and embeval probe, and add Aug-Linear (Singh et al., Nat. Commun. 2023) as a
-baseline: sum the embeddings of every word 1-2-gram of a document from voyageai/voyage-4-nano, Qwen/Qwen3-Embedding-0.6B and
-answerdotai/ModernBERT-base (off the shelf and fine-tuned on each task's train split), fit a linear model (and the paper's MLP head) on the sum and on the mean of the n-gram embeddings,
+baseline: sum the embeddings of every word 1-2-gram of a document from voyageai/voyage-4-nano and Qwen/Qwen3-Embedding-0.6B
+(off the shelf and fine-tuned on each task's train split), fit a linear model (and the paper's MLP head) on the sum and on the mean of the n-gram embeddings,
 compare re-embedding unseen test n-grams with the LM against an n-gram dictionary built from train only, and time both against Luxical-Two on 12 CPU cores
 and one H100. Then try Qwen3-Embedding-4B and 8B, choose the linear model's learning rate per task on validation, and
 fine-tune the encoder end to end as an Aug-Linear model on 64 sampled n-grams per document (train split only), choosing per task

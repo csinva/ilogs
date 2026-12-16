@@ -3,7 +3,7 @@
 cd ~/misc/ilogs/research/aug-linear
 for t in "$@"; do
   [ -f /data20/chandan.singh/cache/aug-linear/ngrams/${t}_n2/stats.json ] || .venv/bin/python -m al.ngrams --task $t --n 2 --procs 48
-  for m in modernbert-base qwen3-emb-0.6b voyage-4-nano; do
+  for m in qwen3-emb-0.6b voyage-4-nano; do
     .venv/bin/python -m al.pretokenize --task $t --model $m --procs 48 2>&1 | grep -v -i warn
   done
 done
