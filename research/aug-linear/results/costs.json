@@ -480,6 +480,26 @@
    "model": null,
    "ckpt": null
   },
+  "qwen3-emb-8b-bag/book_genres": {
+   "ngrams": 953262,
+   "tokens": 3637745,
+   "gpu_sec_embed": 93.62025809288025,
+   "max_rank_total_sec": 99.28411173820496,
+   "mfu_mean": 0.5458026541596526,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-8b-bag/goemotions": {
+   "ngrams": 220401,
+   "tokens": 755553,
+   "gpu_sec_embed": 19.567113876342773,
+   "max_rank_total_sec": 132.65205883979797,
+   "mfu_mean": 0.5423920381005438,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
   "voyage-4-nano/amazon_products": {
    "ngrams": 24702209,
    "tokens": 77867487,
@@ -1017,6 +1037,42 @@
    "val_quick": 0.5473504066467285,
    "val_metric": "micro-F1@0.5 (binary: F1)"
   },
+  "qwen3-emb-8b__book_genres_bag": {
+   "task": "book_genres",
+   "model": "qwen3-emb-8b",
+   "n_train": 5394,
+   "steps": 632,
+   "bs": 128,
+   "accum": 1,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "ao8bit_bf16",
+   "train_sec": 2667.9530696868896,
+   "tokens": 14753658,
+   "mfu": 0.233032231341182,
+   "val_quick": 0.6223585605621338,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
+  "qwen3-emb-8b__goemotions_bag": {
+   "task": "goemotions",
+   "model": "qwen3-emb-8b",
+   "n_train": 29367,
+   "steps": 688,
+   "bs": 128,
+   "accum": 1,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "ao8bit_bf16",
+   "train_sec": 2841.5784924030304,
+   "tokens": 15139319,
+   "mfu": 0.22451282299782738,
+   "val_quick": 0.46200084686279297,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
   "voyage-4-nano__amazon_products": {
    "task": "amazon_products",
    "model": "voyage-4-nano",
@@ -1488,7 +1544,7 @@
   {
    "job": "2696078",
    "name": "ilal01-bag8A",
-   "sec": 1693,
+   "sec": 3561,
    "gpus": 2
   },
   {

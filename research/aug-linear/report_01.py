@@ -329,6 +329,12 @@ def render():
     s06, s4, s8 = mn(tv(sel("qwen3-emb-0.6b"))), mn(tv(sel("qwen3-emb-4b"))), mn(tv(sel("qwen3-emb-8b")))
     s06d = mn(col_vals(P, ("qwen3-emb-0.6b", "linear__len")))
     sft, sbag = mn(tv(sel("qwen3-emb-0.6b-ft"))), mn(tv(sel("qwen3-emb-0.6b-bag")))
+    b8, b4 = sel("qwen3-emb-8b-bag"), sel("qwen3-emb-4b-bag")
+    s8bag = ""
+    if b8 and len(b8) < 8:
+        s8bag = (" The same bag fine-tuning on Qwen3-Embedding-8B (bf16 weights with stochastic rounding, as fp32 weights do not fit "
+                 "one GPU) was run first on " + " and ".join(f"{TNAME[t]} ({b8[t][0]:.3f}, against {b4[t][0]:.3f} for 4B)" for t in TASKS if t in b8)
+                 + "; it did not improve on 4B there, so the other tasks were not run.")
     sec32 = f"""<p>Do larger encoders help, and can the linear model, which keeps one coefficient per
 n-gram, match Luxical-Two? Off the shelf, larger encoders help the linear model a little:
 {s06:.3f} (0.6B), {s4:.3f} (4B), {s8:.3f} (8B), so the gain levels off by 4B. <a href="#tab-4">Table 4</a> builds up
@@ -339,8 +345,8 @@ gives {sbag:.3f}: better on {', '.join(TSHORT[t] for t in TASKS if t in sel('qwe
 but worse on {', '.join(TSHORT[t] for t in TASKS if t in sel('qwen3-emb-0.6b-bag') and sel('qwen3-emb-0.6b-bag')[t][0] < sel('qwen3-emb-0.6b-ft')[t][0])}
 (FineWeb-Edu is a judgment of whole-document quality, where whole-document fine-tuning transfers better). The same bag
 fine-tuning on Qwen3-Embedding-4B gives the main version of this report, <b>{main_m or float('nan'):.3f}</b>
-({(main_m or float('nan')) - lux_mean:+.3f} against Luxical-Two; {s4:.3f} for 4B off the shelf). Scale helps once the
-encoder is trained as an Aug-Linear model, unlike off the shelf.</p>
+({(main_m or float('nan')) - lux_mean:+.3f} against Luxical-Two; {s4:.3f} for 4B off the shelf).{s8bag} With bag fine-tuning,
+the larger encoder adds {(main_m or float('nan')) - sbag:+.3f} (0.6B to 4B); off the shelf, 0.6B to 8B adds {s8 - s06:+.3f}.</p>
 <details><summary>How n-gram bag fine-tuning works</summary><ul>
 <li>For each training document, 64 n-grams are drawn with replacement in proportion to their counts, so the mean of their
 embeddings is an unbiased estimate of the mean-pooled Aug-Linear feature. Each n-gram is embedded alone (last-token pooling
