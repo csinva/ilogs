@@ -144,28 +144,6 @@ def table_scores(P, cols, ref_key, cap, tid):
             f'{"".join(rows)}</table></div>')
 
 
-def bar_fig(items, fid, cap, sub):
-    """Horizontal bars of the mean classification score. items: list of (label, value, group, tooltip)."""
-    W, rowh, L, R = 760, 22, 250, 70
-    H = rowh * len(items) + 34
-    lo, hi = 0.55, 0.82
-    X = lambda v: L + (min(max(v, lo), hi) - lo) / (hi - lo) * (W - L - R)
-    col = {"ref": "var(--text-3)", "paper": "var(--track)", "aug": "var(--bar)", "augft": "var(--accent)"}
-    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(cap)}" style="max-width:{W}px;font:12px system-ui,sans-serif">']
-    for k in range(6):
-        v = lo + k * (hi - lo) / 5
-        o.append(f'<line x1="{X(v):.1f}" y1="4" x2="{X(v):.1f}" y2="{H - 24}" stroke="var(--track)"/>'
-                 f'<text x="{X(v):.1f}" y="{H - 8}" text-anchor="middle" fill="var(--text-3)">{v:.3f}</text>')
-    for i, (lab, v, g, tip) in enumerate(items):
-        y = 6 + i * rowh
-        o.append(f'<g><title>{E(tip)}</title><text x="{L - 8}" y="{y + 14}" text-anchor="end" fill="var(--text-2)">{E(lab)}</text>'
-                 f'<rect x="{L}" y="{y + 3}" width="{X(v) - L:.1f}" height="{rowh - 8}" rx="3" fill="{col[g]}" '
-                 f'stroke="{"var(--text-3)" if g == "paper" else "none"}"/>'
-                 f'<text x="{X(v) + 5:.1f}" y="{y + 14}" fill="var(--text-1)">{v:.3f}</text></g>')
-    o.append("</svg>")
-    return f'<figure id={fid}>{"".join(o)}<figcaption><b>Fig. {fid.split("-")[1]}.</b> <span style="font-weight:400">{cap}</span><div class=sub style="font-weight:400">{sub}</div></figcaption></figure>'
-
-
 def scatter_fig(pts, lines, fid, cap, sub):
     """Mean score (y) against throughput (x, log scale). pts: (label, MiB/s, score, kind, tooltip, (dx, dy, anchor));
     kind: ref (Luxical-Two), cpu / gpu (Aug-Linear on CPU / H100), pub (Aug-Linear as published). lines: (label, score)."""
@@ -185,10 +163,11 @@ def scatter_fig(pts, lines, fid, cap, sub):
                  f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="var(--text-3)">{v:.2f}</text>')
     o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">throughput, MiB of raw text per second (log scale)</text>'
              f'<text transform="translate(13,{(T + H - B) / 2}) rotate(-90)" text-anchor="middle" fill="var(--text-2)">mean score, 8 tasks</text>')
-    for lab, v in lines:
+    for k, (lab, v) in enumerate(lines):  # labels at the right end: first above its line, the others below
+        ty = Y(v) - 4 if k == 0 else Y(v) + 13
         o.append(f'<g><title>{E(lab)}: {v:.3f} (paper; speed not measured here)</title><line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" '
-                 f'y2="{Y(v):.1f}" stroke="var(--text-3)" stroke-dasharray="4 3"/><text x="{L + 4}" y="{Y(v) - 4:.1f}" '
-                 f'fill="var(--text-3)" font-size="11">{E(lab)} {v:.3f}</text></g>')
+                 f'y2="{Y(v):.1f}" stroke="var(--text-3)" stroke-dasharray="4 3"/><text x="{W - R - 4}" y="{ty:.1f}" '
+                 f'text-anchor="end" fill="var(--text-3)" font-size="11">{E(lab)} {v:.3f}</text></g>')
     col = {"ref": "var(--text-2)", "cpu": "var(--accent)", "gpu": "var(--accent)", "pub": "var(--bar)"}
     for lab, x, v, kind, tip, (dx, dy, anc) in pts:
         cx, cy = X(x), Y(v)
@@ -208,7 +187,6 @@ def render():
     tz = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M")
     lux = col_vals(P, ("luxical-two", "mlp"))
     lux_mean = sum(lux.values()) / len(lux)
-    paper_lux = sum(PAPER["Luxical-Two"]) / 8
 
     # ---- performance: one row per configuration, task columns, diffs vs our Luxical-Two run
     ref = lux
@@ -249,7 +227,7 @@ def render():
         if emb == "luxical-two":
             continue
         head_, _, tag = key.partition("__")
-        # Table 2 / Fig. 2 / summary cover the phase-1 grid only; Sec. 3.2 runs (4B, 8B, bags, lr tags) have their own tables
+        # Table 2 covers the phase-1 grid only; Sec. 3.2 runs (4B, 8B, bags, lr tags) have their own tables
         if "v2" in tag or emb.removesuffix("-ft") not in P1_ENC or tag not in ("", "len", "l2", "tfidf_l2"):
             continue
         groups[head_].append((emb, tag))
@@ -292,6 +270,8 @@ def render():
                 out[t] = d[t]["test"]
         return out
 
+    dict_speedup = ((S.get("auglinear-v2_w1_cpu12") or {}).get("MiB_s", float("nan"))
+                    / (S.get("luxical-two_cpu12") or {}).get("MiB_s", float("nan")))
     ENC_SHORT = {"qwen3-emb-0.6b": "", "qwen3-emb-0.6b-ft": "0.6B doc", "qwen3-emb-0.6b-bag": "0.6B bags", "qwen3-emb-4b-bag": "4B bags"}
     LR_SHORT = {"len": "lr 1e-2", "len_lr3e-3": "lr 3e-3", "len_lr1e-3": "lr 1e-3"}
 
@@ -321,8 +301,12 @@ def render():
          "64 of its n-grams are sampled in proportion to their counts, each embedded alone, averaged, then a linear layer. The "
          "encoder is trained on the same kind of input it sees when building features (single n-grams).",
          tv(sel("qwen3-emb-0.6b-bag")), picks(sel("qwen3-emb-0.6b-bag")), False),
-        ("4B, n-gram bags (main version)", "Row 6 with the larger Qwen3-Embedding-4B as the encoder. This is the "
-         "main version of this report (<a href=\"#fig-1\">Fig. 1</a>).", tv(sel("qwen3-emb-4b-bag")),
+        ("4B, n-gram bags", "Row 6 with the larger Qwen3-Embedding-4B as the encoder.", tv(sel("qwen3-emb-4b-bag")),
+         picks(sel("qwen3-emb-4b-bag")), False),
+        ("n-gram dictionary only (main version)", "Row 7's model, but test n-grams never seen in train are dropped: the "
+         "model becomes a dictionary of one coefficient per train n-gram, and no LM runs at test time. The main version of "
+         f"this report (<a href=\"#fig-1\">Fig. 1</a>), {dict_speedup:.1f}x faster than Luxical-Two on CPU. Same learning rate as row 7.",
+         v2_of({t: (x[0], x[1], f"qwen3-emb-4b-bag:{x[2]}") for t, x in sel("qwen3-emb-4b-bag").items()}),
          picks(sel("qwen3-emb-4b-bag")), True),
     ]
 
@@ -339,10 +323,10 @@ def render():
     lux_cells = "".join(f"<td>{lux[t]:.3f}</td>" for t in TASKS)
     tab6 = (f'<div class=wide><table id=tab-4><caption><div class=capw><b>Table 4.</b> Step by step from the published Aug-Linear recipe to '
             f'the main <b>linear</b> Aug-Linear model (one coefficient per n-gram). Rows 1-6 each change one thing relative '
-            f'to the row above (row 6 replaces row 5); row 7, the main version, is row 6 with a larger encoder. All rows embed '
-            f'word 1-2-grams and re-embed unseen test n-grams with the LM. <b>"Validation score"</b>: there is no new split. Each '
+            f'to the row above (row 6 replaces row 5); row 7 is row 6 with a larger encoder; row 8, the main version, is row 7 '
+            f'with the n-gram dictionary only. All rows embed word 1-2-grams; rows 1-7 re-embed unseen test n-grams with the LM. <b>"Validation score"</b>: there is no new split. Each '
             f'task comes with fixed train, validation and test splits (<a href="#tab-1">Table 1</a>); every model is trained '
-            f'on train, the learning rate (rows 4-7) is picked per task on the validation score, as early '
+            f'on train, the learning rate (rows 4-7; row 8 keeps those of row 7) is picked per task on the validation score, as early '
             f'stopping already does, and only the test score of the picked option is shown. <b>mean</b>: average test score '
             f'over the 8 tasks; diffs in parentheses against our Luxical-Two run (shaded; blue higher, red lower). Per-task '
             f'scores are to the right (scroll); small gray text under a score is the learning rate picked for that task.'
@@ -350,7 +334,7 @@ def render():
             f'<tr class=ref><td></td><td>Luxical-Two <span class=note>ours, MLP head</span></td><td class=mcol><b>{lux_mean:.3f}</b></td>'
             f'<td class=setup>The reference: Luxical-Two vectors with its 2-layer MLP head.</td>{lux_cells}</tr>'
             f'{"".join(lrow(k + 1, *r) for k, r in enumerate(ladder))}</table></div>')
-    main = sel("qwen3-emb-4b-bag")  # main version: Qwen3-Embedding-4B fine-tuned on n-gram bags, lr per task
+    main = sel("qwen3-emb-4b-bag")  # Qwen3-Embedding-4B fine-tuned on n-gram bags, lr per task; main version = its n-gram dictionary only scores
     main_m = sum(tv(main).values()) / 8 if len(main) == 8 else None
     main_v2 = v2_of({t: (x[0], x[1], f"qwen3-emb-4b-bag:{x[2]}") for t, x in main.items()}) if main else {}
     main_v2 = sum(main_v2.values()) / 8 if len(main_v2) == 8 else None
@@ -370,9 +354,10 @@ in the Aug-Linear paper, gives {sft:.3f}. Fine-tuning it instead as the Aug-Line
 gives {sbag:.3f}: better on {', '.join(TSHORT[t] for t in TASKS if t in sel('qwen3-emb-0.6b-bag') and sel('qwen3-emb-0.6b-bag')[t][0] > sel('qwen3-emb-0.6b-ft')[t][0])}
 but worse on {', '.join(TSHORT[t] for t in TASKS if t in sel('qwen3-emb-0.6b-bag') and sel('qwen3-emb-0.6b-bag')[t][0] < sel('qwen3-emb-0.6b-ft')[t][0])}
 (FineWeb-Edu is a judgment of whole-document quality, where whole-document fine-tuning transfers better). The same bag
-fine-tuning on Qwen3-Embedding-4B gives the main version of this report: <b>{main_m or float('nan'):.3f}</b>
-({(main_m or float('nan')) - lux_mean:+.3f} against Luxical-Two; {s4:.3f} for 4B off the shelf), and
-{main_v2 or float('nan'):.3f} ({(main_v2 or float('nan')) - lux_mean:+.3f}) with the n-gram dictionary only. Scale helps once the
+fine-tuning on Qwen3-Embedding-4B gives {main_m or float('nan'):.3f} ({(main_m or float('nan')) - lux_mean:+.3f} against
+Luxical-Two; {s4:.3f} for 4B off the shelf). Dropping the test n-grams unseen in train gives the main version of this report,
+<b>{main_v2 or float('nan'):.3f}</b> ({(main_v2 or float('nan')) - lux_mean:+.3f}): a dictionary of one coefficient per
+train n-gram that needs no LM at test time. Scale helps once the
 encoder is trained as an Aug-Linear model, unlike off the shelf.</p>
 <details><summary>How n-gram bag fine-tuning works</summary><ul>
 <li>For each training document, 64 n-grams are drawn with replacement in proportion to their counts, so the mean of their
@@ -416,24 +401,6 @@ and activation checkpointing (one GPU).</li></ul></details>"""
     tab3 = ""
     tab4 = ""
 
-    # ---- figure 1: means (all-8-task configurations)
-    items = [("Luxical-Two (paper)", paper_lux, "paper", "Luxical 2.0 Table 2"),
-             ("Luxical-Two (ours)", lux_mean, "ref", "our run, same protocol")]
-    for k in ("Qwen3-Emb-0.6B", "sklearn TF-IDF", "fastText"):
-        items.append((f"{k} (paper)", sum(PAPER[k]) / 8, "paper", "Luxical 2.0 Table 2"))
-    for h in ("linear", "mlp"):
-        for e, t in sorted(groups[h], key=keyf):
-            v = col_vals(P, (e, h + (f"__{t}" if t else "")))
-            if len(v) == 8 and t in ("", "len"):
-                base = e.removesuffix("-ft")
-                lab = f"{MLAB.get(base)}{' FT' if e.endswith('-ft') else ''}, {VAR[t]}, {'linear' if h == 'linear' else 'MLP'}"
-                items.append((lab, sum(v.values()) / 8, "augft" if e.endswith("-ft") else "aug",
-                              f"Aug-Linear {lab}: mean of 8 tasks, 3 seeds each"))
-    fig1 = bar_fig(items, "fig-2", "Mean classification score over the 8 tasks (higher is better) for Luxical-Two, the "
-                   "paper's baselines and Aug-Linear (encoder, FT = fine-tuned on the task, pooling, head).",
-                   "Unweighted mean of the 8 task metrics of <a href=\"#tab-2\">Table 2</a> (sum and mean pooling rows only). "
-                   "Outlined light bars: copied from the Luxical 2.0 paper; gray: our Luxical-Two run; light blue: Aug-Linear "
-                   "with an off-the-shelf encoder; dark blue: with a fine-tuned encoder. Hover a bar for its source.")
     best = max(((sum(col_vals(P, (e, h + (f'__{t}' if t else ''))).values()) / 8, e, h, t)
                 for h in groups for e, t in groups[h] if len(col_vals(P, (e, h + (f'__{t}' if t else '')))) == 8), default=None)
 
@@ -521,11 +488,11 @@ and activation checkpointing (one GPU).</li></ul></details>"""
     q4 = mib("auglinear-v1_qwen3-emb-4b_cache_gpu1")
     q1, q12, v2l, v2m, lx12 = (mib("auglinear-v1_qwen3-emb-0.6b_cache_gpu1"), mib("auglinear-v1_voyage-4-nano_cache_gpu1"),
                                mib("auglinear-v2_w1_cpu12"), mib("auglinear-v2_w1024_cpu12"), mib("luxical-two_cpu12"))
-    pts = [("Luxical-Two", lx12, lux_mean, "ref", "Luxical-Two (ours), 12 CPU cores, MLP head", (10, -6, "start")),
-           ("n-gram dictionary only, linear", v2l, main_v2, "cpu", "Aug-Linear, n-gram dictionary only, linear model = table of per-n-gram coefficients; "
-            "12 CPU cores; Qwen3-Embedding-4B fine-tuned on n-gram bags", (6, -11, "end")),
+    pts = [("Luxical-Two", lx12, lux_mean, "ref", "Luxical-Two (ours), 12 CPU cores, MLP head", (4, 18, "start")),
+           ("n-gram dictionary only, linear (main)", v2l, main_v2, "cpu", "Aug-Linear, n-gram dictionary only, linear model = table of per-n-gram coefficients; "
+            "12 CPU cores; Qwen3-Embedding-4B fine-tuned on n-gram bags", (6, -17, "end")),
            ("n-gram dictionary only, MLP head", v2m, mlp_v2, "cpu", "Aug-Linear, n-gram dictionary only, 1,024-d n-gram vectors summed for the MLP head; "
-            "12 CPU cores; Qwen3-Embedding-0.6B fine-tuned on documents", (0, 16, "middle")),
+            "12 CPU cores; Qwen3-Embedding-0.6B fine-tuned on documents", (-6, 16, "end")),
            ("re-embed unseen n-grams, linear", q4, main_m, "gpu", "Aug-Linear, re-embed unseen n-grams, linear model, "
             "Qwen3-Embedding-4B fine-tuned on n-gram bags; one H100 (n-grams seen in train cached)", (10, 4, "start")),
            ("re-embed unseen n-grams, MLP head", q1, mlp_v1, "gpu", "Aug-Linear, re-embed unseen n-grams, MLP head, Qwen3-Embedding-0.6B fine-tuned on "
@@ -535,13 +502,13 @@ and activation checkpointing (one GPU).</li></ul></details>"""
     pts = [p for p in pts if p[1] and p[2]]
     LEG = {
         "Luxical-Two": "our run of the released Luxical-Two model (TF-IDF-weighted subword 1-5-grams, 256-d vector, MLP head).",
-        "n-gram dictionary only, linear": "a linear model with one coefficient per n-gram seen in train, summed over the document's "
-                     "n-grams, so no LM runs at test time. The main version (<a href=\"#tab-4\">Table 4</a> row 7): "
+        "n-gram dictionary only, linear (main)": "a linear model with one coefficient per n-gram seen in train, summed over the document's "
+                     "n-grams, so no LM runs at test time. The main version (<a href=\"#tab-4\">Table 4</a> row 8): "
                      "Qwen3-Embedding-4B fine-tuned on n-gram bags; the encoder does not change the speed.",
         "n-gram dictionary only, MLP head": "the same features with Luxical-Two's MLP head: cached 1,024-d vectors of the train n-grams, "
                        "averaged per document; Qwen3-Embedding-0.6B fine-tuned on documents.",
         "re-embed unseen n-grams, linear": "a linear model; the LM embeds the test n-grams unseen in train (seen ones come from a cache); "
-                     "the main version, Qwen3-Embedding-4B fine-tuned on n-gram bags (<a href=\"#tab-4\">Table 4</a> row 7).",
+                     "the same model as the main version, Qwen3-Embedding-4B fine-tuned on n-gram bags (<a href=\"#tab-4\">Table 4</a> row 7).",
         "re-embed unseen n-grams, MLP head": "the same features with Luxical-Two's MLP head; Qwen3-Embedding-0.6B fine-tuned on documents.",
         "Aug-Linear as published": "the original Aug-Linear recipe: voyage-4-nano off the shelf, sum of the n-gram embeddings, "
                                    "linear model (lr 1e-2), re-embed unseen n-grams.",
@@ -648,7 +615,6 @@ n-grams; Luxical learns its table by distillation and adds a non-linear MLP, Aug
 </ul>
 
 <h2 id=sec-3>3. Results</h2>
-{fig1}
 {tab2}
 {tab4}
 {tab5}
@@ -706,7 +672,7 @@ baseline: sum the embeddings of every word 1-2-gram of a document from voyageai/
 compare re-embedding unseen test n-grams with the LM against an n-gram dictionary built from train only, and time both against Luxical-Two on 12 CPU cores
 and one H100. Then try Qwen3-Embedding-4B and 8B, choose the linear model's learning rate per task on validation, and
 fine-tune the encoder end to end as an Aug-Linear model on 64 sampled n-grams per document (train split only); the main
-version is Qwen3-Embedding-4B fine-tuned this way. Code: research/aug-linear/al/*.py and scripts/*.sh; results in research/aug-linear/results; report via report_01.py."</p>
+version is Qwen3-Embedding-4B fine-tuned this way, used with the n-gram dictionary only. Code: research/aug-linear/al/*.py and scripts/*.sh; results in research/aug-linear/results; report via report_01.py."</p>
 </details>
 </body></html>
 """
