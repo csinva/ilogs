@@ -21,7 +21,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--emb", required=True)
     ap.add_argument("--task", required=True)
-    ap.add_argument("--head", default="mlp", choices=["mlp", "linear"])
+    ap.add_argument("--head", default="linear", choices=["linear", "mlp"])  # mlp: Luxical-Two baseline only
     ap.add_argument("--lr", type=float, default=1e-2)
     ap.add_argument("--wd", type=float, default=0.0)
     ap.add_argument("--l2norm", action="store_true", help="L2-normalize embeddings before the probe")

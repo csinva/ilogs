@@ -2,9 +2,8 @@
 
 luxical : Luxical-Two embedding on CPU (native API), threads pinned via RAYON/NUMBA/OMP_NUM_THREADS.
 v2      : Aug-Linear with cached n-grams on CPU: regex word tokenization, 1-2-grams, dict lookup into the
-          table of train-seen n-grams, per-document sum of the cached rows. --width 1 is the linear
-          model (one coefficient per n-gram, binary task); --width 1024 caches the n-gram embeddings
-          instead (for a non-linear head). Workers = forked processes sharing the table.
+          table of train-seen n-grams, per-document sum of the cached rows: the linear model, one
+          coefficient per n-gram (binary task). Workers = forked processes sharing the table.
 v1      : Aug-Linear with the LM at test time on one GPU: per batch of documents, extract n-grams (CPU
           workers), embed every unique n-gram in the batch with the LM (al.embed_ngrams.embed_ids),
           sum per document. --cache keeps embeddings of train-seen n-grams on the GPU and runs the LM
@@ -12,7 +11,7 @@ v1      : Aug-Linear with the LM at test time on one GPU: per batch of documents
 Model loading, table building and compilation warm-up are excluded; timing covers text -> vectors/scores.
 
 Usage: python -m al.speed luxical --threads 12
-       python -m al.speed v2 --threads 12 --width 1
+       python -m al.speed v2 --threads 12
        python -m al.speed v1 --model voyage-4-nano [--cache]
 """
 
@@ -92,7 +91,7 @@ def run_v2(a):
     seen = tab["train_df"].to_numpy() > 0
     grams = tab["ngram"].filter(seen).to_pylist()
     _V = {g: i for i, g in enumerate(grams)}
-    _T = np.random.default_rng(0).standard_normal((len(grams), a.width), dtype=np.float32)
+    _T = np.random.default_rng(0).standard_normal((len(grams), 1), dtype=np.float32)
     texts = corpus(a.n)
     chunks = [texts[i : i + 256] for i in range(0, len(texts), 256)]
     with get_context("fork").Pool(a.threads) as p:
@@ -100,8 +99,7 @@ def run_v2(a):
         t0 = time.time()
         p.map(_v2_work, chunks, chunksize=1)
         sec = time.time() - t0
-    report(f"auglinear-v2_w{a.width}_cpu{a.threads}", texts, sec, {"threads": a.threads, "table_rows": len(grams),
-                                                                  "width": a.width})
+    report(f"auglinear-v2_w1_cpu{a.threads}", texts, sec, {"threads": a.threads, "table_rows": len(grams), "width": 1})
 
 
 # ---- v1: LM at test time on GPU ------------------------------------------------------------------
@@ -191,7 +189,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["luxical", "v2", "v1"])
     ap.add_argument("--threads", type=int, default=12)
-    ap.add_argument("--width", type=int, default=1)
     ap.add_argument("--model", default="voyage-4-nano")
     ap.add_argument("--ckpt", default=None)
     ap.add_argument("--cache", action="store_true")

@@ -18,9 +18,8 @@ T12="RAYON_NUM_THREADS=12 NUMBA_NUM_THREADS=12 OMP_NUM_THREADS=12"; T1="RAYON_NU
 run() { echo "== $*"; env "$@" 2>&1 | grep -E '^\{|Error|Traceback' | cut -c1-400; }
 run $T12 CUDA_VISIBLE_DEVICES= taskset -c $C12 .venv/bin/python -m al.speed luxical --threads 12
 run $T1 CUDA_VISIBLE_DEVICES= taskset -c $C1 .venv/bin/python -m al.speed luxical --threads 1 --n 10000
-run $T1 CUDA_VISIBLE_DEVICES= taskset -c $C12 .venv/bin/python -m al.speed v2 --threads 12 --width 1
-run $T1 CUDA_VISIBLE_DEVICES= taskset -c $C12 .venv/bin/python -m al.speed v2 --threads 12 --width 1024
-run $T1 CUDA_VISIBLE_DEVICES= taskset -c $C1 .venv/bin/python -m al.speed v2 --threads 1 --width 1 --n 10000
+run $T1 CUDA_VISIBLE_DEVICES= taskset -c $C12 .venv/bin/python -m al.speed v2 --threads 12
+run $T1 CUDA_VISIBLE_DEVICES= taskset -c $C1 .venv/bin/python -m al.speed v2 --threads 1 --n 10000
 for m in voyage-4-nano qwen3-emb-0.6b; do
   run taskset -c $C12 .venv/bin/python -m al.speed v1 --model $m --workers 12
   run taskset -c $C12 .venv/bin/python -m al.speed v1 --model $m --workers 12 --cache

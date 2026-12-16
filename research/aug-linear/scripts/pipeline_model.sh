@@ -5,8 +5,8 @@
 cd ~/misc/ilogs/research/aug-linear
 M=$1; LR=$2; shift 2
 echo "### base embed $(TZ=America/New_York date)"; scripts/gpu_embed.sh $M $M - "$@"
-echo "### base probes $(TZ=America/New_York date)"; scripts/gpu_probe.sh $M "linear mlp" "" "$@"
+echo "### base probes $(TZ=America/New_York date)"; scripts/gpu_probe.sh $M linear "" "$@"
 echo "### finetune $(TZ=America/New_York date)"; scripts/gpu_finetune.sh $M "--bs 128 --static --compile --lr $LR" "$@"
 echo "### ft embed $(TZ=America/New_York date)"; scripts/gpu_embed.sh $M $M-ft auto "$@"
-echo "### ft probes $(TZ=America/New_York date)"; scripts/gpu_probe.sh $M-ft "linear mlp" "" "$@"
+echo "### ft probes $(TZ=America/New_York date)"; scripts/gpu_probe.sh $M-ft linear "" "$@"
 echo "### end $(TZ=America/New_York date)"

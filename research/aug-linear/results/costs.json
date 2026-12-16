@@ -1436,6 +1436,24 @@
    "name": "ilal01-bag4L2",
    "sec": 1918,
    "gpus": 2
+  },
+  {
+   "job": "2696041",
+   "name": "ilal01-speed",
+   "sec": 0,
+   "gpus": 1
+  },
+  {
+   "job": "2696045",
+   "name": "ilal01-smoke8b",
+   "sec": 360,
+   "gpus": 1
+  },
+  {
+   "job": "2696058",
+   "name": "ilal01-speed",
+   "sec": 0,
+   "gpus": 1
   }
  ]
 }

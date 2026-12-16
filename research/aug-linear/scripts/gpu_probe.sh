@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fit probes (linear = Aug-Linear, mlp = paper protocol) on saved embeddings, one task per GPU at a time.
+# Fit probes (linear = Aug-Linear; mlp = the paper protocol, used only for the Luxical-Two baseline) on saved embeddings, one task per GPU at a time.
 # Usage: gpu_probe.sh EMB "HEADS" "EXTRA ARGS" TASK [TASK...]
 cd ~/misc/ilogs/research/aug-linear
 W=${NGPU:-8}
