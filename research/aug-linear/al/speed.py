@@ -1,14 +1,11 @@
 """Throughput of Luxical-Two vs Aug-Linear (raw strings -> per-document scores), on FineWeb-Edu test docs.
 
 luxical : Luxical-Two embedding on CPU (native API), threads pinned via RAYON/NUMBA/OMP_NUM_THREADS.
-dict_py : Aug-Linear n-gram dictionary in plain Python: regex word tokenization, 1-2-grams, dict lookup into
-          the table of train n-grams, per-document mean of the looked-up coefficients (one per n-gram: binary
-          task). Workers = forked processes sharing the table.
-dict    : the same dictionary compiled (al.fastdict: Numba, hashed open-addressing table, threads).
+dict    : Aug-Linear n-gram dictionary (al.fastdict: Numba, hashed open-addressing tables, threads): per-document mean
+          of the coefficients of the train n-grams found (one per n-gram: binary task).
 Model loading, table building and compilation warm-up are excluded; timing covers text -> scores.
 
 Usage: python -m al.speed luxical --threads 12
-       python -m al.speed dict_py --threads 12
        python -m al.speed dict --threads 12
 """
 
@@ -54,48 +51,12 @@ def run_luxical(a):
     texts = corpus(a.n)
     model = luxical.load_model(snapshot_download("DatologyAI/luxical-two"))
     model.batch_embed_texts(texts[:2000])  # warm-up (numba JIT)
-    t0 = time.time()
-    model.batch_embed_texts(texts)
-    report(f"luxical-two_cpu{a.threads}", texts, time.time() - t0, {"threads": a.threads})
-
-
-# ---- dict_py: n-gram dictionary in Python ------------------------------------------------------------
-_V = None
-_T = None
-
-
-def _dict_py_work(texts):
-    from al.ngrams import doc_ngrams
-
-    out = np.zeros((len(texts), _T.shape[1]), np.float32)
-    get = _V.get
-    for i, t in enumerate(texts):
-        rows = [j for j in map(get, doc_ngrams(t, 2)) if j is not None]
-        if rows:
-            out[i] = _T[rows].sum(0) / len(rows)
-    return out
-
-
-def run_dict_py(a):
-    global _V, _T
-    import pyarrow.parquet as pq
-    from multiprocessing import get_context
-
-    from al.tasks import WORK
-
-    tab = pq.read_table(WORK / "ngrams" / f"{TASK}_n2" / "ngrams.parquet")
-    seen = tab["train_df"].to_numpy() > 0
-    grams = tab["ngram"].filter(seen).to_pylist()
-    _V = {g: i for i, g in enumerate(grams)}
-    _T = np.random.default_rng(0).standard_normal((len(grams), 1), dtype=np.float32)
-    texts = corpus(a.n)
-    chunks = [texts[i : i + 256] for i in range(0, len(texts), 256)]
-    with get_context("fork").Pool(a.threads) as p:
-        p.map(_dict_py_work, chunks[: a.threads])  # warm-up
+    sec = []
+    for _ in range(3):  # best of 3, batches of 4,096 documents (the API default, as in the paper)
         t0 = time.time()
-        p.map(_dict_py_work, chunks, chunksize=1)
-        sec = time.time() - t0
-    report(f"auglinear-dict-py_cpu{a.threads}", texts, sec, {"threads": a.threads, "table_rows": len(grams), "width": 1})
+        model.batch_embed_texts(texts)
+        sec.append(time.time() - t0)
+    report(f"luxical-two_cpu{a.threads}", texts, min(sec), {"threads": a.threads, "repeats": 3, "sec_all": sec})
 
 
 # ---- dict: compiled n-gram dictionary (al.fastdict) --------------------------------------------
@@ -132,8 +93,8 @@ def run_dict(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["luxical", "dict_py", "dict"])
+    ap.add_argument("mode", choices=["luxical", "dict"])
     ap.add_argument("--threads", type=int, default=12)
     ap.add_argument("--n", type=int, default=None)
     a = ap.parse_args()
-    {"luxical": run_luxical, "dict_py": run_dict_py, "dict": run_dict}[a.mode](a)
+    {"luxical": run_luxical, "dict": run_dict}[a.mode](a)

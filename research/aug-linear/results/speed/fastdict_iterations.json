@@ -1,16 +1,103 @@
 {
- "note": "Iterations on al/fastdict.py (compiled n-gram dictionary). FineWeb-Edu test (46,743 docs, 161 MiB UTF-8), binary scores (one coefficient per n-gram), input = list of Python str unless noted. Each line compares a change with the previous version in the same process on the dev node (Xeon 8468V, shared, so about +-10% noise between runs); best of 5-7 repeats. Official numbers come from the Slurm speed job (Table 3). Every kept change was checked exact against the Python reference (n-gram counts equal per document, scores within float summation order).",
+ "note": "Iterations on al/fastdict.py (compiled n-gram dictionary). FineWeb-Edu test (46,743 docs, 161 MiB UTF-8), binary scores (one coefficient per n-gram), input = list of Python str unless noted. Each line compares a change with the previous version in the same process on the dev node (Xeon 8468V, shared, so about +-10% noise between runs); best of 5-7 repeats. Official numbers come from the Slurm speed job (Table 3). Every kept change was checked exact against a plain Python tokenizer + dict (al.fastdict.reference) (n-gram counts equal per document, scores within float summation order).",
  "steps": [
-  {"step": "Python dict baseline (al.speed dict_py, 12 forked processes)", "kept": true, "mib_s_12": 37.9, "mib_s_1": 4.9, "where": "Slurm job 2696073"},
-  {"step": "Numba kernel: per-code-point class table reproduces the regex tokenizer, 64-bit hashed keys, one open-addressing table; UTF-8 encoding of the str list on the calling thread, overlapped with scoring", "kept": true, "mib_s_12": 443, "mib_s_1": 47},
-  {"step": "two passes per document (tokenize into a key array, then probe) instead of probing while tokenizing", "kept": true, "kernel_mib_s_12": [560, 821], "kernel_mib_s_1": [56, 82]},
-  {"step": "read CPython str objects in place (no UTF-8 encoding under the GIL) + software prefetch 32 keys ahead", "kept": true, "mib_s_12": [593, 1069], "mib_s_1": [87, 122]},
-  {"step": "tokenizer specialized per str width (1/2/4 bytes) + dynamic scheduling (chunks of 16 documents)", "kept": true, "mib_s_12": [1227, 1290], "mib_s_1": [124, 126]},
-  {"step": "separate unigram table (32-64 MiB, stays in cache) and bigram table", "kept": true, "mib_s_12": [1049, 1206], "mib_s_1": [127, 128], "comment": "neutral within noise (Amazon: 1213 -> 1143); kept because the sum order then matches the reference (unigrams, then bigrams)"},
-  {"step": "bigram table layouts, probe step only (32.7M lookups): power-of-two 16-byte slots at load 0.38 (current) 45 ms; load 0.70 with multiply-shift slots 61 ms; 8-byte slots with 32-bit fingerprints 38-49 ms but not exact", "kept": false},
-  {"step": "cheaper token hash (pack three 21-bit code points per multiply)", "kept": false, "tokenize_ms_1": [697, 779], "comment": "slower: the scan is bound by branches at token boundaries, not by the FNV multiply chain"},
-  {"step": "branch-free tokenizer: running hash restarted by select, token hash appended with a conditional index increment", "kept": true, "mib_s_12": [1247, 1513], "mib_s_1": [119, 148]},
-  {"step": "prefetch the first 32 keys of each document too", "kept": true, "mib_s_12": [1197, 1171], "mib_s_1": [149, 153], "comment": "neutral"},
-  {"step": "explicit huge pages for the tables", "kept": false, "comment": "not available: transparent huge pages disabled and no hugetlbfs pages reserved"}
+  {
+   "step": "Numba kernel: per-code-point class table reproduces the regex tokenizer, 64-bit hashed keys, one open-addressing table; UTF-8 encoding of the str list on the calling thread, overlapped with scoring",
+   "kept": true,
+   "mib_s_12": 443,
+   "mib_s_1": 47
+  },
+  {
+   "step": "two passes per document (tokenize into a key array, then probe) instead of probing while tokenizing",
+   "kept": true,
+   "kernel_mib_s_12": [
+    560,
+    821
+   ],
+   "kernel_mib_s_1": [
+    56,
+    82
+   ]
+  },
+  {
+   "step": "read CPython str objects in place (no UTF-8 encoding under the GIL) + software prefetch 32 keys ahead",
+   "kept": true,
+   "mib_s_12": [
+    593,
+    1069
+   ],
+   "mib_s_1": [
+    87,
+    122
+   ]
+  },
+  {
+   "step": "tokenizer specialized per str width (1/2/4 bytes) + dynamic scheduling (chunks of 16 documents)",
+   "kept": true,
+   "mib_s_12": [
+    1227,
+    1290
+   ],
+   "mib_s_1": [
+    124,
+    126
+   ]
+  },
+  {
+   "step": "separate unigram table (32-64 MiB, stays in cache) and bigram table",
+   "kept": true,
+   "mib_s_12": [
+    1049,
+    1206
+   ],
+   "mib_s_1": [
+    127,
+    128
+   ],
+   "comment": "neutral within noise (Amazon: 1213 -> 1143); kept because the sum order then matches the reference (unigrams, then bigrams)"
+  },
+  {
+   "step": "bigram table layouts, probe step only (32.7M lookups): power-of-two 16-byte slots at load 0.38 (current) 45 ms; load 0.70 with multiply-shift slots 61 ms; 8-byte slots with 32-bit fingerprints 38-49 ms but not exact",
+   "kept": false
+  },
+  {
+   "step": "cheaper token hash (pack three 21-bit code points per multiply)",
+   "kept": false,
+   "tokenize_ms_1": [
+    697,
+    779
+   ],
+   "comment": "slower: the scan is bound by branches at token boundaries, not by the FNV multiply chain"
+  },
+  {
+   "step": "branch-free tokenizer: running hash restarted by select, token hash appended with a conditional index increment",
+   "kept": true,
+   "mib_s_12": [
+    1247,
+    1513
+   ],
+   "mib_s_1": [
+    119,
+    148
+   ]
+  },
+  {
+   "step": "prefetch the first 32 keys of each document too",
+   "kept": true,
+   "mib_s_12": [
+    1197,
+    1171
+   ],
+   "mib_s_1": [
+    149,
+    153
+   ],
+   "comment": "neutral"
+  },
+  {
+   "step": "explicit huge pages for the tables",
+   "kept": false,
+   "comment": "not available: transparent huge pages disabled and no hugetlbfs pages reserved"
+  }
  ]
 }
