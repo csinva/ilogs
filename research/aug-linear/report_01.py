@@ -306,28 +306,77 @@ def render():
              f'<th class=mcol>mean</th>{head}</tr>{"".join(srows)}</table></div>')
 
     best_multi = sel_multi(["qwen3-emb-0.6b-ft", "qwen3-emb-0.6b-bag"])
+    best4 = sel_multi(["qwen3-emb-0.6b-ft", "qwen3-emb-0.6b-bag", "qwen3-emb-4b-bag"]) if sel("qwen3-emb-4b-bag") else {}
+    ENC_SHORT = {"qwen3-emb-0.6b": "", "qwen3-emb-0.6b-ft": "0.6B doc", "qwen3-emb-0.6b-bag": "0.6B bags", "qwen3-emb-4b-bag": "4B bags"}
+    LR_SHORT = {"len": "lr 1e-2", "len_lr3e-3": "lr 3e-3", "len_lr1e-3": "lr 1e-3"}
+
+    def picks(r):
+        """Per-task note of what validation picked: 'emb:tag' or 'tag' -> e.g. '4B bags, lr 1e-3'."""
+        out = {}
+        for t, (_, _, g) in r.items():
+            e, tag = g.split(":") if ":" in g else ("", g)
+            out[t] = ", ".join(x for x in (ENC_SHORT.get(e, e), LR_SHORT.get(tag, tag)) if x)
+        return out
+
+    bags_for = ", ".join(TSHORT[t] for t in TASKS if t in best_multi and best_multi[t][2].startswith("qwen3-emb-0.6b-bag"))
+    # (name, setup, test scores, per-task picks or None, bold)
     ladder = [
-        ("Aug-Linear as published <span class=note>voyage-4-nano, sum, lr 1e-2</span>", col_vals(P, ("voyage-4-nano", "linear"))),
-        ("Qwen3-Embedding-0.6B <span class=note>sum, lr 1e-2</span>", col_vals(P, ("qwen3-emb-0.6b", "linear"))),
-        ("+ mean pooling", col_vals(P, ("qwen3-emb-0.6b", "linear__len"))),
-        ("+ learning rate chosen on validation", tv(sel("qwen3-emb-0.6b"))),
-        ("+ encoder fine-tuned on documents", tv(sel("qwen3-emb-0.6b-ft"))),
-        ("encoder fine-tuned on n-gram bags <span class=note>instead</span>", tv(sel("qwen3-emb-0.6b-bag"))),
-        ("<b>documents or n-gram bags, chosen per task on validation</b>", tv(best_multi)),
-        ("same, n-gram dictionary only <span class=note>unseen test n-grams dropped</span>", v2_of(best_multi)),
+        ("Aug-Linear as published", "The original recipe: voyage-4-nano off the shelf embeds every word 1-2-gram; the document "
+         "vector is the <b>sum</b> of its n-gram embeddings; a linear model is trained on it with learning rate 1e-2 (the value "
+         "Luxical's probe uses for its MLP head).", col_vals(P, ("voyage-4-nano", "linear")), None, False),
+        ("other encoder", "Same, with Qwen3-Embedding-0.6B off the shelf as the encoder.",
+         col_vals(P, ("qwen3-emb-0.6b", "linear")), None, False),
+        ("mean pooling", "Divide the sum by the document's number of n-grams (<b>mean</b>), so long documents no longer get "
+         "larger feature values. Still one coefficient per n-gram.", col_vals(P, ("qwen3-emb-0.6b", "linear__len")), None, False),
+        ("learning rate per task", "Train the linear model with learning rates 1e-2, 3e-3 and 1e-3, and keep, for each task, "
+         "the one with the best validation score (shown under each task).", tv(sel("qwen3-emb-0.6b")), picks(sel("qwen3-emb-0.6b")), False),
+        ("fine-tune on documents", "Before embedding the n-grams, fine-tune the encoder on the task's train documents (whole "
+         "documents, mean pooling and a linear layer, one epoch), as in the Aug-Linear paper. Learning rate chosen as in row 4.",
+         tv(sel("qwen3-emb-0.6b-ft")), picks(sel("qwen3-emb-0.6b-ft")), False),
+        ("fine-tune on n-gram bags", "Instead of row 5, fine-tune the encoder as an Aug-Linear model: for each train document, "
+         "64 of its n-grams are sampled in proportion to their counts, each embedded alone, averaged, then a linear layer. The "
+         "encoder is trained on the same kind of input it sees when building features (single n-grams).",
+         tv(sel("qwen3-emb-0.6b-bag")), picks(sel("qwen3-emb-0.6b-bag")), False),
+        ("best of rows 5 and 6", f"For each task, keep whichever of rows 5 and 6 has the better validation score (bags won on "
+         f"{bags_for}).", tv(best_multi), picks(best_multi), True),
+        ("same, n-gram dictionary only", "Row 7's models, but test n-grams never seen in train are dropped: prediction becomes a "
+         "lookup in a table of one coefficient per train n-gram, with no LM at test time (the fast variant in "
+         "<a href=\"#fig-1\">Fig. 1</a>).", v2_of(best_multi), None, False),
     ]
-    if sel("qwen3-emb-4b-bag"):
-        best4 = sel_multi(["qwen3-emb-0.6b-ft", "qwen3-emb-0.6b-bag", "qwen3-emb-4b-bag"])
-        ladder += [("Qwen3-Embedding-4B fine-tuned on n-gram bags", tv(sel("qwen3-emb-4b-bag"))),
-                   ("<b>best of 0.6B documents, 0.6B bags, 4B bags per task</b>", tv(best4)),
-                   ("same, n-gram dictionary only", v2_of(best4))]
-    tab6 = (f'<div class=wide><table id=tab-5><caption><b>Table 5.</b> Making the linear model (one coefficient per n-gram, '
-            f'the Aug-Linear model proper) work. Each row changes one thing relative to the row above, except where marked. '
-            f'<i>n-gram bags</i>: the encoder is fine-tuned end to end as an Aug-Linear model, on 64 n-grams sampled per '
-            f'training document in proportion to their counts, embedded one at a time and averaged, then a linear layer '
-            f'(<a href="#sec-3-2">Sec. 3.2</a>). Choices marked "on validation" use validation scores only. Test scores; '
-            f'diffs against our Luxical-Two run (shaded).</caption><tr><th>configuration</th><th class=mcol>mean</th>{head}</tr>'
-            f'{rows[0]}{"".join(row(l, v) for l, v in ladder if v)}</table></div>')
+    if best4:
+        ladder += [
+            ("4B, n-gram bags", "Row 6 with the larger Qwen3-Embedding-4B as the encoder.",
+             tv(sel("qwen3-emb-4b-bag")), picks(sel("qwen3-emb-4b-bag")), False),
+            ("best of rows 5, 6 and 9", "For each task, keep whichever of rows 5, 6 and 9 has the best validation score.",
+             tv(best4), picks(best4), True),
+            ("same, n-gram dictionary only", "Row 10's models with test n-grams unseen in train dropped, as in row 8.",
+             v2_of(best4), None, True),
+        ]
+
+    def lrow(k, name, setup, vals, pk, bold):
+        if not vals:
+            return ""
+        m = sum(vals.values()) / len(vals)
+        mc = f"<td class=mcol><b>{m:.3f}</b>{'' if len(vals) == 8 else f'<sup>{len(vals)}</sup>'}{dd(m, lux_mean)}</td>"
+        cells = "".join(f"<td>{vals[t]:.3f}{dd(vals[t], ref[t])}{f'<span class=pick>{pk[t]}</span>' if pk and t in pk else ''}</td>"
+                        if t in vals else "<td>&ndash;</td>" for t in TASKS)
+        nm = f"<b>{name}</b>" if bold else name
+        return f"<tr><td class=num>{k}</td><td class=lname>{nm}</td>{mc}<td class=setup>{setup}</td>{cells}</tr>"
+
+    lux_cells = "".join(f"<td>{lux[t]:.3f}</td>" for t in TASKS)
+    tab6 = (f'<div class=wide><table id=tab-5><caption><div class=capw><b>Table 5.</b> Step by step from the published Aug-Linear recipe to '
+            f'the best <b>linear</b> Aug-Linear model (one coefficient per n-gram). Rows 1-6 each change one thing relative '
+            f'to the row above (row 6 replaces row 5); rows 7-11 combine earlier rows. All rows embed word 1-2-grams and re-embed '
+            f'unseen test n-grams with the LM, except rows 8 and 11. <b>"Validation score"</b>: there is no new split. Each '
+            f'task comes with fixed train, validation and test splits (<a href="#tab-1">Table 1</a>); every model is trained '
+            f'on train, choices (learning rate, which fine-tuned encoder) are made per task on the validation score, as early '
+            f'stopping already does, and only the test score of the chosen option is shown. <b>mean</b>: average test score '
+            f'over the 8 tasks; diffs in parentheses against our Luxical-Two run (shaded; blue higher, red lower). Per-task '
+            f'scores are to the right (scroll); small gray text under a score is what validation picked for that task.'
+            f'</div></caption><tr><th>#</th><th>step</th><th class=mcol>mean</th><th>setup</th>{head}</tr>'
+            f'<tr class=ref><td></td><td>Luxical-Two <span class=note>ours, MLP head</span></td><td class=mcol><b>{lux_mean:.3f}</b></td>'
+            f'<td class=setup>The reference: Luxical-Two vectors with its 2-layer MLP head.</td>{lux_cells}</tr>'
+            f'{"".join(lrow(k + 1, *r) for k, r in enumerate(ladder))}</table></div>')
     lin_best = sum(tv(best_multi).values()) / len(best_multi) if len(best_multi) == 8 else None
     lin_best_v2 = v2_of(best_multi)
     lin_best_v2 = sum(lin_best_v2.values()) / 8 if len(lin_best_v2) == 8 else None
@@ -629,7 +678,7 @@ is good on all tasks, instead of choosing per task.</li>
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Aug-Linear vs Luxical-Two</title><link rel=stylesheet href="../../compress_v1/reports/theme.css">
 <style>.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
-.note{{color:var(--text-3);font-size:.8em}} table td,table th{{white-space:nowrap}} table{{font-size:.78rem}} .wide caption{{white-space:normal}} #tab-2 .dd,#tab-4 .dd,#tab-5 .dd{{display:block;line-height:1.1}} #tab-5 td:first-child{{white-space:normal;max-width:15rem}} #tab-2 td:first-child{{white-space:normal;max-width:17rem}} #tab-3 td:first-child{{white-space:normal;max-width:16rem}} td.note{{white-space:normal;min-width:16rem;text-align:left}} .sub{{color:var(--text-3);font-size:.85em}} tr.grp td{{background:#f3f6fa}} .mcol{{border-right:2px solid var(--track)}}</style></head><body>
+.note{{color:var(--text-3);font-size:.8em}} table td,table th{{white-space:nowrap}} table{{font-size:.78rem}} .wide caption{{white-space:normal}} #tab-2 .dd,#tab-4 .dd,#tab-5 .dd{{display:block;line-height:1.1}} #tab-5 td.setup{{white-space:normal;min-width:24rem;max-width:30rem;text-align:left;font-size:.95em;color:var(--text-2)}} #tab-5 td.lname{{white-space:normal;min-width:9rem;max-width:11rem}} #tab-5 td.num{{color:var(--text-3)}} #tab-5 td.lname,#tab-5 th:nth-child(2),#tab-5 th:nth-child(4){{text-align:left}} #tab-5 .capw{{position:sticky;left:0;width:min(58rem,calc(100vw - 4rem));white-space:normal}} #tab-5 .pick{{display:block;font-size:.62rem;color:var(--text-3);white-space:nowrap}} #tab-2 td:first-child{{white-space:normal;max-width:17rem}} #tab-3 td:first-child{{white-space:normal;max-width:16rem}} td.note{{white-space:normal;min-width:16rem;text-align:left}} .sub{{color:var(--text-3);font-size:.85em}} tr.grp td{{background:#f3f6fa}} .mcol{{border-right:2px solid var(--track)}}</style></head><body>
 <nav class=topnav><a href="../../compress_v1/reports/index.html">&larr; All reports</a></nav>
 <h1>01. Aug-Linear as a baseline for Luxical 2.0</h1>
 <p class=sub>Generated {tz} ET.</p>
