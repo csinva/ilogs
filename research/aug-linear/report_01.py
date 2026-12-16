@@ -210,12 +210,14 @@ def render():
             row("Luxical-Two <span class=note>paper</span>", dict(zip(TASKS, PAPER["Luxical-Two"])))]
     for k in ("Qwen3-Emb-0.6B", "sklearn TF-IDF", "fastText"):
         rows.append(row(f"{k} <span class=note>paper</span>", dict(zip(TASKS, PAPER[k]))))
+    P1_ENC = ("voyage-4-nano", "qwen3-emb-0.6b", "modernbert-base")
     groups = {"linear": [], "mlp": []}
     for (emb, key) in P:
         if emb == "luxical-two":
             continue
         head_, _, tag = key.partition("__")
-        if "v2" in tag:
+        # Table 2 / Fig. 1 / summary cover the phase-1 grid only; Sec. 3.2 runs (4B, 8B, bags, lr tags) have their own tables
+        if "v2" in tag or emb.removesuffix("-ft") not in P1_ENC or tag not in ("", "len", "l2", "tfidf_l2"):
             continue
         groups[head_].append((emb, tag))
     order_m = {m: i for i, (m, _, _) in enumerate(MODELS)}
@@ -292,6 +294,12 @@ def render():
     lin_best_v2 = v2_of(best_multi)
     lin_best_v2 = sum(lin_best_v2.values()) / 8 if len(lin_best_v2) == 8 else None
     chosen = {t: g.split(":")[0].rsplit("-", 1)[-1] for t, (_, _, g) in best_multi.items()}
+    b4 = sel_multi(["qwen3-emb-0.6b-ft", "qwen3-emb-0.6b-bag", "qwen3-emb-4b-bag"]) if sel("qwen3-emb-4b-bag") else {}
+    lin4 = sum(tv(b4).values()) / 8 if len(b4) == 8 else None
+    lin4_v2 = v2_of(b4) if b4 else {}
+    lin4_v2 = sum(lin4_v2.values()) / 8 if len(lin4_v2) == 8 else None
+    use4 = [TSHORT[t] for t in TASKS if t in b4 and b4[t][2].startswith("qwen3-emb-4b-bag")]
+    s4bag = sum(tv(sel("qwen3-emb-4b-bag")).values()) / 8 if len(sel("qwen3-emb-4b-bag")) == 8 else None
 
     def mn(r):
         return sum(r.values()) / len(r) if len(r) == 8 else float("nan")
@@ -300,6 +308,10 @@ def render():
     s06d = mn(col_vals(P, ("qwen3-emb-0.6b", "linear__len")))
     sft, sbag = mn(tv(sel("qwen3-emb-0.6b-ft"))), mn(tv(sel("qwen3-emb-0.6b-bag")))
     bag_better = [TSHORT[t] for t in TASKS if chosen.get(t) == "bag"]
+    sec32_4b = (f""" The same bag fine-tuning on Qwen3-Embedding-4B gives {s4bag:.3f} on its own (against {s4:.3f} for 4B
+off the shelf), and choosing among 0.6B documents, 0.6B bags and 4B bags per task on validation (4B bags for
+{', '.join(use4)}) gives <b>{lin4:.3f}</b> ({lin4 - lux_mean:+.3f} against Luxical-Two), and {lin4_v2 if lin4_v2 else float('nan'):.3f} as v2.
+So scale does help once the encoder is trained as an Aug-Linear model, unlike off the shelf.""" if (lin4 and s4bag) else "")
     sec32 = f"""<p>Follow-up (Dec. 15): do larger encoders help, and can the linear model, which keeps one coefficient per
 n-gram, match the MLP head? <a href="#tab-5">Table 5</a> shows that larger off-the-shelf encoders help the linear model a
 little: {s06:.3f} (0.6B), {s4:.3f} (4B), {s8:.3f} (8B), so the gain levels off by 4B. <a href="#tab-6">Table 6</a> builds up
@@ -311,7 +323,7 @@ but worse on {', '.join(TSHORT[t] for t in TASKS if t in sel('qwen3-emb-0.6b-bag
 (FineWeb-Edu is a judgment of whole-document quality, where whole-document fine-tuning transfers better). Choosing between the
 two encoders per task on validation (bags for {', '.join(bag_better)}) gives the best linear model,
 <b>{lin_best if lin_best else float('nan'):.3f}</b> ({(lin_best or float('nan')) - lux_mean:+.3f} against Luxical-Two), and
-{lin_best_v2 if lin_best_v2 else float('nan'):.3f} as v2.</p>
+{lin_best_v2 if lin_best_v2 else float('nan'):.3f} as v2.{sec32_4b}</p>
 <details><summary>How n-gram bag fine-tuning works</summary><ul>
 <li>For each training document, 64 n-grams are drawn with replacement in proportion to their counts, so the mean of their
 embeddings is an unbiased estimate of the mean-pooled Aug-Linear feature. Each n-gram is embedded alone (last-token pooling
@@ -453,15 +465,16 @@ and activation checkpointing (one GPU).</li></ul></details>"""
                 f"({sp2['MiB_s'] / lx['MiB_s']:.1f}x Luxical-Two's {lx['MiB_s']:.1f} MiB/s) and at {sp2w['MiB_s']:.1f} MiB/s when it "
                 f"sums 1,024-d vectors for an MLP head; v1, which runs the LM on test n-grams, reaches only {sp1['MiB_s']:.2f} MiB/s "
                 f"on an H100 (<a href=\"#tab-4\">Table 4</a>). ") if (lx and sp2 and sp1 and sp2w) else ""
+    lin_top, lin_top_v2 = (lin4, lin4_v2) if (lin4 and lin4_v2) else (lin_best, lin_best_v2)
     lintxt = (f"<b>Follow-up</b> (<a href=\"#sec-3-2\">Sec. 3.2</a>): with a learning rate chosen on validation and the encoder "
-              f"fine-tuned per task either on documents or end to end on bags of sampled n-grams (chosen on validation), the "
-              f"<b>linear</b> Aug-Linear model reaches <b>{lin_best:.3f}</b> ({lin_best - lux_mean:+.3f}) with the LM at test time and "
-              f"<b>{lin_best_v2:.3f}</b> ({lin_best_v2 - lux_mean:+.3f}) as v2, a cached table of per-n-gram coefficients that runs "
+              f"fine-tuned per task either on documents or end to end on bags of sampled n-grams (0.6B or 4B, chosen on validation), the "
+              f"<b>linear</b> Aug-Linear model reaches <b>{lin_top:.3f}</b> ({lin_top - lux_mean:+.3f}) with the LM at test time and "
+              f"<b>{lin_top_v2:.3f}</b> ({lin_top_v2 - lux_mean:+.3f}) as v2, a cached table of per-n-gram coefficients that runs "
               f"{sp2['MiB_s'] / lx['MiB_s']:.1f}x faster than Luxical-Two on CPU; larger encoders (Qwen3-Embedding-4B, 8B) "
-              f"add little off the shelf. ") if (lin_best and lin_best_v2 and sp2 and lx) else ""
+              f"add little off the shelf but help after bag fine-tuning. ") if (lin_top and lin_top_v2 and sp2 and lx) else ""
     summary = (f"We rebuilt the 8 classification tasks of <a href=\"https://arxiv.org/abs/2612.17639\">Luxical 2.0</a> with the "
                f"paper's code and reproduced its main result: Luxical-Two scores <b>{lux_mean:.3f}</b> mean over the 8 tasks "
-               f"(paper {paper_lux:.3f}). With a linear model, as in the Aug-Linear paper, Aug-Linear stays below it: the best is "
+               f"(paper {paper_lux:.3f}). In this first round, with a linear model as in the Aug-Linear paper, Aug-Linear stays below it: the best is "
                f"{name(bestlin)} ({bestlin[0] - lux_mean:+.3f}). Feeding the same n-gram features to the paper's MLP head, "
                f"{name(best)} ({best[0] - lux_mean:+.3f}, within the 0.001-0.007 seed spread) "
                f"{'ties' if abs(best[0] - lux_mean) < 0.005 else ('beats' if best[0] > lux_mean else 'trails')} Luxical-Two "
@@ -602,6 +615,16 @@ sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_p
 sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB 'linear mlp' '--norm len --v2 --tag len_v2' &lt;tasks&gt;"
 sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB 'mlp' '--feat _tfidf --norm l2 --tag tfidf_l2' &lt;tasks&gt;"
 sbatch scripts/ilal01_speed.sbatch
+# Sec. 3.2: larger encoders (qwen3-emb-4b, qwen3-emb-8b; same tokens as 0.6B: ln -s qwen3-emb-0.6b WORK/tok/qwen3-emb-4b)
+sbatch scripts/ilal01_gpus.sbatch "scripts/gpu_embed.sh qwen3-emb-4b qwen3-emb-4b base &lt;tasks&gt;"
+# linear-model learning rates (repeat for every EMB; also with --v2 and tag suffix _v2):
+sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB linear '--norm len --lr 1e-3 --tag len_lr1e-3' &lt;tasks&gt;"
+sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB linear '--norm len --lr 3e-3 --tag len_lr3e-3' &lt;tasks&gt;"
+# n-gram bag fine-tuning (0.6B: --lr 5e-5 --bs 128; 4B: --lr 3e-5 --optim adam8bit --grad-ckpt; Language ID 4B: --bs 64),
+# then embed with the bag checkpoint into EMB=&lt;model&gt;-bag and probe as above
+sbatch scripts/ilal01_gpus.sbatch "SUF=_bag ATTN=eager scripts/gpu_finetune.sh qwen3-emb-4b '--bag 64 --bs 128 --lr 3e-5 --compile --optim adam8bit --grad-ckpt --min-steps 600' &lt;tasks&gt;" \
+  "scripts/gpu_embed.sh qwen3-emb-4b qwen3-emb-4b-bag auto_bag &lt;tasks&gt;"
+.venv/bin/python -m al.select                # per-task choice of learning rate and encoder on validation
 .venv/bin/python report_01.py
 </pre>
 <p>Prompt for a coding agent: "Reproduce the main classification result (Table 2) of arXiv 2612.17639 (Luxical 2.0) with the
@@ -609,7 +632,9 @@ datologyai/luxical repo's evaluations/*/prepare.py scripts and embeval probe, an
 baseline: sum the embeddings of every word 1-2-gram of a document from voyageai/voyage-4-nano, Qwen/Qwen3-Embedding-0.6B and
 answerdotai/ModernBERT-base (off the shelf and fine-tuned on each task's train split), fit a linear model (and the paper's MLP head) on the sum and on the mean of the n-gram embeddings,
 compare v1 (LM embeds every test n-gram) with v2 (only n-grams cached from train), and time both against Luxical-Two on 12 CPU cores
-and one H100. Code: research/aug-linear/al/*.py and scripts/*.sh; results in research/aug-linear/results; report via report_01.py."</p>
+and one H100. Then try Qwen3-Embedding-4B and 8B, choose the linear model's learning rate per task on validation, and
+fine-tune the encoder end to end as an Aug-Linear model on 64 sampled n-grams per document (train split only), choosing per task
+on validation between document- and bag-fine-tuned encoders. Code: research/aug-linear/al/*.py and scripts/*.sh; results in research/aug-linear/results; report via report_01.py."</p>
 </details>
 </body></html>
 """

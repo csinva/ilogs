@@ -480,6 +480,86 @@
    "model": null,
    "ckpt": null
   },
+  "qwen3-emb-4b-bag/amazon_products": {
+   "ngrams": 24702209,
+   "tokens": 102569644,
+   "gpu_sec_embed": 1637.6435215473175,
+   "max_rank_total_sec": 506.2335216999054,
+   "mfu_mean": 0.46021965353465955,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b-bag/arxiv_subject": {
+   "ngrams": 8447906,
+   "tokens": 34864006,
+   "gpu_sec_embed": 556.0807178020477,
+   "max_rank_total_sec": 355.7993657588959,
+   "mfu_mean": 0.46068199713974567,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b-bag/book_genres": {
+   "ngrams": 1371149,
+   "tokens": 5301637,
+   "gpu_sec_embed": 84.57228994369507,
+   "max_rank_total_sec": 92.02513718605042,
+   "mfu_mean": 0.4606227441748654,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b-bag/fineweb_edu": {
+   "ngrams": 31159940,
+   "tokens": 128341066,
+   "gpu_sec_embed": 2036.4046561717987,
+   "max_rank_total_sec": 685.1227750778198,
+   "mfu_mean": 0.46308960535277377,
+   "world": 4,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b-bag/goemotions": {
+   "ngrams": 287362,
+   "tokens": 993376,
+   "gpu_sec_embed": 16.018835067749023,
+   "max_rank_total_sec": 57.582334995269775,
+   "mfu_mean": 0.4556630152267788,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b-bag/language_id": {
+   "ngrams": 76672875,
+   "tokens": 624572332,
+   "gpu_sec_embed": 9630.079575300217,
+   "max_rank_total_sec": 1238.941171169281,
+   "mfu_mean": 0.4765728325274233,
+   "world": 10,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b-bag/programming_language_id": {
+   "ngrams": 40058484,
+   "tokens": 206696741,
+   "gpu_sec_embed": 3258.085891008377,
+   "max_rank_total_sec": 652.7396216392517,
+   "mfu_mean": 0.46615803912619863,
+   "world": 6,
+   "model": null,
+   "ckpt": null
+  },
+  "qwen3-emb-4b-bag/stackoverflow_tags": {
+   "ngrams": 13225733,
+   "tokens": 62582668,
+   "gpu_sec_embed": 994.4745383262634,
+   "max_rank_total_sec": 606.7881481647491,
+   "mfu_mean": 0.4624034617072433,
+   "world": 2,
+   "model": null,
+   "ckpt": null
+  },
   "qwen3-emb-8b/amazon_products": {
    "ngrams": 24702209,
    "tokens": 102569644,
@@ -1073,6 +1153,23 @@
    "val_quick": 0.5359250903129578,
    "val_metric": "micro-F1@0.5 (binary: F1)"
   },
+  "qwen3-emb-4b__amazon_products_bag": {
+   "task": "amazon_products",
+   "model": "qwen3-emb-4b",
+   "n_train": 359916,
+   "steps": 2812,
+   "bs": 128,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 6945.360412597656,
+   "tokens": 65776822,
+   "mfu": 0.20876594197512668,
+   "val_quick": 0.9223999977111816,
+   "val_metric": "accuracy"
+  },
   "qwen3-emb-4b__arxiv_subject_bag": {
    "task": "arxiv_subject",
    "model": "qwen3-emb-4b",
@@ -1090,6 +1187,23 @@
    "val_quick": 0.722599983215332,
    "val_metric": "accuracy"
   },
+  "qwen3-emb-4b__book_genres_bag": {
+   "task": "book_genres",
+   "model": "qwen3-emb-4b",
+   "n_train": 5394,
+   "steps": 632,
+   "bs": 128,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 1682.91943192482,
+   "tokens": 14753763,
+   "mfu": 0.19325067863882922,
+   "val_quick": 0.6177632808685303,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
   "qwen3-emb-4b__fineweb_edu_bag": {
    "task": "fineweb_edu",
    "model": "qwen3-emb-4b",
@@ -1106,6 +1220,40 @@
    "mfu": 0.20428096373418725,
    "val_quick": 0.46197181940078735,
    "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
+  "qwen3-emb-4b__goemotions_bag": {
+   "task": "goemotions",
+   "model": "qwen3-emb-4b",
+   "n_train": 29367,
+   "steps": 688,
+   "bs": 128,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 1806.733206987381,
+   "tokens": 15139248,
+   "mfu": 0.18471060317850999,
+   "val_quick": 0.46450215578079224,
+   "val_metric": "micro-F1@0.5 (binary: F1)"
+  },
+  "qwen3-emb-4b__language_id_bag": {
+   "task": "language_id",
+   "model": "qwen3-emb-4b",
+   "n_train": 400000,
+   "steps": 6250,
+   "bs": 64,
+   "lr": 3e-05,
+   "max_len": 256,
+   "bag": 64,
+   "min_steps": 600,
+   "optim": "adam8bit",
+   "train_sec": 10687.5797727108,
+   "tokens": 113659530,
+   "mfu": 0.23442721947844627,
+   "val_quick": 0.9879999756813049,
+   "val_metric": "accuracy"
   },
   "qwen3-emb-4b__programming_language_id_bag": {
    "task": "programming_language_id",
@@ -1498,13 +1646,13 @@
   {
    "job": "2694314",
    "name": "ilal01-bag4A",
-   "sec": 8552,
+   "sec": 15707,
    "gpus": 2
   },
   {
    "job": "2694315",
    "name": "ilal01-bag4B",
-   "sec": 8552,
+   "sec": 11820,
    "gpus": 2
   },
   {
@@ -1540,8 +1688,26 @@
   {
    "job": "2694650",
    "name": "ilal01-bag4L",
-   "sec": 20,
+   "sec": 18551,
    "gpus": 1
+  },
+  {
+   "job": "2694944",
+   "name": "ilal01-bag4A2",
+   "sec": 5239,
+   "gpus": 2
+  },
+  {
+   "job": "2695422",
+   "name": "ilal01-v2b4",
+   "sec": 2075,
+   "gpus": 1
+  },
+  {
+   "job": "2695580",
+   "name": "ilal01-bag4L2",
+   "sec": 1918,
+   "gpus": 2
   }
  ]
 }
