@@ -4,25 +4,25 @@
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.5717847283511046,
- "test_std": 0.003848438986651448,
- "validation": 0.5704799691436918,
+ "test": 0.57462577619247,
+ "test_std": 0.0011189781045174289,
+ "validation": 0.5744749100571189,
  "runs": [
   {
-   "test": 0.5676187470411866,
-   "validation": 0.5665371067654561,
+   "test": 0.5740209013156686,
+   "validation": 0.5746211148214745,
    "seed": 0,
-   "epochs": 43
-  },
-  {
-   "test": 0.5708347050355997,
-   "validation": 0.5695649085190615,
-   "seed": 1,
    "epochs": 66
   },
   {
-   "test": 0.5769007329765274,
-   "validation": 0.5753378921465581,
+   "test": 0.5736618160688289,
+   "validation": 0.5728291929543735,
+   "seed": 1,
+   "epochs": 80
+  },
+  {
+   "test": 0.5761946111929123,
+   "validation": 0.5759744223955088,
    "seed": 2,
    "epochs": 75
   }
@@ -30,9 +30,9 @@
  "emb": "qwen3-emb-0.6b",
  "task": "stackoverflow_tags",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "none",
  "dim": 1024,
- "probe_sec": 152.3770933151245
+ "probe_sec": 171.50869750976562,
+ "dictionary_only": true
 }

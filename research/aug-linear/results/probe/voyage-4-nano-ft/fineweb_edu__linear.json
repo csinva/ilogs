@@ -4,35 +4,35 @@
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.7797531356076007,
- "test_std": 0.0006498875060716097,
- "validation": 0.791436382197236,
+ "test": 0.7759798967070161,
+ "test_std": 0.004813621401124645,
+ "validation": 0.7834830416808775,
  "runs": [
   {
-   "test": 0.7795469816664813,
-   "validation": 0.7916990116194691,
+   "test": 0.7718104923474811,
+   "validation": 0.7793925628602818,
    "seed": 0,
-   "epochs": 57
+   "epochs": 29
   },
   {
-   "test": 0.7790805476567915,
-   "validation": 0.790809584343054,
+   "test": 0.7734042902108407,
+   "validation": 0.7816664709916616,
    "seed": 1,
-   "epochs": 58
+   "epochs": 24
   },
   {
-   "test": 0.7806318774995298,
-   "validation": 0.791800550629185,
+   "test": 0.7827249075627261,
+   "validation": 0.789390091190689,
    "seed": 2,
-   "epochs": 39
+   "epochs": 35
   }
  ],
  "emb": "voyage-4-nano-ft",
  "task": "fineweb_edu",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "none",
  "dim": 1024,
- "probe_sec": 104.26840329170227
+ "probe_sec": 67.4928331375122,
+ "dictionary_only": true
 }

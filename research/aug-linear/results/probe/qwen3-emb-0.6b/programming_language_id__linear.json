@@ -4,35 +4,35 @@
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.9453591114459492,
- "test_std": 0.0013962437360839988,
- "validation": 0.9473789900565986,
+ "test": 0.9453513121775616,
+ "test_std": 0.004673039261502959,
+ "validation": 0.9480418510315444,
  "runs": [
   {
-   "test": 0.9434723920368455,
-   "validation": 0.9457655348973816,
+   "test": 0.9485496934131546,
+   "validation": 0.9503689632577105,
    "seed": 0,
-   "epochs": 64
+   "epochs": 51
   },
   {
-   "test": 0.9457980286271995,
-   "validation": 0.948162531762024,
+   "test": 0.9487604857650898,
+   "validation": 0.9515362100366398,
    "seed": 1,
    "epochs": 60
   },
   {
-   "test": 0.9468069136738022,
-   "validation": 0.9482089035103906,
+   "test": 0.9387437573544405,
+   "validation": 0.9422203798002833,
    "seed": 2,
-   "epochs": 86
+   "epochs": 25
   }
  ],
  "emb": "qwen3-emb-0.6b",
  "task": "programming_language_id",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "none",
  "dim": 1024,
- "probe_sec": 141.2928762435913
+ "probe_sec": 85.37561368942261,
+ "dictionary_only": true
 }

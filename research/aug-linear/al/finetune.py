@@ -129,7 +129,10 @@ def main(a):
     device = torch.device("cuda")
     kind = TASKS[a.task][0]
     tok, enc, pool, dim = load_model(a.model, None, device)
-    enc.float()  # fp32 master weights; bf16 autocast for compute
+    if a.optim == "ao8bit_bf16":  # 8B: bf16 weights and grads (fp32 ones alone take 64 GB), stochastic rounding
+        enc.to(torch.bfloat16)
+    else:
+        enc.float()  # fp32 master weights; bf16 autocast for compute
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else 0
 
     def batchify(txts):
@@ -156,16 +159,23 @@ def main(a):
     if a.optim == "adam8bit":  # 8-bit AdamW states: lets a 4B model train on one 80 GB GPU with fp32 weights
         import bitsandbytes as bnb
         opt = bnb.optim.AdamW8bit(params, lr=a.lr or LR[a.model], weight_decay=0.01, betas=(0.9, 0.98))
+    elif a.optim == "ao8bit_bf16":  # torchao 8-bit AdamW; bf16 params updated with stochastic rounding
+        from torchao.optim import AdamW8bit
+        opt = AdamW8bit(params, lr=a.lr or LR[a.model], weight_decay=0.01, betas=(0.9, 0.98), bf16_stochastic_round=True)
+    elif a.optim == "paged8bit":  # same 8-bit AdamW, states paged to CPU memory under GPU memory pressure (8B models)
+        import bitsandbytes as bnb
+        opt = bnb.optim.PagedAdamW8bit(params, lr=a.lr or LR[a.model], weight_decay=0.01, betas=(0.9, 0.98))
     else:
         opt = torch.optim.AdamW(params, lr=a.lr or LR[a.model], weight_decay=0.01, betas=(0.9, 0.98), fused=True)
-    steps = len(texts) // a.bs if a.static else math.ceil(len(texts) / a.bs)
+    G = a.bs * a.accum  # documents per optimizer step (a.bs per micro-batch, a.accum micro-batches)
+    steps = len(texts) // G if a.static else math.ceil(len(texts) / G)
     # --min-steps (bag mode): small train sets get several shuffled passes; each pass resamples every
     # document's n-grams. order[k] = row (within sel) of the k-th training example.
     order = np.arange(len(texts))
     if a.bag and a.min_steps and steps < a.min_steps:
-        reps = math.ceil(a.min_steps * a.bs / len(texts))
+        reps = math.ceil(a.min_steps * G / len(texts))
         order = np.concatenate([np.arange(len(texts))] + [rng.permutation(len(texts)) for _ in range(reps - 1)])
-        steps = len(order) // a.bs
+        steps = len(order) // G
     warm = max(1, int(0.05 * steps))
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min((s + 1) / warm, max(0.0, (steps - s) / (steps - warm))))
     nparams = nonembedding_params(enc)
@@ -194,34 +204,38 @@ def main(a):
         return bt.pin_memory(), m.pin_memory()
 
     pool_ex = ThreadPoolExecutor(4)
-    futs = {s: pool_ex.submit(cpu_batch, s) for s in range(min(8, steps))}
+    M = steps * a.accum  # micro-batches
+    futs = {s: pool_ex.submit(cpu_batch, s) for s in range(min(8, M))}
     fwd = torch.compile(enc, dynamic=not a.static) if a.compile else enc
     for s in range(steps):
-        b = order[s * a.bs : (s + 1) * a.bs]
-        got = futs.pop(s).result()
-        if s + 8 < steps:
-            futs[s + 8] = pool_ex.submit(cpu_batch, s + 8)
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            if a.bag:
-                nd = len(b)
-                e = bag_forward(fwd, got, nd * a.bag, pool, dim, device)
-                logits = head(e.view(nd, a.bag, e.shape[-1]).mean(1).float())
-                n_real = sum(int(g[3].sum()) for g in got)
-            else:
-                bt, m = got
-                batch = {"input_ids": bt.to(device, non_blocking=True), "attention_mask": m.to(device, non_blocking=True)}
-                h = fwd(**batch).last_hidden_state
-                logits = head(pool_hidden(h, batch["attention_mask"], pool, dim).float())
-                n_real = int(batch["attention_mask"].sum())
-        y = Y[torch.from_numpy(b)].to(device)
-        loss = F.cross_entropy(logits, y) if kind == "multiclass" else F.binary_cross_entropy_with_logits(logits, y)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        for mi in range(s * a.accum, (s + 1) * a.accum):
+            b = order[mi * a.bs : (mi + 1) * a.bs]
+            got = futs.pop(mi).result()
+            if mi + 8 < M:
+                futs[mi + 8] = pool_ex.submit(cpu_batch, mi + 8)
+            if len(b) == 0:
+                continue
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                if a.bag:
+                    nd = len(b)
+                    e = bag_forward(fwd, got, nd * a.bag, pool, dim, device)
+                    logits = head(e.view(nd, a.bag, e.shape[-1]).mean(1).float())
+                    n_real = sum(int(g[3].sum()) for g in got)
+                else:
+                    bt, m = got
+                    batch = {"input_ids": bt.to(device, non_blocking=True), "attention_mask": m.to(device, non_blocking=True)}
+                    h = fwd(**batch).last_hidden_state
+                    logits = head(pool_hidden(h, batch["attention_mask"], pool, dim).float())
+                    n_real = int(batch["attention_mask"].sum())
+            y = Y[torch.from_numpy(b)].to(device)
+            loss = F.cross_entropy(logits, y) if kind == "multiclass" else F.binary_cross_entropy_with_logits(logits, y)
+            (loss / a.accum).backward()
+            n_tok += n_real
+            losses.append(loss.item())
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step()
         sched.step()
-        n_tok += n_real
-        losses.append(loss.item())
         if s % 200 == 0 or s == steps - 1:
             el = time.time() - t0
             print(json.dumps({"step": s, "of": steps, "loss": float(np.mean(losses[-200:])), "sec": round(el),
@@ -261,7 +275,7 @@ def main(a):
     from huggingface_hub import snapshot_download
     for f in Path(snapshot_download(MODELS[a.model][0], allow_patterns=["*.py"])).glob("*.py"):
         shutil.copy(f, out / f.name)
-    info = {"task": a.task, "model": a.model, "n_train": len(texts), "steps": steps, "bs": a.bs, "lr": a.lr or LR[a.model],
+    info = {"task": a.task, "model": a.model, "n_train": len(texts), "steps": steps, "bs": a.bs, "accum": a.accum, "lr": a.lr or LR[a.model],
             "max_len": a.max_len, "bag": a.bag, "min_steps": a.min_steps, "optim": a.optim, "train_sec": train_sec, "tokens": n_tok,
             "mfu": 6 * nparams * n_tok / train_sec / H100_PEAK, "val_quick": val,
             "val_metric": "accuracy" if kind == "multiclass" else "micro-F1@0.5 (binary: F1)"}
@@ -281,7 +295,8 @@ if __name__ == "__main__":
     ap.add_argument("--compile", action="store_true")
     ap.add_argument("--bag", type=int, default=0, help="K>0: train on bags of K sampled n-grams per document (the"
                     " Aug-Linear model end to end) instead of full documents; ckpt saved as <model>__<task>_bag")
-    ap.add_argument("--optim", default="adamw", choices=["adamw", "adam8bit"])
+    ap.add_argument("--optim", default="adamw", choices=["adamw", "adam8bit", "paged8bit", "ao8bit_bf16"])
+    ap.add_argument("--accum", type=int, default=1, help="micro-batches of --bs per optimizer step (gradient accumulation)")
     ap.add_argument("--grad-ckpt", action="store_true", help="activation checkpointing (large models)")
     ap.add_argument("--min-steps", type=int, default=0, help="bag mode: repeat shuffled passes until this many steps")
     ap.add_argument("--static", action="store_true", help="pad every batch to [bs, max-len]; drop the last partial batch")

@@ -4,25 +4,25 @@
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.5510914553421696,
- "test_std": 0.006132657603459172,
- "validation": 0.5501686737521542,
+ "test": 0.5507644469610216,
+ "test_std": 0.014572006854899604,
+ "validation": 0.5522056279847898,
  "runs": [
   {
-   "test": 0.553590308630891,
-   "validation": 0.5538364489256269,
+   "test": 0.5470995507620172,
+   "validation": 0.5465332454128514,
    "seed": 0,
    "epochs": 65
   },
   {
-   "test": 0.5570344575714915,
-   "validation": 0.5515935688096517,
+   "test": 0.5701593970906091,
+   "validation": 0.5744638726827926,
    "seed": 1,
-   "epochs": 63
+   "epochs": 126
   },
   {
-   "test": 0.5426495998241263,
-   "validation": 0.5450760035211838,
+   "test": 0.5350343930304383,
+   "validation": 0.5356197658587254,
    "seed": 2,
    "epochs": 63
   }
@@ -30,9 +30,9 @@
  "emb": "qwen3-emb-0.6b",
  "task": "amazon_products",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "none",
  "dim": 1024,
- "probe_sec": 113.64072751998901
+ "probe_sec": 159.5615074634552,
+ "dictionary_only": true
 }

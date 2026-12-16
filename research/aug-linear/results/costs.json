@@ -1446,13 +1446,55 @@
   {
    "job": "2696045",
    "name": "ilal01-smoke8b",
-   "sec": 360,
+   "sec": 445,
    "gpus": 1
   },
   {
    "job": "2696058",
    "name": "ilal01-speed",
    "sec": 0,
+   "gpus": 1
+  },
+  {
+   "job": "2696061",
+   "name": "ilal01-smoke8b",
+   "sec": 272,
+   "gpus": 1
+  },
+  {
+   "job": "2696070",
+   "name": "ilal01-smoke8b",
+   "sec": 659,
+   "gpus": 1
+  },
+  {
+   "job": "2696071",
+   "name": "ilal01-dictA",
+   "sec": 4505,
+   "gpus": 2
+  },
+  {
+   "job": "2696072",
+   "name": "ilal01-dictB",
+   "sec": 2927,
+   "gpus": 2
+  },
+  {
+   "job": "2696073",
+   "name": "ilal01-speed",
+   "sec": 141,
+   "gpus": 1
+  },
+  {
+   "job": "2696078",
+   "name": "ilal01-bag8A",
+   "sec": 1693,
+   "gpus": 2
+  },
+  {
+   "job": "2696107",
+   "name": "ilal01-speed",
+   "sec": 164,
    "gpus": 1
   }
  ]

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Full Aug-Linear v1 pipeline for one base model on the GPUs of the current allocation:
+# Full Aug-Linear (n-gram dictionary) pipeline for one base model on the GPUs of the current allocation:
 # base n-gram embeddings -> probes; fine-tune on each task's train split -> fine-tuned n-gram embeddings -> probes.
 # Usage: pipeline_model.sh MODEL LR TASK [TASK...]
 cd ~/misc/ilogs/research/aug-linear

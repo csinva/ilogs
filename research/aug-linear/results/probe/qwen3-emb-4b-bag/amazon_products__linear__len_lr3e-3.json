@@ -4,25 +4,25 @@
  "lr": 0.003,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.7157293596140683,
- "test_std": 0.003163116204291107,
- "validation": 0.7120434942540963,
+ "test": 0.7107878406812748,
+ "test_std": 0.002886540109077313,
+ "validation": 0.7089563033007109,
  "runs": [
   {
-   "test": 0.7113735689234955,
-   "validation": 0.7092628364244723,
+   "test": 0.7067253478200856,
+   "validation": 0.7067811177168486,
    "seed": 0,
    "epochs": 44
   },
   {
-   "test": 0.7187894520902234,
-   "validation": 0.7179046750568353,
+   "test": 0.7124722665292071,
+   "validation": 0.7161392387381345,
    "seed": 1,
    "epochs": 27
   },
   {
-   "test": 0.7170250578284859,
-   "validation": 0.7089629712809814,
+   "test": 0.7131659076945316,
+   "validation": 0.7039485534471497,
    "seed": 2,
    "epochs": 26
   }
@@ -30,9 +30,9 @@
  "emb": "qwen3-emb-4b-bag",
  "task": "amazon_products",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "len",
  "dim": 1024,
- "probe_sec": 57.85656452178955
+ "probe_sec": 65.66910934448242,
+ "dictionary_only": true
 }

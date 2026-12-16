@@ -2,10 +2,10 @@
  "method": "luxical-two_cpu1",
  "docs": 10000,
  "MiB": 34.88187026977539,
- "sec": 9.325053691864014,
- "docs_s": 1072.3798843887482,
- "MiB_s": 3.7406616007165043,
- "host": "voyage-gpu-6.eu-iceland1-a.compute.internal",
+ "sec": 9.194192171096802,
+ "docs_s": 1087.6431353519415,
+ "MiB_s": 3.793902674715818,
+ "host": "voyage-gpu-27",
  "cpu": "Intel(R) Xeon(R) Platinum 8468V",
  "threads": 1
 }

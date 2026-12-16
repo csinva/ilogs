@@ -1,24 +1,20 @@
 """Throughput of Luxical-Two vs Aug-Linear (raw strings -> per-document scores), on FineWeb-Edu test docs.
 
 luxical : Luxical-Two embedding on CPU (native API), threads pinned via RAYON/NUMBA/OMP_NUM_THREADS.
-v2      : Aug-Linear with cached n-grams on CPU: regex word tokenization, 1-2-grams, dict lookup into the
-          table of train-seen n-grams, per-document sum of the cached rows: the linear model, one
-          coefficient per n-gram (binary task). Workers = forked processes sharing the table.
-v1      : Aug-Linear with the LM at test time on one GPU: per batch of documents, extract n-grams (CPU
-          workers), embed every unique n-gram in the batch with the LM (al.embed_ngrams.embed_ids),
-          sum per document. --cache keeps embeddings of train-seen n-grams on the GPU and runs the LM
-          only on the rest.
-Model loading, table building and compilation warm-up are excluded; timing covers text -> vectors/scores.
+dict_py : Aug-Linear n-gram dictionary in plain Python: regex word tokenization, 1-2-grams, dict lookup into
+          the table of train n-grams, per-document mean of the looked-up coefficients (one per n-gram: binary
+          task). Workers = forked processes sharing the table.
+dict    : the same dictionary compiled (al.fastdict: Numba, hashed open-addressing table, threads).
+Model loading, table building and compilation warm-up are excluded; timing covers text -> scores.
 
 Usage: python -m al.speed luxical --threads 12
-       python -m al.speed v2 --threads 12
-       python -m al.speed v1 --model voyage-4-nano [--cache]
+       python -m al.speed dict_py --threads 12
+       python -m al.speed dict --threads 12
 """
 
 import argparse
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -63,12 +59,12 @@ def run_luxical(a):
     report(f"luxical-two_cpu{a.threads}", texts, time.time() - t0, {"threads": a.threads})
 
 
-# ---- v2: cached n-gram table on CPU -------------------------------------------------------------
+# ---- dict_py: n-gram dictionary in Python ------------------------------------------------------------
 _V = None
 _T = None
 
 
-def _v2_work(texts):
+def _dict_py_work(texts):
     from al.ngrams import doc_ngrams
 
     out = np.zeros((len(texts), _T.shape[1]), np.float32)
@@ -76,11 +72,11 @@ def _v2_work(texts):
     for i, t in enumerate(texts):
         rows = [j for j in map(get, doc_ngrams(t, 2)) if j is not None]
         if rows:
-            out[i] = _T[rows].sum(0)
+            out[i] = _T[rows].sum(0) / len(rows)
     return out
 
 
-def run_v2(a):
+def run_dict_py(a):
     global _V, _T
     import pyarrow.parquet as pq
     from multiprocessing import get_context
@@ -95,106 +91,49 @@ def run_v2(a):
     texts = corpus(a.n)
     chunks = [texts[i : i + 256] for i in range(0, len(texts), 256)]
     with get_context("fork").Pool(a.threads) as p:
-        p.map(_v2_work, chunks[: a.threads])  # warm-up
+        p.map(_dict_py_work, chunks[: a.threads])  # warm-up
         t0 = time.time()
-        p.map(_v2_work, chunks, chunksize=1)
+        p.map(_dict_py_work, chunks, chunksize=1)
         sec = time.time() - t0
-    report(f"auglinear-v2_w1_cpu{a.threads}", texts, sec, {"threads": a.threads, "table_rows": len(grams), "width": 1})
+    report(f"auglinear-dict-py_cpu{a.threads}", texts, sec, {"threads": a.threads, "table_rows": len(grams), "width": 1})
 
 
-# ---- v1: LM at test time on GPU ------------------------------------------------------------------
-def _v1_ngrams(texts):
-    from al.ngrams import doc_ngrams
-
-    return [doc_ngrams(t, 2) for t in texts]
-
-
-def run_v1(a):
+# ---- dict: compiled n-gram dictionary (al.fastdict) --------------------------------------------
+def run_dict(a):
+    import numba
     import pyarrow.parquet as pq
-    import scipy.sparse as sp
-    import torch
-    from multiprocessing import get_context
 
-    from al.embed_ngrams import MODELS, embed_ids, load_model, tokenize
+    from al.fastdict import FastDict
     from al.tasks import WORK
 
-    device = torch.device("cuda")
-    tok, model, pool, dim = load_model(a.model, a.ckpt, device)
-    model = torch.compile(model, dynamic=True)
-    pad_id = tok.pad_token_id or 0
-    cache = None
-    if a.cache:
-        # Cached embeddings of every train-seen n-gram (as produced offline by al.embed_ngrams).
-        tab = pq.read_table(WORK / "ngrams" / f"{TASK}_n2" / "ngrams.parquet")
-        grams = tab["ngram"].filter(tab["train_df"].to_numpy() > 0).to_pylist()
-        cache = {g: i for i, g in enumerate(grams)}
-        d = dim or model.config.hidden_size
-        cache_E = torch.randn(len(grams), d, dtype=torch.bfloat16, device=device)
+    numba.set_num_threads(a.threads)
+    tab = pq.read_table(WORK / "ngrams" / f"{TASK}_n2" / "ngrams.parquet")
+    grams = tab["ngram"].filter(tab["train_df"].to_numpy() > 0).to_pylist()
+    coef = np.random.default_rng(0).standard_normal((len(grams), 1), dtype=np.float32)  # binary task: one score per n-gram
+    fd = FastDict(grams, coef)
     texts = corpus(a.n)
-    batches = [texts[i : i + a.batch_docs] for i in range(0, len(texts), a.batch_docs)]
-    ex = get_context("fork").Pool(a.workers)
+    from al.fastdict import to_buffer
 
-    def one(batch_grams):
-        vocab = {}
-        rows, cols = [], []
-        for r, gs in enumerate(batch_grams):
-            for g in gs:
-                rows.append(r)
-                cols.append(vocab.setdefault(g, len(vocab)))
-        uniq = list(vocab)
-        D = sp.csr_matrix((np.ones(len(rows), np.float32), (rows, cols)), shape=(len(batch_grams), len(uniq)))
-        if cache is not None:
-            hit = np.array([cache.get(g, -1) for g in uniq])
-            miss = np.flatnonzero(hit < 0)
-            E = torch.empty((len(uniq), cache_E.shape[1]), dtype=torch.bfloat16, device=device)
-            hi = np.flatnonzero(hit >= 0)
-            E[torch.from_numpy(hi).to(device)] = cache_E[torch.from_numpy(hit[hi]).to(device)]
-            if len(miss):
-                Em, _ = embed_ids(model, tokenize(tok, [uniq[i] for i in miss], pool), pool, dim, device, pad_id, a.token_budget)
-                E[torch.from_numpy(miss).to(device)] = Em
-            n_lm = len(miss)
-        else:
-            E, _ = embed_ids(model, tokenize(tok, uniq, pool), pool, dim, device, pad_id, a.token_budget)
-            n_lm = len(uniq)
-        Dt = torch.sparse_csr_tensor(torch.from_numpy(D.indptr).to(device), torch.from_numpy(D.indices).to(device),
-                                     torch.from_numpy(D.data).to(device), size=D.shape)
-        X = (Dt @ E.float()).cpu()
-        return n_lm, len(uniq)
-
-    def extract_async(batch):
-        k = a.workers
-        return ex.map_async(_v1_ngrams, [batch[i * len(batch) // k : (i + 1) * len(batch) // k] for i in range(k)])
-
-    one(_v1_ngrams(batches[0][:512]))  # warm-up / compile
-    torch.cuda.synchronize()
-    t0 = time.time()
-    n_lm = n_uniq = 0
-    nxt = extract_async(batches[0])
-    for bi in range(len(batches)):
-        cur = [g for part in nxt.get() for g in part]
-        if bi + 1 < len(batches):  # extract the next batch's n-grams while the GPU embeds this one
-            nxt = extract_async(batches[bi + 1])
-        a_, b_ = one(cur)
-        n_lm += a_
-        n_uniq += b_
-    torch.cuda.synchronize()
-    sec = time.time() - t0
-    name = f"auglinear-v1_{a.model}{'_cache' if a.cache else ''}_gpu1"
-    report(name, texts, sec, {"gpu": torch.cuda.get_device_name(), "batch_docs": a.batch_docs,
-                              "lm_ngrams": n_lm, "unique_ngrams_per_batch_total": n_uniq})
-    ex.close()
+    fd.score(texts[:256])  # JIT warm-up
+    sec, sec_b = [], []
+    b = to_buffer(texts)
+    for _ in range(3):  # best of 3 (the whole corpus takes about a second)
+        t0 = time.time()
+        fd.score(texts)  # raw text (list of str) -> scores, including the UTF-8 conversion
+        sec.append(time.time() - t0)
+        t0 = time.time()
+        fd.score_bytes(*b)  # same documents already UTF-8 encoded (as when read from disk)
+        sec_b.append(time.time() - t0)
+    mib = len(b[0]) / 2**20
+    report(f"auglinear-dict_cpu{a.threads}", texts, min(sec), {"threads": a.threads, "table_rows": len(grams),
+           "table_slots": len(fd.tu) + len(fd.tb), "width": 1, "repeats": 3, "sec_all": sec,
+           "MiB_s_from_bytes": mib / min(sec_b), "sec_from_bytes_all": sec_b})
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["luxical", "v2", "v1"])
+    ap.add_argument("mode", choices=["luxical", "dict_py", "dict"])
     ap.add_argument("--threads", type=int, default=12)
-    ap.add_argument("--model", default="voyage-4-nano")
-    ap.add_argument("--ckpt", default=None)
-    ap.add_argument("--cache", action="store_true")
-    ap.add_argument("--batch-docs", type=int, default=2048)
-    ap.add_argument("--workers", type=int, default=12)
-    ap.add_argument("--token-budget", type=int, default=65536)
     ap.add_argument("--n", type=int, default=None)
     a = ap.parse_args()
-    {"luxical": run_luxical, "v2": run_v2, "v1": run_v1}[a.mode](a)
+    {"luxical": run_luxical, "dict_py": run_dict_py, "dict": run_dict}[a.mode](a)

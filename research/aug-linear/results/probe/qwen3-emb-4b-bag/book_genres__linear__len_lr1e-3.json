@@ -4,35 +4,35 @@
  "lr": 0.001,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.6464040874776731,
- "test_std": 0.0010423400957416476,
- "validation": 0.6580224455561159,
+ "test": 0.636269616456663,
+ "test_std": 0.0002472362920835636,
+ "validation": 0.6482910528386806,
  "runs": [
   {
-   "test": 0.6459302325581395,
-   "validation": 0.6573652518725217,
+   "test": 0.636159712875729,
+   "validation": 0.6482465462274176,
    "seed": 0,
-   "epochs": 12
+   "epochs": 20
   },
   {
-   "test": 0.6478498596128269,
-   "validation": 0.6585038076750784,
+   "test": 0.6366120218579235,
+   "validation": 0.6469682979378271,
    "seed": 1,
-   "epochs": 12
+   "epochs": 19
   },
   {
-   "test": 0.645432170262053,
-   "validation": 0.6581982771207475,
+   "test": 0.6360371146363364,
+   "validation": 0.6496583143507972,
    "seed": 2,
-   "epochs": 12
+   "epochs": 20
   }
  ],
  "emb": "qwen3-emb-4b-bag",
  "task": "book_genres",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "len",
  "dim": 1024,
- "probe_sec": 2.36202073097229
+ "probe_sec": 3.2840206623077393,
+ "dictionary_only": true
 }

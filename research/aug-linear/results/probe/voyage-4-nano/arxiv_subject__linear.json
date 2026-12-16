@@ -1,35 +1,38 @@
 {
+ "device": "cuda",
  "head": "linear",
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.6774921135253434,
- "test_std": 0.004326101462556143,
- "validation": 0.6793909718227602,
+ "test": 0.6729964771430091,
+ "test_std": 0.004683730739877487,
+ "validation": 0.6734600981834357,
  "runs": [
   {
-   "test": 0.6835534091965594,
-   "validation": 0.6863992872429672,
+   "test": 0.6665722770239269,
+   "validation": 0.668309569636697,
    "seed": 0,
-   "epochs": 48
-  },
-  {
-   "test": 0.673741568553979,
-   "validation": 0.6750102759704839,
-   "seed": 1,
    "epochs": 24
   },
   {
-   "test": 0.6751813628254921,
-   "validation": 0.6767633522548295,
+   "test": 0.6776061608630146,
+   "validation": 0.6761539251129289,
+   "seed": 1,
+   "epochs": 50
+  },
+  {
+   "test": 0.6748109935420862,
+   "validation": 0.675916799800681,
    "seed": 2,
-   "epochs": 35
+   "epochs": 50
   }
  ],
  "emb": "voyage-4-nano",
  "task": "arxiv_subject",
- "variant": "",
+ "feat": "",
  "l2norm": false,
+ "norm": "none",
  "dim": 1024,
- "probe_sec": 279.3099992275238
+ "probe_sec": 97.57900977134705,
+ "dictionary_only": true
 }

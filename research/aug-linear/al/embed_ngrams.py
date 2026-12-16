@@ -1,10 +1,11 @@
-"""Aug-Linear document embeddings: embed every unique n-gram with an LM, then sum per document.
+"""Aug-Linear document embeddings over the n-gram dictionary: embed every n-gram seen in train with an LM, then
+sum per document. Validation and test documents use only their n-grams found in this dictionary (unseen ones are
+dropped), so no LM runs at test time.
 
-One process per GPU; rank r embeds n-grams j with j % world == r, then computes its partial document
+One process per GPU; rank r embeds the train n-grams j with j % world == r, then computes its partial document
 sums X_r = counts[:, shard] @ E_shard for every split. `merge` sums the partials into
-WORK/emb/<out>/<task>/<split>.npy                (v1: every n-gram embedded by the LM, test-time LM use)
-WORK/emb/<out>/<task>/<split>_v2.npy (val/test)  (v2: only n-grams seen in train, i.e. a cached table)
-plus WORK/emb/<out>/<task>/<split>_len.npy (number of n-gram occurrences per document).
+WORK/emb/<out>/<task>/<split>[_tfidf].npy  (plain or TF-IDF-weighted sums)
+plus WORK/emb/<out>/<task>/<split>_len.npy (number of dictionary n-gram occurrences per document).
 
 Throughput: n-grams are sorted by token length and batched by a token budget, so padding is small.
 MFU = 2 * non-embedding params * real tokens / time / 989 TFLOP/s (H100 dense BF16).
@@ -125,8 +126,8 @@ def run_rank(a):
     tab = pq.read_table(src / "ngrams.parquet")
     V = tab.num_rows
     cols = np.arange(a.rank, V, a.world)
+    cols = cols[tab["train_df"].to_numpy()[cols] > 0]  # the dictionary: n-grams seen in train
     strings = tab["ngram"].take(cols).to_pylist()
-    train_seen = tab["train_df"].to_numpy()[cols] > 0
     tok, model, pool, dim = load_model(a.model, a.ckpt, device)
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else 0
     if not a.no_compile:
@@ -161,7 +162,6 @@ def run_rank(a):
     if a.bench:
         return
     # Partial document sums, in column chunks so only a chunk of E is ever held in fp32.
-    # v2 drops the columns of n-grams never seen in train (the cached-table variant).
     n_train_docs = sp.load_npz(src / "counts_train.npz").shape[0]
     idf = (np.log((1 + n_train_docs) / (1 + tab["train_df"].to_numpy()[cols])) + 1).astype(np.float32)
     for split in SPLITS:
@@ -169,13 +169,8 @@ def run_rank(a):
         # TF-IDF variant (as Luxical weights n-grams): sublinear tf x smoothed train idf.
         Dt = D.copy()
         Dt.data = ((1 + np.log(Dt.data)) * np.repeat(idf, np.diff(Dt.indptr))).astype(np.float32)
-        variants = [("", None, D), ("_tfidf", None, Dt)]
-        if split != "train":
-            keep = np.flatnonzero(train_seen)
-            variants += [("_v2", keep, D), ("_tfidf_v2", keep, Dt)]
-        for suffix, keep, Dsrc in variants:
-            Dv = Dsrc if keep is None else Dsrc[:, keep]
-            Ev = E if keep is None else E[torch.from_numpy(keep).to(device)]
+        for suffix, Dv in (("", D), ("_tfidf", Dt)):
+            Ev = E
             res = torch.zeros((D.shape[0], E.shape[1]), dtype=torch.float32, device=device)
             for c0 in range(0, Dv.shape[1], a.col_chunk):
                 blk = Dv[:, c0 : c0 + a.col_chunk].tocsr()
@@ -197,10 +192,8 @@ def merge(a):
     seen = pq.read_table(src / "ngrams.parquet", columns=["train_df"])["train_df"].to_numpy() > 0
     for split in SPLITS:
         D = sp.load_npz(src / f"counts_{split}.npz")
-        np.save(out / f"{split}_len.npy", np.asarray(D.sum(1)).ravel().astype(np.float32))
-        if split != "train":
-            np.save(out / f"{split}_v2_len.npy", np.asarray(D[:, seen].sum(1)).ravel().astype(np.float32))
-        for suffix in ["", "_tfidf"] + (["_v2", "_tfidf_v2"] if split != "train" else []):
+        np.save(out / f"{split}_len.npy", np.asarray(D[:, seen].sum(1)).ravel().astype(np.float32))
+        for suffix in ["", "_tfidf"]:
             if not all((part / f"rank{r}_{split}{suffix}.npy").exists() for r in range(a.world)):
                 continue
             X = sum(np.load(part / f"rank{r}_{split}{suffix}.npy") for r in range(a.world))

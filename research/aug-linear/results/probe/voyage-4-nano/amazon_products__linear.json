@@ -4,25 +4,25 @@
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.5668039608829245,
- "test_std": 0.002132648082302407,
- "validation": 0.57096442956846,
+ "test": 0.5611047709006605,
+ "test_std": 0.0014802768517524973,
+ "validation": 0.5611343030637657,
  "runs": [
   {
-   "test": 0.5652951056125946,
-   "validation": 0.5704764247379663,
+   "test": 0.560073283044838,
+   "validation": 0.5598013827383423,
    "seed": 0,
    "epochs": 74
   },
   {
-   "test": 0.5652967964694829,
-   "validation": 0.5665790638354132,
+   "test": 0.5600429046298153,
+   "validation": 0.557066977906681,
    "seed": 1,
-   "epochs": 80
+   "epochs": 71
   },
   {
-   "test": 0.569819980566696,
-   "validation": 0.5758378001320007,
+   "test": 0.5631981250273278,
+   "validation": 0.5665345485462737,
    "seed": 2,
    "epochs": 79
   }
@@ -30,8 +30,9 @@
  "emb": "voyage-4-nano",
  "task": "amazon_products",
  "feat": "",
- "v2": false,
  "l2norm": false,
+ "norm": "none",
  "dim": 1024,
- "probe_sec": 153.0782721042633
+ "probe_sec": 148.79147744178772,
+ "dictionary_only": true
 }

@@ -4,35 +4,35 @@
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.9904657188786222,
- "test_std": 0.0007145344047480916,
- "validation": 0.9905906663390648,
+ "test": 0.9862068940873705,
+ "test_std": 0.001292267050989875,
+ "validation": 0.9851053335518261,
  "runs": [
   {
-   "test": 0.989459244829256,
-   "validation": 0.9899337714333084,
+   "test": 0.9875936847529241,
+   "validation": 0.986517261902317,
    "seed": 0,
-   "epochs": 29
-  },
-  {
-   "test": 0.991047036722444,
-   "validation": 0.9912275743583978,
-   "seed": 1,
-   "epochs": 24
-  },
-  {
-   "test": 0.9908908750841665,
-   "validation": 0.9906106532254881,
-   "seed": 2,
    "epochs": 26
+  },
+  {
+   "test": 0.9865442945316809,
+   "validation": 0.9849961864020897,
+   "seed": 1,
+   "epochs": 22
+  },
+  {
+   "test": 0.9844827029775063,
+   "validation": 0.9838025523510712,
+   "seed": 2,
+   "epochs": 17
   }
  ],
  "emb": "qwen3-emb-4b",
  "task": "language_id",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "len",
  "dim": 1024,
- "probe_sec": 52.455068588256836
+ "probe_sec": 55.09843063354492,
+ "dictionary_only": true
 }

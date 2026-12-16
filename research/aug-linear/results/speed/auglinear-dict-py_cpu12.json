@@ -1,0 +1,13 @@
+{
+ "method": "auglinear-dict-py_cpu12",
+ "docs": 46743,
+ "MiB": 160.76324939727783,
+ "sec": 4.218590259552002,
+ "docs_s": 11080.241768956232,
+ "MiB_s": 38.10828724910351,
+ "host": "voyage-gpu-27",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "threads": 12,
+ "table_rows": 26649168,
+ "width": 1
+}

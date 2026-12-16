@@ -4,25 +4,25 @@
  "lr": 0.01,
  "weight_decay": 0.0,
  "standardize": true,
- "test": 0.6908427997497627,
- "test_std": 0.0010443742563231314,
- "validation": 0.6939309720193633,
+ "test": 0.6854186465314612,
+ "test_std": 0.0010809548774384312,
+ "validation": 0.6884363395273958,
  "runs": [
   {
-   "test": 0.6920497636868492,
-   "validation": 0.6938919318163181,
+   "test": 0.6868979799773509,
+   "validation": 0.6881820224945755,
    "seed": 0,
    "epochs": 25
   },
   {
-   "test": 0.6895020899183201,
-   "validation": 0.6938049515222817,
+   "test": 0.6843452514946277,
+   "validation": 0.6889286951595431,
    "seed": 1,
    "epochs": 24
   },
   {
-   "test": 0.6909765456441189,
-   "validation": 0.6940960327194903,
+   "test": 0.6850127081224051,
+   "validation": 0.6881983009280686,
    "seed": 2,
    "epochs": 44
   }
@@ -30,9 +30,9 @@
  "emb": "voyage-4-nano-ft",
  "task": "arxiv_subject",
  "feat": "",
- "v2": false,
  "l2norm": false,
  "norm": "none",
  "dim": 1024,
- "probe_sec": 86.44488549232483
+ "probe_sec": 78.32114839553833,
+ "dictionary_only": true
 }
