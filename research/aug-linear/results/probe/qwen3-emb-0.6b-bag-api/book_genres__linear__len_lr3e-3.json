@@ -1,0 +1,33 @@
+{
+ "head": "linear",
+ "lr": 0.003,
+ "norm": "len",
+ "standardize": true,
+ "emb": "qwen3-emb-0.6b-bag-api",
+ "task": "book_genres",
+ "test": 0.6272904134494323,
+ "test_std": 0.0001500050086141103,
+ "validation": 0.6364165882525863,
+ "runs": [
+  {
+   "seed": 0,
+   "validation": 0.6367322420783902,
+   "test": 0.6270783847980997,
+   "epochs": 11
+  },
+  {
+   "seed": 1,
+   "validation": 0.6369626608095388,
+   "test": 0.6274023558586485,
+   "epochs": 11
+  },
+  {
+   "seed": 2,
+   "validation": 0.6355548618698299,
+   "test": 0.6273904996915485,
+   "epochs": 11
+  }
+ ],
+ "via": "imodelsx",
+ "dim": 1024
+}

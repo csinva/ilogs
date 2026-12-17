@@ -98,6 +98,29 @@
    "step": "explicit huge pages for the tables",
    "kept": false,
    "comment": "not available: transparent huge pages disabled and no hugetlbfs pages reserved"
+  },
+  {
+   "step": "two hash lanes per document (split at a space near the middle, both halves tokenized in one loop)",
+   "kept": false,
+   "comment": "tokenizing alone: 474 vs 488 ms on 1 thread, within noise on 12; the loop is limited by instruction count, not the hash's multiply latency"
+  },
+  {
+   "step": "table-driven token start/end flags (one lookup on previous, current, next class)",
+   "kept": false,
+   "comment": "tokenizing alone: 474 vs 477 ms on 1 thread, 62-72 vs 67-81 ms on 12"
+  },
+  {
+   "step": "bitstream splitter after HF tokenizers 1.0 (64-char word / other / non-Latin-1 masks, token starts by bit operations, count-trailing-zeros jumps, tokens of <= 8 chars hashed as one packed word)",
+   "kept": false,
+   "mib_s_12": [
+    1151,
+    909
+   ],
+   "mib_s_1": [
+    162,
+    126
+   ],
+   "comment": "exact on 4 tasks, but slower: without SIMD shuffles (not reachable from Numba) building the masks costs 1.3 ns per byte, and the per-token jumps cost more than the per-char branch-free loop"
   }
  ]
 }

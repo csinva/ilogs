@@ -1570,6 +1570,150 @@
    "name": "ilal01-speed",
    "sec": 138,
    "gpus": 1
+  },
+  {
+   "job": "2698288",
+   "name": "ilal01-api-smoke",
+   "sec": 64,
+   "gpus": 1
+  },
+  {
+   "job": "2698302",
+   "name": "ilal01-memtest",
+   "sec": 44,
+   "gpus": 1
+  },
+  {
+   "job": "2698309",
+   "name": "ilal01-memtest",
+   "sec": 18,
+   "gpus": 1
+  },
+  {
+   "job": "2698365",
+   "name": "ilal01-api-smoke",
+   "sec": 36,
+   "gpus": 1
+  },
+  {
+   "job": "2698431",
+   "name": "ilal01-memtest",
+   "sec": 19,
+   "gpus": 1
+  },
+  {
+   "job": "2698432",
+   "name": "ilal01-api-smoke",
+   "sec": 882,
+   "gpus": 1
+  },
+  {
+   "job": "2698526",
+   "name": "ilal01-api-06b",
+   "sec": 0,
+   "gpus": 1
+  },
+  {
+   "job": "2698527",
+   "name": "ilal01-api-06b",
+   "sec": 12502,
+   "gpus": 1
+  },
+  {
+   "job": "2698528",
+   "name": "ilal01-api-4b",
+   "sec": 2758,
+   "gpus": 1
+  },
+  {
+   "job": "2698536",
+   "name": "ilal01-api-rows",
+   "sec": 7228,
+   "gpus": 1
+  },
+  {
+   "job": "2698537",
+   "name": "ilal01-api-rows",
+   "sec": 4858,
+   "gpus": 1
+  },
+  {
+   "job": "2698538",
+   "name": "ilal01-api-rows",
+   "sec": 3601,
+   "gpus": 1
+  },
+  {
+   "job": "2698610",
+   "name": "ilal01-steptime",
+   "sec": 313,
+   "gpus": 1
+  },
+  {
+   "job": "2698611",
+   "name": "ilal01-ab",
+   "sec": 476,
+   "gpus": 1
+  },
+  {
+   "job": "2698616",
+   "name": "ilal01-ab",
+   "sec": 272,
+   "gpus": 1
+  },
+  {
+   "job": "2698620",
+   "name": "ilal01-ab",
+   "sec": 520,
+   "gpus": 1
+  },
+  {
+   "job": "2698719",
+   "name": "ilal01-ab",
+   "sec": 695,
+   "gpus": 1
+  },
+  {
+   "job": "2698904",
+   "name": "ilal01-base",
+   "sec": 2343,
+   "gpus": 1
+  },
+  {
+   "job": "2699220",
+   "name": "ilal01-count",
+   "sec": 128,
+   "gpus": 1
+  },
+  {
+   "job": "2699223",
+   "name": "ilal01-api-langid",
+   "sec": 12485,
+   "gpus": 1
+  },
+  {
+   "job": "2699224",
+   "name": "ilal01-base",
+   "sec": 1986,
+   "gpus": 1
+  },
+  {
+   "job": "2699333",
+   "name": "ilal01-fasttext",
+   "sec": 3055,
+   "gpus": 1
+  },
+  {
+   "job": "2699337",
+   "name": "ilal01-api-4b",
+   "sec": 11831,
+   "gpus": 1
+  },
+  {
+   "job": "2700087",
+   "name": "ilal01-api-ft",
+   "sec": 370,
+   "gpus": 1
   }
  ]
 }

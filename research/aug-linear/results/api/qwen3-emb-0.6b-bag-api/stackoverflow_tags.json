@@ -1,0 +1,26 @@
+{
+ "task": "stackoverflow_tags",
+ "model": "qwen3-emb-0.6b",
+ "finetune": "ngram_bags",
+ "ft_lr": 5e-05,
+ "optim": "adamw",
+ "n_train": 400000,
+ "n_ngrams": 11147152,
+ "timings_sec": {
+  "count_ngrams": 63.260647773742676,
+  "tokenize": 288.8074462413788,
+  "finetune": 2959.174060344696,
+  "embed": 440.4910478591919,
+  "fit_linear": 138.16671538352966
+ },
+ "fit_sec": 4018.4626808166504,
+ "refit_9_linear_sec": 992.7678422927856,
+ "finetune_info": {
+  "steps": 3125,
+  "seconds": 2958.840193748474,
+  "final_loss": 0.03498598918318749
+ },
+ "test_mib": 55.49511241912842,
+ "test_inference_sec": 0.15592551231384277,
+ "gpus": 1
+}

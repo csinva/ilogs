@@ -220,6 +220,11 @@ def render():
             row("Luxical-Two <span class=note>paper</span>", dict(zip(TASKS, PAPER["Luxical-Two"])))]
     for k in ("Qwen3-Emb-0.6B", "sklearn TF-IDF", "fastText"):
         rows.append(row(f"{k} <span class=note>paper</span>", dict(zip(TASKS, PAPER[k]))))
+    for lab, key in (("Qwen3-Emb-0.6B <span class=note>ours, MLP head</span>", ("qwen3-emb-0.6b-docs", "mlp")),
+                     ("sklearn TF-IDF <span class=note>ours</span>", ("sklearn-tfidf", "tfidf")),
+                     ("fastText <span class=note>ours</span>", ("fasttext", "fasttext"))):
+        if col_vals(P, key):  # rerun with the paper's settings to time training (Table 4)
+            rows.append(row(lab, col_vals(P, key)))
     P1_ENC = ("voyage-4-nano", "qwen3-emb-0.6b")
     groups = {"linear": []}
     for (emb, key) in P:
@@ -260,6 +265,16 @@ def render():
     def tv(r):
         return {t: x[0] for t, x in r.items()}
 
+    # Table 4 rows come from the imodelsX API runs (al.run_api; results/probe/<emb>-api) once all 8 tasks are in,
+    # else from the earlier pipeline's runs of the same recipe
+    def api(e):
+        return e + "-api" if len(list((RES / "api" / (e + "-api")).glob("*.json"))) == 8 else e
+
+    _sel = sel
+
+    def sel(e, *a, **k):  # noqa: F811
+        return _sel(api(e), *a, **k)
+
     dict_speedup = ((S.get("auglinear-dict_cpu12") or {}).get("MiB_s", float("nan"))
                     / (S.get("luxical-two_cpu12") or {}).get("MiB_s", float("nan")))
     dict_speedup1 = ((S.get("auglinear-dict_cpu1") or {}).get("MiB_s", float("nan"))
@@ -275,17 +290,19 @@ def render():
             out[t] = ", ".join(x for x in (ENC_SHORT.get(e, e), LR_SHORT.get(tag, tag)) if x)
         return out
 
+    row1 = col_vals(P, ("qwen3-emb-0.6b-api-sum", "linear__sum"))
+    row1 = row1 if len(row1) == 8 else col_vals(P, ("qwen3-emb-0.6b", "linear"))
     # (name, setup, test scores, per-task picks or None, bold)
     ladder = [
         ("sum pooling", "Qwen3-Embedding-0.6B off the shelf embeds every word 1-2-gram seen in train; the document vector is the "
          "<b>sum</b> of its n-gram embeddings (as in the Aug-Linear paper); a linear model is trained on it with learning rate 1e-2 "
-         "(the value Luxical's probe uses for its MLP head).", col_vals(P, ("qwen3-emb-0.6b", "linear")), None, False),
+         "(the value Luxical's probe uses for its MLP head).", row1, None, False),
         ("mean pooling", "Divide the sum by the document's number of n-grams (<b>mean</b>), so long documents no longer get "
-         "larger feature values. Still one coefficient per n-gram.", col_vals(P, ("qwen3-emb-0.6b", "linear__len")), None, False),
+         "larger feature values. Still one coefficient per n-gram.", col_vals(P, (api("qwen3-emb-0.6b"), "linear__len")), None, False),
         ("learning rate per task", "Train the linear model with learning rates 1e-2, 3e-3 and 1e-3, and keep, for each task, "
          "the one with the best validation score (shown under each task).", tv(sel("qwen3-emb-0.6b")), picks(sel("qwen3-emb-0.6b")), False),
         ("fine-tune on documents", "Before embedding the n-grams, fine-tune the encoder on the task's train documents (whole "
-         "documents, mean pooling and a linear layer, one epoch), as in the Aug-Linear paper. Learning rate chosen as in row 3.",
+         "documents truncated to 256 tokens, last-token pooling as for the n-grams, and a linear layer, one epoch at learning rate 3e-5), as in the Aug-Linear paper. Learning rate chosen as in row 3.",
          tv(sel("qwen3-emb-0.6b-ft")), picks(sel("qwen3-emb-0.6b-ft")), False),
         ("fine-tune on n-gram bags", "Instead of row 4, fine-tune the encoder as an Aug-Linear model: for each train document, "
          "64 of its n-grams are sampled in proportion to their counts, each embedded alone, averaged, then a linear layer. The "
@@ -296,6 +313,88 @@ def render():
          picks(sel("qwen3-emb-4b-bag")), True),
     ]
 
+    # train time per row, H100 GPU-hours over the 8 tasks: fine-tuning + n-gram embedding + linear fits (all on GPU)
+    COST = json.loads((RES / "costs.json").read_text())
+    PROBE_SEC = {}
+    for f in (RES / "probe").glob("*/*.json"):
+        r = json.loads(f.read_text())
+        PROBE_SEC[(f.parent.name, f.stem.split("__", 1)[1])] = PROBE_SEC.get((f.parent.name, f.stem.split("__", 1)[1]), 0) + r.get("probe_sec", 0)
+
+    def train_api(out):
+        """(fine-tuning, n-gram embedding, linear fits) GPU-hours from the imodelsX API runs' own timings."""
+        R = [json.loads(f.read_text()) for f in (RES / "api" / out).glob("*.json")]
+        g = lambda k: sum(r["timings_sec"].get(k, 0) for r in R) / 3600
+        return g("finetune"), g("embed"), g("fit_linear") + sum(r.get("refit_9_linear_sec", 0) for r in R) / 3600
+
+    def train_gpu_h(emb, ft, tags):
+        e = sum(v["gpu_sec_embed"] for k, v in COST["embed"].items() if k.split("/")[0] == emb) / 3600
+        f = sum(v["train_sec"] for k, v in COST["finetune"].items() if ft and k.startswith(ft + "__")
+                and k.endswith("_bag") == ft_bag(ft, emb)) / 3600
+        p = sum(PROBE_SEC.get((emb, t), 0) for t in tags) / 3600
+        return f, e, p
+
+    def ft_bag(ft, emb):
+        return emb.endswith("-bag")
+
+    LR3 = ("linear__len", "linear__len_lr3e-3", "linear__len_lr1e-3")
+    TRAIN_OLD = [train_gpu_h("qwen3-emb-0.6b", None, ("linear",)), train_gpu_h("qwen3-emb-0.6b", None, ("linear__len",)),
+             train_gpu_h("qwen3-emb-0.6b", None, LR3), train_gpu_h("qwen3-emb-0.6b-ft", "qwen3-emb-0.6b", LR3),
+             train_gpu_h("qwen3-emb-0.6b-bag", "qwen3-emb-0.6b", LR3), train_gpu_h("qwen3-emb-4b-bag", "qwen3-emb-4b", LR3)]
+    API_OUT = ["qwen3-emb-0.6b-api-sum", "qwen3-emb-0.6b-api", "qwen3-emb-0.6b-api", "qwen3-emb-0.6b-ft-api",
+               "qwen3-emb-0.6b-bag-api", "qwen3-emb-4b-bag-api"]
+    TRAIN = [train_api(o) if len(list((RES / "api" / o).glob("*.json"))) == 8 else t for o, t in zip(API_OUT, TRAIN_OLD)]
+    SIZES = json.loads((RES / "text_sizes.json").read_text())
+    total_mib = sum(v["MiB"] for d in SIZES.values() for v in d.values())
+    lux_embed_min = total_mib / (S.get("luxical-two_cpu12") or {}).get("MiB_s", float("nan")) / 60
+    lux_probe_h = PROBE_SEC.get(("luxical-two", "mlp"), 0) / 3600
+    _api_cpu = [json.loads(f.read_text())["timings_sec"] for f in (RES / "api" / "qwen3-emb-0.6b-bag-api").glob("*.json")]
+    count_min = sum(t.get("count_ngrams", 0) + t.get("tokenize", 0) for t in _api_cpu) / 60
+
+    # baselines rerun to time their training (al.embed_docs + MLP probe; al.baselines): only the train split counts
+    BASE_DIR = RES / "baselines" / "qwen3-emb-0.6b-docs"
+    q_emb = {t: json.loads((BASE_DIR / f"{t}.json").read_text())["train"]["sec"] for t in TASKS if (BASE_DIR / f"{t}.json").exists()}
+    qwen = col_vals(P, ("qwen3-emb-0.6b-docs", "mlp"))
+    q_probe_h = PROBE_SEC.get(("qwen3-emb-0.6b-docs", "mlp"), 0) / 3600
+    tfidf = col_vals(P, ("sklearn-tfidf", "tfidf"))
+    tf_sec = {t: json.loads((RES / "probe" / "sklearn-tfidf" / f"{t}__tfidf.json").read_text())["train_sec"] for t in tfidf}
+    ftx = col_vals(P, ("fasttext", "fasttext"))
+    ftx_sec = {t: json.loads((RES / "probe" / "fasttext" / f"{t}__fasttext.json").read_text())["train_sec"] for t in ftx}
+    lux_train_min = sum(SIZES[t]["train"]["MiB"] for t in TASKS) / (S.get("luxical-two_cpu12") or {}).get("MiB_s", float("nan")) / 60
+
+    def bcell(main_txt, sub, title):
+        return f'<td class=tt title="{title}">{main_txt}<span class=pick>{sub}</span></td>'
+
+    def brow(name, vals, train_td, setup):
+        if not vals:
+            return ""
+        m = sum(vals.values()) / len(vals)
+        sup = "" if len(vals) == 8 else f"<sup>{len(vals)}</sup>"
+        cells = "".join(f"<td>{vals[t]:.3f}{dd(vals[t], ref[t])}</td>" if t in vals else "<td>&ndash;</td>" for t in TASKS)
+        return (f"<tr class=ref><td></td><td class=lname>{name}</td><td class=mcol><b>{m:.3f}</b>{sup}{dd(m, lux_mean)}</td>"
+                f"{train_td}<td class=setup>{setup}</td>{cells}</tr>")
+
+    base_rows = (
+        brow("Qwen3-Emb-0.6B <span class=note>ours, MLP head</span>", qwen,
+             bcell(f"{sum(q_emb.values()) / 3600 + q_probe_h:.2f}", f"{sum(q_emb.values()) / 3600:.2f} + {q_probe_h:.2f}",
+                   "embedding the train documents + MLP probes, H100 GPU-hours"),
+             "Baseline of the Luxical 2.0 paper, rerun: whole documents (first 512 tokens) embedded by Qwen3-Embedding-0.6B "
+             "on GPU, then the same MLP probe as Luxical-Two. The encoder runs at test time.")
+        + brow("sklearn TF-IDF <span class=note>ours</span>", tfidf,
+               bcell(f"{sum(tf_sec.values()) / 60:.0f} min", "12 CPU cores, no GPU",
+                     "TF-IDF vectorizer fit + linear model fit, summed over the 8 tasks, 12 CPU cores"),
+               "Baseline of the Luxical 2.0 paper, rerun with its settings: word 1-2-gram sublinear TF-IDF (100k features, "
+               "min_df 2), SGD log-loss (single-label) or one-vs-rest logistic regression (multi-label).")
+        + brow("fastText <span class=note>ours</span>", ftx,
+               bcell(f"{sum(ftx_sec.values()) / 60:.0f} min", "12 CPU cores, no GPU",
+                     "fastText training including the search over epochs on validation, summed over the 8 tasks, 12 CPU cores"),
+               "Baseline of the Luxical 2.0 paper, rerun with the settings of its code (word bigrams, 500k buckets, "
+               "minCount 5, lr 1.0, epochs 1-32 picked on validation; one-vs-all loss for multi-label tasks)."))
+
+    def tcell(f, e, p):
+        tot = f + e + p
+        return (f'<td class=tt title="fine-tuning {f:.1f} + n-gram embedding {e:.1f} + linear fits {p:.2f} H100 GPU-hours">'
+                f'{tot:.1f}<span class=pick>{f:.1f} + {e:.1f} + {p:.2f}</span></td>')
+
     def lrow(k, name, setup, vals, pk, bold):
         if not vals:
             return ""
@@ -304,7 +403,7 @@ def render():
         cells = "".join(f"<td>{vals[t]:.3f}{dd(vals[t], ref[t])}{f'<span class=pick>{pk[t]}</span>' if pk and t in pk else ''}</td>"
                         if t in vals else "<td>&ndash;</td>" for t in TASKS)
         nm = f"<b>{name}</b>" if bold else name
-        return f"<tr><td class=num>{k}</td><td class=lname>{nm}</td>{mc}<td class=setup>{setup}</td>{cells}</tr>"
+        return f"<tr><td class=num>{k}</td><td class=lname>{nm}</td>{mc}{tcell(*TRAIN[k - 1])}<td class=setup>{setup}</td>{cells}</tr>"
 
     lux_cells = "".join(f"<td>{lux[t]:.3f}</td>" for t in TASKS)
     tab6 = (f'<div class=wide><table id=tab-4><caption><div class=capw><b>Table 4.</b> Step by step from a plain Aug-Linear model (row 1) to '
@@ -315,10 +414,20 @@ def render():
             f'on train, the learning rate (rows 3-6) is picked per task on the validation score, as early '
             f'stopping already does, and only the test score of the picked option is shown. <b>mean</b>: average test score '
             f'over the 8 tasks; diffs in parentheses against our Luxical-Two run (shaded; blue higher, red lower). Per-task '
-            f'scores are to the right (scroll); small gray text under a score is the learning rate picked for that task.'
-            f'</div></caption><tr><th>#</th><th>step</th><th class=mcol>mean</th><th>setup</th>{head}</tr>'
+            f'scores are to the right (scroll); small gray text under a score is the learning rate picked for that task. '
+            f'<b>train</b>: training time in H100 GPU-hours summed over the 8 tasks, split below it into fine-tuning + n-gram '
+            f'embedding + linear-model fits (all learning rates and 3 seeds); counting and tokenizing the n-grams on CPU adds '
+            f'{count_min:.0f} min for all tasks. For Luxical-Two, the paper does not report the cost of pretraining (distilling four '
+            f'embedding models over 500M documents, done once for all tasks); from that recipe we estimate it at roughly '
+            f'600-1,200 H100 GPU-hours. Its per-task training is the MLP probes ({lux_probe_h:.2f} GPU-hours) plus embedding the '
+            f'train documents on CPU ({lux_train_min:.0f} min on 12 cores at the speed of <a href="#tab-3">Table 3</a>). The paper reports '
+            f'no training times for its baselines, so the two baseline rows (shaded) were rerun here and timed; their train '
+            f'times count only the train split, like every other row.'
+            f'</div></caption><tr><th>#</th><th>step</th><th class=mcol>mean</th><th>train<br><span class=note>GPU-h</span></th><th>setup</th>{head}</tr>'
             f'<tr class=ref><td></td><td>Luxical-Two <span class=note>ours, MLP head</span></td><td class=mcol><b>{lux_mean:.3f}</b></td>'
-            f'<td class=setup>The reference: Luxical-Two vectors with its 2-layer MLP head.</td>{lux_cells}</tr>'
+            f'<td class=tt title="pretraining not reported (estimate 600-1,200 GPU-hours, once); MLP probes {lux_probe_h:.2f} GPU-hours; CPU embedding of the train documents {lux_train_min:.0f} min on 12 cores">'
+            f'{lux_probe_h:.2f}<span class=pick>+ pretraining<br>(~600-1,200, once)</span></td>'
+            f'<td class=setup>The reference: Luxical-Two vectors with its 2-layer MLP head.</td>{lux_cells}</tr>{base_rows}'
             f'{"".join(lrow(k + 1, *r) for k, r in enumerate(ladder))}</table></div>')
     main = sel("qwen3-emb-4b-bag")  # Qwen3-Embedding-4B fine-tuned on n-gram bags, lr per task: the main version
     main_m = sum(tv(main).values()) / 8 if len(main) == 8 else None
@@ -382,7 +491,7 @@ and activation checkpointing (one GPU).</li></ul></details>"""
     lx = sp("luxical-two_cpu12")
     order = [("luxical-two_cpu12", "Luxical-Two", "CPU, 12 cores", "256-d embedding, head not included"),
              ("luxical-two_cpu1", "Luxical-Two", "CPU, 1 core", "10,000 documents"),
-             ("auglinear-dict_cpu12", "Aug-Linear, n-gram dictionary (main)", "CPU, 12 threads", "al/fastdict.py: Numba, hashed table, best of 3"),
+             ("auglinear-dict_cpu12", "Aug-Linear, n-gram dictionary (main)", "CPU, 12 threads", "imodelsx.auglinear.fastdict: Numba, hashed table, best of 3"),
              ("auglinear-dict_cpu1", "Aug-Linear, n-gram dictionary (main)", "CPU, 1 thread", "best of 3")]
     for key, lab, hw, note in order:
         r = sp(key)
@@ -487,13 +596,13 @@ and activation checkpointing (one GPU).</li></ul></details>"""
     dl, lx12 = mib("auglinear-dict_cpu12"), mib("luxical-two_cpu12")
     pts = [("Luxical-Two", lx12, lux_mean, "ref", "Luxical-Two (ours), 12 CPU cores, MLP head", (-4, -12, "end")),
            ("Aug-Linear, main version", dl, main_m, "cpu", "Aug-Linear, Qwen3-Embedding-4B fine-tuned on n-gram bags, linear model "
-            "= compiled dictionary of per-n-gram coefficients (al/fastdict.py); 12 CPU cores", (-4, -14, "end"))]
+            "= compiled dictionary of per-n-gram coefficients (imodelsx.auglinear.fastdict); 12 CPU cores", (-4, -14, "end"))]
     pts = [p for p in pts if p[1] and p[2]]
     LEG = {
         "Luxical-Two": "our run of the released Luxical-Two model (TF-IDF-weighted subword 1-5-grams, 256-d vector, MLP head).",
         "Aug-Linear, main version": "a linear model with one coefficient per n-gram seen in train, averaged over the document's "
                      "n-grams, so no LM runs at test time (<a href=\"#tab-4\">Table 4</a> row 6): Qwen3-Embedding-4B fine-tuned on "
-                     "n-gram bags; the encoder does not change the speed. Run with the compiled dictionary (al/fastdict.py).",
+                     "n-gram bags; the encoder does not change the speed. Run with the compiled dictionary (imodelsx.auglinear.fastdict).",
     }
     fig0 = scatter_fig(
         pts, [("Qwen3-Embedding-0.6B, whole document (paper)", sum(PAPER["Qwen3-Emb-0.6B"]) / 8),
@@ -508,10 +617,18 @@ and activation checkpointing (one GPU).</li></ul></details>"""
         "linear-model learning rate picked per task on validation. Speeds: raw text to scores, measured in one job on the "
         "same machine (<a href=\"#tab-3\">Table 3</a>). Dashed lines: paper baselines whose speed we did not measure. Hover a point for its setup.")
 
+    API_GPU_H = {}
+    for d in (RES / "api").glob("*-api*"):
+        R = [json.loads(f.read_text()) for f in d.glob("*.json")]
+        API_GPU_H[d.name] = sum(sum(r["timings_sec"].get(k, 0) for k in ("finetune", "embed", "fit_linear"))
+                                + r.get("refit_9_linear_sec", 0) for r in R) / 3600
+    api_gpu_h = sum(API_GPU_H.values())
+    base_gpu_h = sum(sum(json.loads(f.read_text())[s_]["sec"] for s_ in ("train", "validation", "test"))
+                     for f in (RES / "baselines" / "qwen3-emb-0.6b-docs").glob("*.json")) / 3600
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Aug-Linear vs Luxical-Two</title><link rel=stylesheet href="../../compress_v1/reports/theme.css">
 <style>.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
-.note{{color:var(--text-3);font-size:.8em}} table td,table th{{white-space:nowrap}} table{{font-size:.78rem}} .wide caption{{white-space:normal}} #tab-2 .dd,#tab-4 .dd{{display:block;line-height:1.1}} #tab-4 td.setup{{white-space:normal;min-width:24rem;max-width:30rem;text-align:left;font-size:.95em;color:var(--text-2)}} #tab-4 td.lname{{white-space:normal;min-width:9rem;max-width:11rem}} #tab-4 td.num{{color:var(--text-3)}} #tab-4 td.lname,#tab-4 th:nth-child(2),#tab-4 th:nth-child(4){{text-align:left}} #tab-4 .capw{{position:sticky;left:0;width:min(58rem,calc(100vw - 4rem));white-space:normal}} #tab-4 .pick{{display:block;font-size:.62rem;color:var(--text-3);white-space:nowrap}} #tab-2 td:first-child{{white-space:normal;max-width:17rem}} #tab-3 td:first-child{{white-space:normal;max-width:16rem}} td.note{{white-space:normal;min-width:16rem;text-align:left}} .sub{{color:var(--text-3);font-size:.85em}} tr.grp td{{background:#f3f6fa}} .mcol{{border-right:2px solid var(--track)}}</style></head><body>
+.note{{color:var(--text-3);font-size:.8em}} table td,table th{{white-space:nowrap}} table{{font-size:.78rem}} .wide caption{{white-space:normal}} #tab-2 .dd,#tab-4 .dd{{display:block;line-height:1.1}} #tab-4 td.setup{{white-space:normal;min-width:24rem;max-width:30rem;text-align:left;font-size:.95em;color:var(--text-2)}} #tab-4 td.lname{{white-space:normal;min-width:9rem;max-width:11rem}} #tab-4 td.num{{color:var(--text-3)}} #tab-4 td.lname,#tab-4 th:nth-child(2),#tab-4 th:nth-child(5){{text-align:left}} #tab-4 .capw{{position:sticky;left:0;width:min(58rem,calc(100vw - 4rem));white-space:normal}} #tab-4 .pick{{display:block;font-size:.62rem;color:var(--text-3);white-space:nowrap}} #tab-4 td.tt{{text-align:right}} #tab-2 td:first-child{{white-space:normal;max-width:17rem}} #tab-3 td:first-child{{white-space:normal;max-width:16rem}} td.note{{white-space:normal;min-width:16rem;text-align:left}} .sub{{color:var(--text-3);font-size:.85em}} tr.grp td{{background:#f3f6fa}} .mcol{{border-right:2px solid var(--track)}}</style></head><body>
 <nav class=topnav><a href="../../compress_v1/reports/index.html">&larr; All reports</a></nav>
 <h1>01. Aug-Linear as a baseline for Luxical 2.0</h1>
 <p class=sub>Generated {tz} ET.</p>
@@ -540,7 +657,9 @@ n-grams' coefficients with no LM at test time (the only setting used here). Both
 <li><b>Aug-Linear n-grams</b>: documents split into word tokens (Unicode <code>\\w+</code> runs and single punctuation marks, case kept), all 1- and 2-grams of the full document counted. Each n-gram seen in train is embedded alone by the encoder (mean pooling for voyage-4-nano, truncated to its 1,024-d Matryoshka prefix; last-token pooling with the appended end-of-text token for Qwen3-Embedding).</li>
 <li><b>Fine-tuning</b> (as in the Aug-Linear paper): encoder + same pooling + linear head trained on the task's train split only (full documents truncated to 256 tokens, 1 epoch, AdamW, batch 128, lr 4e-5 / 3e-5 for voyage / Qwen3, 5% warmup then linear decay). The head is discarded; the fine-tuned encoder embeds the n-grams.</li>
 <li><b>Aug-Linear model</b>: features standardized on train, then a linear layer trained with the same <code>embeval</code> trainer, early stopping and metrics as the MLP probe (logistic regression for binary and multilabel tasks, softmax regression for multiclass).</li>
-<li><b>Speed</b> (<a href="#tab-3">Table 3</a>): one CPU-only Slurm job on one machine times Luxical-Two (native <code>luxical</code>, Rust tokenizer + Numba) and the Aug-Linear n-gram dictionary compiled with Numba (<code>al/fastdict.py</code>; table filled with random coefficients, which does not change the work).</li>
+<li><b>imodelsX</b>: every row of <a href="#tab-4">Table 4</a> runs through the <a href="https://github.com/csinva/imodelsX">imodelsX</a> 1.1.0 API (<code>AugLinearClassifier(fast_inference=True, finetune=...)</code>, <code>al/run_api.py</code>): it counts the n-grams, fine-tunes, embeds each train n-gram once, fits the linear model (the <code>embeval</code> trainer above, passed as <code>linear_model</code>) and compiles the n-gram dictionary that scores validation and test documents. Its results match the earlier pipeline (<code>al/legacy</code>) to within 0.002 per task off the shelf and within fine-tuning noise (about 0.01) after n-gram bag fine-tuning.</li>
+<li><b>Baselines rerun</b> (shaded rows of <a href="#tab-4">Table 4</a>): the paper reports no training times, so its sklearn TF-IDF, fastText and Qwen3-Embedding-0.6B baselines were rerun with the settings of the luxical repo's code (<code>al/baselines.py</code>, <code>al/embed_docs.py</code>) and timed; their scores match the paper's to within about 0.015 per task.</li>
+<li><b>Speed</b> (<a href="#tab-3">Table 3</a>): one CPU-only Slurm job on one machine times Luxical-Two (native <code>luxical</code>, Rust tokenizer + Numba) and the Aug-Linear n-gram dictionary compiled with Numba (<code>imodelsx.auglinear.fastdict</code>; table filled with random coefficients, which does not change the work).</li>
 </ul>
 
 <h2 id=sec-3>3. Results</h2>
@@ -552,10 +671,12 @@ n-grams' coefficients with no LM at test time (the only setting used here). Both
 
 <details><summary>Computational cost</summary>
 <ul>
-<li>All GPU work ran as P4 Slurm jobs on 1-2 H100s each (the cluster had no free full nodes). N-gram embedding: {emb_gpu_s / 3600:.2f} GPU-hours of LM time
+<li>GPU work ran as P4 Slurm jobs on 1-2 H100s each (the cluster had no free full nodes), later ones as P3 or P4 jobs of 1 node. N-gram embedding: {emb_gpu_s / 3600:.2f} GPU-hours of LM time
 ({emb_tok / 1e9:.2f}B tokens) at {min(emb_mfu, default=0):.0%}-{max(emb_mfu, default=0):.0%} MFU (eager attention + <code>torch.compile</code>, n-grams bucketed by exact token length so batches need no padding; up from 9-12% before tuning).
 Fine-tuning: {ft_gpu_s / 3600:.2f} GPU-hours at {min(ft_mfu, default=0):.0%}-{max(ft_mfu, default=0):.0%} MFU (SDPA, <code>torch.compile</code> on fixed [128, 256] batches, pre-tokenized inputs; up from 6-8%; the low values are Book Genres and GoEmotions, whose few hundred steps are dominated by compilation). MFU = 6 (training) or 2 (inference) &times; non-embedding parameters &times; real tokens / time / 989 TFLOP/s.</li>
 <li>Total including document loading, sparse sums, probes, MFU tuning and the speed job: {gpu_h:.1f} H100 GPU-hours = <b>{gpu_h / 8:.2f} H100 node-hours</b> over {len(costs['slurm'])} Slurm jobs.</li>
+<li>imodelsX API runs (<a href="#tab-4">Table 4</a>; <code>al/run_api.py</code>, one task per GPU): {api_gpu_h:.1f} GPU-hours of fine-tuning, n-gram embedding and linear fits ({", ".join(f"{k} {v:.1f}" for k, v in sorted(API_GPU_H.items()))}). Two P4 jobs were preempted and their tasks rerun on P3.</li>
+<li>Baselines rerun to time their training: Qwen3-Embedding-0.6B embedding all splits {base_gpu_h:.2f} GPU-hours (H100, bf16, first 512 tokens, about 140k tokens/s, 13% MFU) plus MLP probes; sklearn TF-IDF and fastText on 12 CPU cores per task (<code>al/baselines.py</code>).</li>
 <li>Speed (<a href="#tab-3">Table 3</a>): one CPU-only Slurm job with the whole node reserved (no GPUs used), about 3 min; the scaling diagnostics in the Table 3 notes took about 10 min on idle cores of the dev node.</li>
 <li>CPU (dev node): dataset preparation, n-gram counting (about 4 min for the largest task with 48 processes), pre-tokenization, Luxical-Two embeddings.</li>
 </ul>
@@ -563,39 +684,51 @@ Fine-tuning: {ft_gpu_s / 3600:.2f} GPU-hours at {min(ft_mfu, default=0):.0%}-{ma
 </details>
 
 <details><summary>Reproducibility</summary>
+<p>Aug-Linear runs through the <a href="https://github.com/csinva/imodelsX">imodelsX</a> API (<code>pip install "imodelsx>=1.1.0"</code>; see its
+<a href="https://csinva.io/imodelsX/">docs</a>). One task end to end:</p>
 <pre>
-cd ~/misc/ilogs/research/aug-linear          # uv venv .venv -> /data20/chandan.singh/venvs/aug-linear (pyproject.toml)
+from imodelsx import AugLinearClassifier
+m = AugLinearClassifier(checkpoint="Qwen/Qwen3-Embedding-4B", ngrams=2, all_ngrams=True,
+                        fast_inference=True,            # n-gram dictionary at test time, no LM
+                        ngram_pooling="mean", embedding_pooling="last", embedding_dim=1024, embedding_prefix="",
+                        finetune="ngram_bags",          # or "documents", or None
+                        finetune_kwargs=dict(lr=3e-5, batch_size=128, bag_size=64, min_steps=600,
+                                             optimizer="adamw8bit", grad_checkpointing=True, compile=True))
+m.fit(X_train, y_train, eval_set=(X_val, y_val))
+m.fit_linear(linear_model=...)                      # refit only the linear model (other learning rates)
+scores = m.decision_function(X_test)               # compiled dictionary, CPU
+</pre>
+<pre>
+cd ~/misc/ilogs/research/aug-linear          # uv venv .venv -> /data20/chandan.singh/venvs/aug-linear; uv sync (pyproject.toml: imodelsx>=1.1.0)
 # data: luxical repo clone at /data20/chandan.singh/cache/aug-linear/luxical_repo; splits in ~/.cache/embeval_tasks (-> /data20)
-scripts/launch_prepare.sh fineweb_edu amazon_products arxiv_subject language_id programming_language_id book_genres goemotions
-.venv/bin/python scripts/build_stacksample_approx.py && scripts/launch_prepare.sh stackoverflow_tags
+scripts/legacy/launch_prepare.sh fineweb_edu amazon_products arxiv_subject language_id programming_language_id book_genres goemotions
+.venv/bin/python scripts/build_stacksample_approx.py &amp;&amp; scripts/legacy/launch_prepare.sh stackoverflow_tags
 scripts/luxical_all.sh &lt;tasks&gt;                         # Luxical-Two embeddings + MLP probe (CPU)
-scripts/cpu_prep.sh &lt;tasks&gt;                            # n-gram counts + pre-tokenization (CPU)
-sbatch -J ilal01-voyage scripts/ilal01_gpus.sbatch "scripts/pipeline_model.sh voyage-4-nano 4e-5 &lt;tasks&gt;"   # and qwen3-emb-0.6b 3e-5
-# pooling variants (EMB = voyage-4-nano[-ft], qwen3-emb-0.6b[-ft]), 1 GPU each:
-sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB linear '--norm len --tag len' &lt;tasks&gt;"
-sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB linear '--feat _tfidf --norm l2 --tag tfidf_l2' &lt;tasks&gt;"
-sbatch scripts/ilal01_speed.sbatch                 # CPU only: Luxical-Two vs the compiled dictionary (al/fastdict.py)
-.venv/bin/python -m al.fastdict --check &lt;tasks&gt;  # exactness check against a plain Python tokenizer + dict
-# Sec. 3.2: larger encoders (qwen3-emb-4b, qwen3-emb-8b; same tokens as 0.6B: ln -s qwen3-emb-0.6b WORK/tok/qwen3-emb-4b)
-sbatch scripts/ilal01_gpus.sbatch "scripts/gpu_embed.sh qwen3-emb-4b qwen3-emb-4b base &lt;tasks&gt;"
-# linear-model learning rates (repeat for every EMB):
-sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB linear '--norm len --lr 1e-3 --tag len_lr1e-3' &lt;tasks&gt;"
-sbatch --gres=gpu:1 --cpus-per-task=24 scripts/ilal01_gpus.sbatch "scripts/gpu_probe.sh EMB linear '--norm len --lr 3e-3 --tag len_lr3e-3' &lt;tasks&gt;"
-# n-gram bag fine-tuning (0.6B: --lr 5e-5 --bs 128; 4B: --lr 3e-5 --optim adam8bit --grad-ckpt; Language ID 4B: --bs 64),
-# then embed with the bag checkpoint into EMB=&lt;model&gt;-bag and probe as above
-sbatch scripts/ilal01_gpus.sbatch "SUF=_bag ATTN=eager scripts/gpu_finetune.sh qwen3-emb-4b '--bag 64 --bs 128 --lr 3e-5 --compile --optim adam8bit --grad-ckpt --min-steps 600' &lt;tasks&gt;" \
-  "scripts/gpu_embed.sh qwen3-emb-4b qwen3-emb-4b-bag auto_bag &lt;tasks&gt;"
-.venv/bin/python -m al.select                # per-task choice of learning rate and encoder on validation
+sbatch scripts/ilal01_baselines.sbatch                  # Qwen3-Embedding-0.6B + MLP, sklearn TF-IDF, fastText, timed
+# Table 4 through imodelsX (al/run_api.py; one task per GPU; the embeval trainer is passed as linear_model):
+T="fineweb_edu amazon_products arxiv_subject language_id programming_language_id book_genres goemotions stackoverflow_tags"
+TASKS="$T" MODEL=qwen3-emb-0.6b OUT=qwen3-emb-0.6b-api-sum EXTRA="--finetune none --ngram-pooling sum" sbatch scripts/ilal01_api.sbatch  # row 1
+TASKS="$T" MODEL=qwen3-emb-0.6b OUT=qwen3-emb-0.6b-api EXTRA="--finetune none" sbatch scripts/ilal01_api.sbatch                        # rows 2-3
+TASKS="$T" MODEL=qwen3-emb-0.6b OUT=qwen3-emb-0.6b-ft-api EXTRA="--finetune documents" sbatch scripts/ilal01_api.sbatch                # row 4
+TASKS="$T" MODEL=qwen3-emb-0.6b OUT=qwen3-emb-0.6b-bag-api sbatch scripts/ilal01_api.sbatch                                            # row 5
+TASKS="$T" MODEL=qwen3-emb-4b OUT=qwen3-emb-4b-bag-api EXTRA="--ft-lr 3e-5 --optim adamw8bit --grad-ckpt" sbatch -p P3 --time=11:00:00 scripts/ilal01_api.sbatch  # row 6
+sbatch scripts/ilal01_speed.sbatch                 # CPU only: Luxical-Two vs the compiled dictionary (imodelsx.auglinear.fastdict)
+.venv/bin/python -m al.check_dict &lt;tasks&gt;      # exactness check against a plain Python tokenizer + dict
+.venv/bin/python -m al.text_sizes               # text sizes for the CPU time estimates
 .venv/bin/python report_01.py
+# Table 2's pooling grid (L2, TF-IDF weighting) and Sec. 3.2's off-the-shelf 4B/8B runs come from the earlier
+# pipeline in al/legacy and scripts/legacy (see al/legacy/__init__.py), e.g.
+#   scripts/legacy/cpu_prep.sh &lt;tasks&gt;; sbatch scripts/legacy/ilal01_gpus.sbatch "scripts/legacy/pipeline_model.sh qwen3-emb-0.6b 3e-5 &lt;tasks&gt;"
 </pre>
 <p>Prompt for a coding agent: "Reproduce the main classification result (Table 2) of arXiv 2612.17639 (Luxical 2.0) with the
-datologyai/luxical repo's evaluations/*/prepare.py scripts and embeval probe, and add Aug-Linear (Singh et al., Nat. Commun. 2023) as a
-baseline: sum the embeddings of every word 1-2-gram of a document from voyageai/voyage-4-nano and Qwen/Qwen3-Embedding-0.6B
-(off the shelf and fine-tuned on each task's train split), fit a linear model on the sum and on the mean of the n-gram embeddings,
-use only the n-gram dictionary built from train (test n-grams unseen in train dropped, no LM at test time), and time it, compiled with
-Numba, against Luxical-Two on 12 CPU cores and 1 core. Then try Qwen3-Embedding-4B and 8B, choose the linear model's learning rate per task on validation, and
-fine-tune the encoder end to end as an Aug-Linear model on 64 sampled n-grams per document (train split only); the main
-version is Qwen3-Embedding-4B fine-tuned this way. Code: research/aug-linear/al/*.py and scripts/*.sh; results in research/aug-linear/results; report via report_01.py."</p>
+datologyai/luxical repo's evaluations/*/prepare.py scripts and embeval probe, rerun its sklearn TF-IDF, fastText and
+Qwen3-Embedding-0.6B baselines with the settings of its code and time their training, and add Aug-Linear (Singh et al., Nat.
+Commun. 2023) as a baseline through the imodelsX API (pip install imodelsx>=1.1.0, AugLinearClassifier with fast_inference=True):
+word 1-2-grams embedded by Qwen/Qwen3-Embedding-0.6B or 4B, mean pooling over a document's n-grams, a linear model with the
+embeval trainer and learning rate picked per task on validation, only the n-gram dictionary built from train at test time (no
+LM), and finetune=None, 'documents' or 'ngram_bags' (64 sampled n-grams per document). Time the compiled dictionary against
+Luxical-Two on 12 CPU cores and 1 core, and report training time for every method. Code: research/aug-linear/al/*.py and
+scripts/*.sbatch; results in research/aug-linear/results; report via report_01.py."</p>
 </details>
 </body></html>
 """

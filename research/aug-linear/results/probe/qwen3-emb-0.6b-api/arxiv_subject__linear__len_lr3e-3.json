@@ -1,0 +1,33 @@
+{
+ "head": "linear",
+ "lr": 0.003,
+ "norm": "len",
+ "standardize": true,
+ "emb": "qwen3-emb-0.6b-api",
+ "task": "arxiv_subject",
+ "test": 0.7139966525489213,
+ "test_std": 0.000738392103490944,
+ "validation": 0.7128408888468014,
+ "runs": [
+  {
+   "seed": 0,
+   "validation": 0.711694399095917,
+   "test": 0.7141767703482766,
+   "epochs": 39
+  },
+  {
+   "seed": 1,
+   "validation": 0.7139205263256688,
+   "test": 0.7130158060586737,
+   "epochs": 25
+  },
+  {
+   "seed": 2,
+   "validation": 0.7129077411188185,
+   "test": 0.7147973812398133,
+   "epochs": 35
+  }
+ ],
+ "via": "imodelsx",
+ "dim": 1024
+}

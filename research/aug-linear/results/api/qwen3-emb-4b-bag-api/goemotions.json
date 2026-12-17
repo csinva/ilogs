@@ -1,0 +1,27 @@
+{
+ "task": "goemotions",
+ "model": "qwen3-emb-4b",
+ "finetune": "ngram_bags",
+ "ft_lr": 3e-05,
+ "ngram_pooling": "mean",
+ "optim": "adamw8bit",
+ "n_train": 29367,
+ "n_ngrams": 220401,
+ "timings_sec": {
+  "count_ngrams": 0.7369813919067383,
+  "tokenize": 4.178428649902344,
+  "finetune": 2591.2001893520355,
+  "embed": 21.89260983467102,
+  "fit_linear": 6.76238751411438
+ },
+ "fit_sec": 2682.0183186531067,
+ "refit_9_linear_sec": 82.76028323173523,
+ "finetune_info": {
+  "steps": 600,
+  "seconds": 2588.6595096588135,
+  "final_loss": 0.10718440622091294
+ },
+ "test_mib": 0.4770536422729492,
+ "test_inference_sec": 0.002059459686279297,
+ "gpus": 1
+}

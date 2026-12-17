@@ -1,0 +1,22 @@
+{
+ "task": "fineweb_edu",
+ "model": "qwen3-emb-0.6b",
+ "finetune": null,
+ "ft_lr": 5e-05,
+ "ngram_pooling": "mean",
+ "optim": "adamw",
+ "n_train": 373939,
+ "n_ngrams": 26649168,
+ "timings_sec": {
+  "count_ngrams": 177.15496110916138,
+  "tokenize": 848.060613155365,
+  "embed": 974.506858587265,
+  "fit_linear": 236.85863995552063
+ },
+ "fit_sec": 2555.404531478882,
+ "refit_9_linear_sec": 1060.8011620044708,
+ "finetune_info": null,
+ "test_mib": 160.76324939727783,
+ "test_inference_sec": 0.1348114013671875,
+ "gpus": 1
+}

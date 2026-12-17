@@ -1,0 +1,33 @@
+{
+ "head": "linear",
+ "lr": 0.001,
+ "norm": "len",
+ "standardize": true,
+ "emb": "qwen3-emb-0.6b-bag-api",
+ "task": "stackoverflow_tags",
+ "test": 0.6796074800618057,
+ "test_std": 0.000405794491640692,
+ "validation": 0.6815376177135809,
+ "runs": [
+  {
+   "seed": 0,
+   "validation": 0.6814590141243447,
+   "test": 0.6795586107091173,
+   "epochs": 120
+  },
+  {
+   "seed": 1,
+   "validation": 0.6816610452777326,
+   "test": 0.6791367252855716,
+   "epochs": 118
+  },
+  {
+   "seed": 2,
+   "validation": 0.6814927937386657,
+   "test": 0.6801271041907281,
+   "epochs": 114
+  }
+ ],
+ "via": "imodelsx",
+ "dim": 1024
+}

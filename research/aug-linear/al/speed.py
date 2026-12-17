@@ -1,7 +1,7 @@
 """Throughput of Luxical-Two vs Aug-Linear (raw strings -> per-document scores), on FineWeb-Edu test docs.
 
 luxical : Luxical-Two embedding on CPU (native API), threads pinned via RAYON/NUMBA/OMP_NUM_THREADS.
-dict    : Aug-Linear n-gram dictionary (al.fastdict: Numba, hashed open-addressing tables, threads): per-document mean
+dict    : Aug-Linear n-gram dictionary (imodelsx.auglinear.fastdict: Numba, hashed open-addressing tables, threads): per-document mean
           of the coefficients of the train n-grams found (one per n-gram: binary task).
 Model loading, table building and compilation warm-up are excluded; timing covers text -> scores.
 
@@ -59,21 +59,21 @@ def run_luxical(a):
     report(f"luxical-two_cpu{a.threads}", texts, min(sec), {"threads": a.threads, "repeats": 3, "sec_all": sec})
 
 
-# ---- dict: compiled n-gram dictionary (al.fastdict) --------------------------------------------
+# ---- dict: compiled n-gram dictionary (imodelsx.auglinear.fastdict) --------------------------------------------
 def run_dict(a):
     import numba
-    import pyarrow.parquet as pq
+    from imodelsx.auglinear.fast import count_ngrams
+    from imodelsx.auglinear.fastdict import FastDict
 
-    from al.fastdict import FastDict
-    from al.tasks import WORK
+    from al.tasks import load_split
 
     numba.set_num_threads(a.threads)
-    tab = pq.read_table(WORK / "ngrams" / f"{TASK}_n2" / "ngrams.parquet")
-    grams = tab["ngram"].filter(tab["train_df"].to_numpy() > 0).to_pylist()
+
+    grams = count_ngrams(load_split(TASK, "train")[0])[0]  # FineWeb-Edu train n-grams (the dictionary's rows)
     coef = np.random.default_rng(0).standard_normal((len(grams), 1), dtype=np.float32)  # binary task: one score per n-gram
     fd = FastDict(grams, coef)
     texts = corpus(a.n)
-    from al.fastdict import to_buffer
+    from imodelsx.auglinear.fastdict import to_buffer
 
     fd.score(texts[:256])  # JIT warm-up
     sec, sec_b = [], []

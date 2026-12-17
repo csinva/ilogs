@@ -1,7 +1,7 @@
 """Fit a probe on saved embeddings: results/probe/<emb>/<task>__<head>[__tag].json
 
 Embeddings: WORK/emb/<emb>/<task>/<split>.npy (rows aligned with the task parquet; for Aug-Linear, sums over the
-n-gram dictionary of train n-grams, see al.embed_ngrams).
+n-gram dictionary of train n-grams, from the earlier pipeline in al/legacy/embed_ngrams.py).
 Usage: python -m al.run_probe --emb luxical-two --task arxiv_subject --head mlp
 """
 

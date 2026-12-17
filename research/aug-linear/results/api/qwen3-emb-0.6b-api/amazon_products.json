@@ -1,0 +1,22 @@
+{
+ "task": "amazon_products",
+ "model": "qwen3-emb-0.6b",
+ "finetune": null,
+ "ft_lr": 5e-05,
+ "ngram_pooling": "mean",
+ "optim": "adamw",
+ "n_train": 359916,
+ "n_ngrams": 21812848,
+ "timings_sec": {
+  "count_ngrams": 164.74044823646545,
+  "tokenize": 685.248129606247,
+  "embed": 803.8596806526184,
+  "fit_linear": 182.0143322944641
+ },
+ "fit_sec": 2126.666132926941,
+ "refit_9_linear_sec": 971.9078516960144,
+ "finetune_info": null,
+ "test_mib": 179.17376136779785,
+ "test_inference_sec": 0.1972031593322754,
+ "gpus": 1
+}
