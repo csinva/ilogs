@@ -1,0 +1,27 @@
+{
+ "task": "programming_language_id",
+ "model": "qwen3-emb-0.6b",
+ "finetune": "documents",
+ "ft_lr": 3e-05,
+ "ngram_pooling": "mean",
+ "optim": "adamw",
+ "n_train": 400049,
+ "n_ngrams": 33352099,
+ "timings_sec": {
+  "count_ngrams": 80.25284671783447,
+  "tokenize": 338.24550795555115,
+  "finetune": 1785.3985877037048,
+  "embed": 1414.2104029655457,
+  "fit_linear": 269.03175950050354
+ },
+ "fit_sec": 4148.0918753147125,
+ "refit_9_linear_sec": 1172.6811559200287,
+ "finetune_info": {
+  "steps": 3126,
+  "seconds": 1785.0830142498016,
+  "final_loss": 0.0336285400390625
+ },
+ "test_mib": 177.3873586654663,
+ "test_inference_sec": 0.1806964874267578,
+ "gpus": 1
+}

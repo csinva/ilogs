@@ -1,0 +1,33 @@
+{
+ "head": "linear",
+ "lr": 0.01,
+ "norm": "len",
+ "standardize": true,
+ "emb": "qwen3-emb-4b-bag-api",
+ "task": "amazon_products",
+ "test": 0.7008574755381289,
+ "test_std": 0.01467352249594879,
+ "validation": 0.7078607756142824,
+ "runs": [
+  {
+   "seed": 0,
+   "validation": 0.698002910267287,
+   "test": 0.6876640229736053,
+   "epochs": 24
+  },
+  {
+   "seed": 1,
+   "validation": 0.7253711200662486,
+   "test": 0.7213256833825535,
+   "epochs": 28
+  },
+  {
+   "seed": 2,
+   "validation": 0.7002082965093117,
+   "test": 0.6935827202582281,
+   "epochs": 23
+  }
+ ],
+ "via": "imodelsx",
+ "dim": 1024
+}
