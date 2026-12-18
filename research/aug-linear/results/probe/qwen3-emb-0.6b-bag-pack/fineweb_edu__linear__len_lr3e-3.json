@@ -5,27 +5,27 @@
  "standardize": true,
  "emb": "qwen3-emb-0.6b-bag-pack",
  "task": "fineweb_edu",
- "test": 0.8359260401221372,
- "test_std": 0.0004952303990365013,
- "validation": 0.8410970062393686,
+ "test": 0.858049245189847,
+ "test_std": 0.0003193630858559667,
+ "validation": 0.8608425603000956,
  "runs": [
   {
    "seed": 0,
-   "validation": 0.8403403813433883,
-   "test": 0.8352451493970954,
-   "epochs": 33
+   "validation": 0.8604603687543584,
+   "test": 0.8576368666298704,
+   "epochs": 53
   },
   {
    "seed": 1,
-   "validation": 0.8416622796693163,
-   "test": 0.8364085086785695,
-   "epochs": 35
+   "validation": 0.8610901493855236,
+   "test": 0.8584149559836347,
+   "epochs": 51
   },
   {
    "seed": 2,
-   "validation": 0.8412883577054013,
-   "test": 0.8361244622907467,
-   "epochs": 31
+   "validation": 0.860977162760405,
+   "test": 0.8580959129560364,
+   "epochs": 33
   }
  ],
  "via": "imodelsx",

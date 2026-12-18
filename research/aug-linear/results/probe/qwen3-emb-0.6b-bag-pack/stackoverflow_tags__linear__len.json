@@ -5,26 +5,26 @@
  "standardize": true,
  "emb": "qwen3-emb-0.6b-bag-pack",
  "task": "stackoverflow_tags",
- "test": 0.6673519588115789,
- "test_std": 0.0006237761855331773,
- "validation": 0.6697632090456124,
+ "test": 0.6651607769237035,
+ "test_std": 0.0009244887123620302,
+ "validation": 0.6663430651325202,
  "runs": [
   {
    "seed": 0,
-   "validation": 0.6708361560050324,
-   "test": 0.6680996899825615,
-   "epochs": 29
+   "validation": 0.6658405113209735,
+   "test": 0.66391213197318,
+   "epochs": 22
   },
   {
    "seed": 1,
-   "validation": 0.6693226603999902,
-   "test": 0.6665727308370908,
-   "epochs": 20
+   "validation": 0.6655905267197427,
+   "test": 0.6654494159028317,
+   "epochs": 21
   },
   {
    "seed": 2,
-   "validation": 0.6691308107318142,
-   "test": 0.6673834556150844,
+   "validation": 0.6675981573568444,
+   "test": 0.6661207828950987,
    "epochs": 33
   }
  ],

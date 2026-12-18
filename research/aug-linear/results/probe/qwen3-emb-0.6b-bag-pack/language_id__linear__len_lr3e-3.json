@@ -5,27 +5,27 @@
  "standardize": true,
  "emb": "qwen3-emb-0.6b-bag-pack",
  "task": "language_id",
- "test": 0.9947041793083069,
- "test_std": 0.00018054852967460414,
- "validation": 0.9942365509141992,
+ "test": 0.9947330442798504,
+ "test_std": 9.81198550873565e-05,
+ "validation": 0.9941994400853428,
  "runs": [
   {
    "seed": 0,
-   "validation": 0.9942015211631242,
-   "test": 0.9945508372474562,
-   "epochs": 22
+   "validation": 0.994244359890114,
+   "test": 0.9946550389336324,
+   "epochs": 21
   },
   {
    "seed": 1,
-   "validation": 0.9943820402178163,
-   "test": 0.9946040416380638,
+   "validation": 0.9941842235287476,
+   "test": 0.994672660669124,
    "epochs": 19
   },
   {
    "seed": 2,
-   "validation": 0.9941260913616567,
-   "test": 0.9949576590394006,
-   "epochs": 28
+   "validation": 0.9941697368371665,
+   "test": 0.9948714332367947,
+   "epochs": 17
   }
  ],
  "via": "imodelsx",

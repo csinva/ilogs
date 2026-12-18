@@ -1810,6 +1810,36 @@
    "name": "ilal01-fwseeds",
    "sec": 3726,
    "gpus": 1
+  },
+  {
+   "job": "2702440",
+   "name": "ilal01-round6",
+   "sec": 749,
+   "gpus": 1
+  },
+  {
+   "job": "2702444",
+   "name": "ilal01-refitprof",
+   "sec": 594,
+   "gpus": 1
+  },
+  {
+   "job": "2702448",
+   "name": "ilal01-refitprof",
+   "sec": 1804,
+   "gpus": 1
+  },
+  {
+   "job": "2702525",
+   "name": "ilal01-refitprof2",
+   "sec": 1335,
+   "gpus": 1
+  },
+  {
+   "job": "2702550",
+   "name": "ilal01-ft06",
+   "sec": 4250,
+   "gpus": 1
   }
  ]
 }

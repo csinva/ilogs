@@ -5,26 +5,26 @@
  "standardize": true,
  "emb": "qwen3-emb-0.6b-bag-pack",
  "task": "programming_language_id",
- "test": 0.9789301581154003,
- "test_std": 7.020689068813083e-05,
- "validation": 0.9781748799498503,
+ "test": 0.9784129823052066,
+ "test_std": 0.00046481003061744994,
+ "validation": 0.9778390521940871,
  "runs": [
   {
    "seed": 0,
-   "validation": 0.978698190382349,
-   "test": 0.9789251818968319,
-   "epochs": 69
+   "validation": 0.9774888369564076,
+   "test": 0.9780274033117282,
+   "epochs": 18
   },
   {
    "seed": 1,
-   "validation": 0.9776020134041294,
-   "test": 0.9788467687585671,
-   "epochs": 23
+   "validation": 0.9781047220386674,
+   "test": 0.9790668240513547,
+   "epochs": 57
   },
   {
    "seed": 2,
-   "validation": 0.9782244360630722,
-   "test": 0.9790185236908016,
+   "validation": 0.9779235975871863,
+   "test": 0.9781447195525368,
    "epochs": 31
   }
  ],

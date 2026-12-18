@@ -5,27 +5,27 @@
  "standardize": true,
  "emb": "qwen3-emb-0.6b-bag-pack",
  "task": "amazon_products",
- "test": 0.6998826747278293,
- "test_std": 0.003146266795910803,
- "validation": 0.7024946860221255,
+ "test": 0.6951028908361793,
+ "test_std": 0.0037053570764275165,
+ "validation": 0.704786040832955,
  "runs": [
   {
    "seed": 0,
-   "validation": 0.708493784480819,
-   "test": 0.7028270481850414,
-   "epochs": 28
+   "validation": 0.703819006469963,
+   "test": 0.6951055521718253,
+   "epochs": 38
   },
   {
    "seed": 1,
-   "validation": 0.6988093877784006,
-   "test": 0.695521458605997,
-   "epochs": 16
+   "validation": 0.7021831300958475,
+   "test": 0.6905634436775951,
+   "epochs": 27
   },
   {
    "seed": 2,
-   "validation": 0.7001808858071571,
-   "test": 0.7012995173924493,
-   "epochs": 55
+   "validation": 0.7083559859330545,
+   "test": 0.6996396766591171,
+   "epochs": 29
   }
  ],
  "via": "imodelsx",

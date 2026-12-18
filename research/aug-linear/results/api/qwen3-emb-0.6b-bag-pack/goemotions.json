@@ -6,23 +6,24 @@
  "ngram_pooling": "mean",
  "optim": "adamw",
  "ft_kwargs": {},
+ "seed": 0,
  "n_train": 29367,
  "n_ngrams": 220401,
  "timings_sec": {
-  "count_ngrams": 0.5361506938934326,
-  "tokenize": 2.6790428161621094,
-  "finetune": 118.12880229949951,
-  "embed": 6.238797664642334,
-  "fit_linear": 6.415706396102905
+  "count_ngrams": 0.714026689529419,
+  "tokenize": 1.4751765727996826,
+  "finetune": 204.5193316936493,
+  "embed": 6.254523038864136,
+  "fit_linear": 6.521740674972534
  },
- "fit_sec": 141.05578637123108,
- "refit_9_linear_sec": 76.99330401420593,
+ "fit_sec": 221.90611481666565,
+ "refit_9_linear_sec": 66.9829273223877,
  "finetune_info": {
   "steps": 600,
-  "seconds": 117.18627262115479,
-  "final_loss": 0.1154013729095459
+  "seconds": 203.7903597354889,
+  "final_loss": 0.11426937103271484
  },
  "test_mib": 0.4770536422729492,
- "test_inference_sec": 0.0025937557220458984,
+ "test_inference_sec": 0.0022869110107421875,
  "gpus": 1
 }

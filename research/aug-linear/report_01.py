@@ -403,7 +403,10 @@ def render():
                  'eager attention, and embedding a large dictionary on one GPU runs through <code>torch.compile</code>. '
                  f'<a href="#tab-5">Table 5</a> compares the timings with the 1.1.0 runs of the same recipe. For 4B, the n-gram '
                  'embedding of every task except Language ID ran before the embedding change, so those embedding times are the '
-                 '1.1.0 code\'s.</p>')
+                 '1.1.0 code\'s. imodelsX 1.2.0 also tokenizes the n-grams with the Rust tokenizer directly, computes '
+                 'document features and the per-n-gram scores of the linear model on the GPU, and reuses the standardized '
+                 'features across refits of the linear model; the 0.6B runs (row 5) include these, the 4B runs (row 6) ran '
+                 'before them, so row 6\'s counting, tokenization and linear-fit times are those of the earlier 1.2.0 code.</p>')
         sec33_note = ('<p class=note>Seed variation: FineWeb-Edu has the largest score change in <a href="#tab-5">Table 5</a>. Rerunning '
                  f'its 0.6B fine-tuning with other seeds gives test scores {fw_txt}, so its fine-tuning seed alone moves the score by '
                  'about 0.01 and the change is within run-to-run variation.</p>')
@@ -411,7 +414,7 @@ def render():
     total_mib = sum(v["MiB"] for d in SIZES.values() for v in d.values())
     lux_embed_min = total_mib / (S.get("luxical-two_cpu12") or {}).get("MiB_s", float("nan")) / 60
     lux_probe_h = PROBE_SEC.get(("luxical-two", "mlp"), 0) / 3600
-    _api_cpu = [json.loads(f.read_text())["timings_sec"] for f in (RES / "api" / "qwen3-emb-0.6b-bag-api").glob("*.json")]
+    _api_cpu = [json.loads(f.read_text())["timings_sec"] for f in (RES / "api" / api("qwen3-emb-0.6b-bag")).glob("*.json")]
     count_min = sum(t.get("count_ngrams", 0) + t.get("tokenize", 0) for t in _api_cpu) / 60
 
     # baselines rerun to time their training (al.embed_docs + MLP probe; al.baselines): only the train split counts
