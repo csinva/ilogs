@@ -1840,6 +1840,42 @@
    "name": "ilal01-ft06",
    "sec": 4250,
    "gpus": 1
+  },
+  {
+   "job": "2702933",
+   "name": "ilal01-budget",
+   "sec": 5582,
+   "gpus": 1
+  },
+  {
+   "job": "2702934",
+   "name": "ilal01-embprof",
+   "sec": 207,
+   "gpus": 1
+  },
+  {
+   "job": "2702938",
+   "name": "ilal01-treebench",
+   "sec": 2308,
+   "gpus": 1
+  },
+  {
+   "job": "2702939",
+   "name": "ilal01-speed",
+   "sec": 613,
+   "gpus": 1
+  },
+  {
+   "job": "2702940",
+   "name": "ilal01-speed",
+   "sec": 2859,
+   "gpus": 1
+  },
+  {
+   "job": "2702941",
+   "name": "ilal01-treebench2",
+   "sec": 1824,
+   "gpus": 1
   }
  ]
 }

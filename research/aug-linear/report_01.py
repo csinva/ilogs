@@ -1,4 +1,4 @@
-"""Render research/aug-linear/reports/01_auglinear_vs_luxical.html from the result JSONs, then rebuild reports/index.html.
+"""Render research/aug-linear/index.html from the result JSONs, then rebuild reports/index.html.
 
 Inputs (all under research/aug-linear/results/):
   probe/<emb>/<task>__<head>[__tag].json   classification probes (al.run_probe)
@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RES = HERE / "results"
-OUT = HERE / "reports" / "01_auglinear_vs_luxical.html"
+OUT = HERE / "index.html"
 WORK = Path("/data20/chandan.singh/cache/aug-linear")
 MODELS_DIR = Path("/data20/chandan.singh/models/aug-linear")
 E = html.escape
@@ -142,41 +142,6 @@ def table_scores(P, cols, ref_key, cap, tid):
     rows.append(f"<tr class=mean><td><b>Mean (classification score)</b></td>{''.join(mcells)}</tr>")
     return (f'<div class=wide><table id={tid}><caption>{cap}</caption><tr><th>task (metric)</th>{head}</tr>'
             f'{"".join(rows)}</table></div>')
-
-
-def scatter_fig(pts, lines, fid, cap, sub):
-    """Mean score (y) against throughput (x, log scale). pts: (label, MiB/s, score, kind, tooltip, (dx, dy, anchor));
-    kind: ref (Luxical-Two), cpu (Aug-Linear), pub (unused). lines: (label, score)."""
-    import math
-    import re
-    W, H, L, R, T, B = 760, 430, 56, 24, 12, 40
-    x0, x1, y0, y1 = 2.0, 3000.0, 0.69, 0.79
-    X = lambda v: L + (math.log10(v) - math.log10(x0)) / (math.log10(x1) - math.log10(x0)) * (W - L - R)
-    Y = lambda v: T + (y1 - v) / (y1 - y0) * (H - T - B)
-    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(re.sub('<[^>]+>', ' ', cap))}" style="max-width:{W}px;font:12px system-ui,sans-serif">']
-    for v in (2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000):
-        o.append(f'<line x1="{X(v):.1f}" y1="{T}" x2="{X(v):.1f}" y2="{H - B}" stroke="var(--track)"/>'
-                 f'<text x="{X(v):.1f}" y="{H - B + 15}" text-anchor="middle" fill="var(--text-3)">{v:g}</text>')
-    for k in range(6):
-        v = y0 + k * (y1 - y0) / 5
-        o.append(f'<line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" y2="{Y(v):.1f}" stroke="var(--track)"/>'
-                 f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="var(--text-3)">{v:.2f}</text>')
-    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">throughput, MiB of raw text per second (log scale)</text>'
-             f'<text transform="translate(13,{(T + H - B) / 2}) rotate(-90)" text-anchor="middle" fill="var(--text-2)">mean score, 8 tasks</text>')
-    for k, (lab, v) in enumerate(lines):  # labels at the right end: first above its line, the others below
-        ty = Y(v) - 4 if k == 0 else Y(v) + 13
-        o.append(f'<g><title>{E(lab)}: {v:.3f} (paper; speed not measured here)</title><line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" '
-                 f'y2="{Y(v):.1f}" stroke="var(--text-3)" stroke-dasharray="4 3"/><text x="{W - R - 4}" y="{ty:.1f}" '
-                 f'text-anchor="end" fill="var(--text-3)" font-size="11">{E(lab)} {v:.3f}</text></g>')
-    col = {"ref": "var(--text-2)", "cpu": "var(--accent)", "gpu": "var(--accent)", "pub": "var(--bar)"}
-    for lab, x, v, kind, tip, (dx, dy, anc) in pts:
-        cx, cy = X(x), Y(v)
-        mark = (f'<rect x="{cx - 5:.1f}" y="{cy - 5:.1f}" width="10" height="10" fill="{col[kind]}"/>' if kind in ("gpu", "pub")
-                else f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="6" fill="{col[kind]}"/>')
-        o.append(f'<g><title>{E(tip)}</title>{mark}<text x="{cx + dx:.1f}" y="{cy + dy:.1f}" text-anchor="{anc}" '
-                 f'fill="var(--text-1)" font-size="11.5">{E(lab)} {v:.3f}</text></g>')
-    o.append("</svg>")
-    return f'<figure id={fid}>{"".join(o)}<figcaption><b>Fig. {fid.split("-")[1]}.</b> <div style="font-weight:400;display:inline">{cap}</div><div class=sub style="font-weight:400">{sub}</div></figcaption></figure>'
 
 
 # ---------------------------------------------------------------------------------------------- render
@@ -312,7 +277,7 @@ def render():
          "encoder is trained on the same kind of input it sees when building features (single n-grams).",
          tv(sel("qwen3-emb-0.6b-bag")), picks(sel("qwen3-emb-0.6b-bag")), False),
         ("4B, n-gram bags (main version)", "Row 5 with the larger Qwen3-Embedding-4B as the encoder. The main version of this "
-         f"report (<a href=\"#fig-1\">Fig. 1</a>), {dict_speedup:.0f}x faster than Luxical-Two on 12 CPU cores ({dict_speedup1:.0f}x on 1 core).", tv(sel("qwen3-emb-4b-bag")),
+         f"report (<a href=\"#tab-0\">Table 0</a>), {dict_speedup:.0f}x faster than Luxical-Two on 12 CPU cores ({dict_speedup1:.0f}x on 1 core).", tv(sel("qwen3-emb-4b-bag")),
          picks(sel("qwen3-emb-4b-bag")), True),
     ]
 
@@ -379,21 +344,21 @@ def render():
         for m, _, _ in PAIRS:
             T_ = tot[m]
             ma, mb = sum(T_[4]) / 8, sum(T_[5]) / 8
-            cells += (f'<td class=num><b>{T_[0] / 3600:.1f} &rarr; {T_[1] / 3600:.1f} GPU-h</b> <span class=sub>({T_[0] / T_[1]:.1f}x)</span></td>'
-                      f'<td class=num><b>{T_[2] / 3600:.1f} &rarr; {T_[3] / 3600:.1f} GPU-h</b> <span class=sub>({T_[2] / T_[3]:.1f}x)</span></td>'
+            cells += (f'<td class=num><b>{T_[0] / 480:.1f} &rarr; {T_[1] / 480:.1f}</b> <span class=sub>({T_[0] / T_[1]:.1f}x)</span></td>'
+                      f'<td class=num><b>{T_[2] / 480:.1f} &rarr; {T_[3] / 480:.1f}</b> <span class=sub>({T_[2] / T_[3]:.1f}x)</span></td>'
                       f'<td class=num><b>{mb:.3f}</b>{dd(mb, ma)}</td>')
-        body.append(f'<tr class=grp><td><b>8 tasks</b> (sum; mean)</td>{cells}</tr>')
-        tab_speed = (f'<table id=tab-5><caption><b>Table 5.</b> Rows 5 and 6 of <a href="#tab-4">Table 4</a> (fine-tuning on n-gram bags) '
+        body.append(f'<tr class=grp><td><b>mean</b> per task</td>{cells}</tr>')
+        tab_speed = (f'<div class=wide><table id=tab-5><caption><b>Table 5.</b> Rows 5 and 6 of <a href="#tab-4">Table 4</a> (fine-tuning on n-gram bags) '
                      'run with imodelsX 1.1.0 and 1.2.0: minutes of one H100 per task (1.1.0 &rarr; 1.2.0, speedup in parentheses) and the '
                      'test score with 1.2.0 (diff against 1.1.0 in parentheses; blue higher, red lower; learning rate picked on validation as '
-                     'in Table 4). Same settings, data and seed; only the library version differs.</caption>'
-                     f'<tr><th></th>{hdr}</tr><tr><th>task</th>{sub}</tr>{"".join(body)}</table>')
+                     'in §Table 4). Same settings, data and seed; only the library version differs.</caption>'
+                     f'<tr><th></th>{hdr}</tr><tr><th>task</th>{sub}</tr>{"".join(body)}</table></div>')
         fw = [(n, best_test(o, "fineweb_edu")) for n, o in (("1.1.0, seed 0", "qwen3-emb-0.6b-bag-api"), ("1.2.0, seed 0", "qwen3-emb-0.6b-bag-pack"),
               ("1.2.0, seed 1", "qwen3-emb-0.6b-bag-pack-s1"), ("1.2.0, seed 2", "qwen3-emb-0.6b-bag-pack-s2"),
               ("1.2.0 with the 1.1.0 computation (no deduplication or packing), seed 0", "qwen3-emb-0.6b-bag-oldpath-s0"),
               ("same, seed 1", "qwen3-emb-0.6b-bag-oldpath-s1")) if (RES / "probe" / o).exists()]
         fw_txt = "; ".join(f"{n}: {v:.3f}" for n, v in fw)
-        sec33 = ('<h3 id=sec-3-3>3.3 Training time with imodelsX 1.2.0</h3>'
+        sec33 = ('<h3 id=sec-3-3>3.3. Faster training in imodelsX 1.2.0</h3>'
                  '<p>Rows 5 and 6 of <a href="#tab-4">Table 4</a> come from imodelsX 1.2.0, which changes how fine-tuning on n-gram bags '
                  'and the n-gram embedding run, not what they compute (the same loss and gradients up to float rounding): each distinct '
                  'n-gram sampled in a batch is embedded once and reused for its repeats (frequent n-grams are drawn many times); the '
@@ -442,25 +407,25 @@ def render():
 
     base_rows = (
         brow("Qwen3-Emb-0.6B <span class=note>ours, MLP head</span>", qwen,
-             bcell(f"{sum(q_emb.values()) / 3600 + q_probe_h:.2f}", f"{sum(q_emb.values()) / 3600:.2f} + {q_probe_h:.2f}",
-                   "embedding the train documents + MLP probes, H100 GPU-hours"),
+             bcell(f"{(sum(q_emb.values()) / 3600 + q_probe_h) * 60 / 8:.0f}", f"{sum(q_emb.values()) / 60 / 8:.0f} + {q_probe_h * 60 / 8:.0f}",
+                   "mean per task: embedding the train documents + MLP probes, H100 minutes"),
              "Baseline of the Luxical 2.0 paper, rerun: whole documents (first 512 tokens) embedded by Qwen3-Embedding-0.6B "
              "on GPU, then the same MLP probe as Luxical-Two. The encoder runs at test time.")
         + brow("sklearn TF-IDF <span class=note>ours</span>", tfidf,
-               bcell(f"{sum(tf_sec.values()) / 60:.0f} min", "12 CPU cores, no GPU",
-                     "TF-IDF vectorizer fit + linear model fit, summed over the 8 tasks, 12 CPU cores"),
+               bcell(f"{sum(tf_sec.values()) / 60 / 8:.1f} CPU-min", "12 CPU cores, no GPU",
+                     "mean per task: TF-IDF vectorizer fit + linear model fit, 12 CPU cores"),
                "Baseline of the Luxical 2.0 paper, rerun with its settings: word 1-2-gram sublinear TF-IDF (100k features, "
                "min_df 2), SGD log-loss (single-label) or one-vs-rest logistic regression (multi-label).")
         + brow("fastText <span class=note>ours</span>", ftx,
-               bcell(f"{sum(ftx_sec.values()) / 60:.0f} min", "12 CPU cores, no GPU",
-                     "fastText training including the search over epochs on validation, summed over the 8 tasks, 12 CPU cores"),
+               bcell(f"{sum(ftx_sec.values()) / 60 / 8:.1f} CPU-min", "12 CPU cores, no GPU",
+                     "mean per task: fastText training including the search over epochs on validation, 12 CPU cores"),
                "Baseline of the Luxical 2.0 paper, rerun with the settings of its code (word bigrams, 500k buckets, "
                "minCount 5, lr 1.0, epochs 1-32 picked on validation; one-vs-all loss for multi-label tasks)."))
 
-    def tcell(f, e, p):
-        tot = f + e + p
-        return (f'<td class=tt title="fine-tuning {f:.1f} + n-gram embedding {e:.1f} + linear fits {p:.2f} H100 GPU-hours">'
-                f'{tot:.1f}<span class=pick>{f:.1f} + {e:.1f} + {p:.2f}</span></td>')
+    def tcell(f, e, p):  # GPU-hours summed over the 8 tasks -> mean H100 minutes per task
+        f, e, p = (x * 60 / 8 for x in (f, e, p))
+        return (f'<td class=tt title="mean per task: fine-tuning {f:.1f} + n-gram embedding {e:.1f} + linear fits {p:.1f} H100 minutes">'
+                f'{f + e + p:.0f}<span class=pick>{f:.0f} + {e:.0f} + {p:.0f}</span></td>')
 
     def lrow(k, name, setup, vals, pk, bold):
         if not vals:
@@ -482,18 +447,19 @@ def render():
             f'stopping already does, and only the test score of the picked option is shown. <b>mean</b>: average test score '
             f'over the 8 tasks; diffs in parentheses against our Luxical-Two run (shaded; blue higher, red lower). Per-task '
             f'scores are to the right (scroll); small gray text under a score is the learning rate picked for that task. '
-            f'<b>train</b>: training time in H100 GPU-hours summed over the 8 tasks, split below it into fine-tuning + n-gram '
+            f'<b>train</b>: training time per task in H100 minutes, mean over the 8 tasks (each task is fit separately, from '
+            f'the base encoder, with nothing shared between tasks), split below it into fine-tuning + n-gram '
             f'embedding + linear-model fits (all learning rates and 3 seeds); counting and tokenizing the n-grams on CPU adds '
-            f'{count_min:.0f} min for all tasks. For Luxical-Two, the paper does not report the cost of pretraining (distilling four '
+            f'{count_min / 8:.1f} min per task. For Luxical-Two, the paper does not report the cost of pretraining (distilling four '
             f'embedding models over 500M documents, done once for all tasks); from that recipe we estimate it at roughly '
-            f'600-1,200 H100 GPU-hours. Its per-task training is the MLP probes ({lux_probe_h:.2f} GPU-hours) plus embedding the '
-            f'train documents on CPU ({lux_train_min:.0f} min on 12 cores at the speed of <a href="#tab-3">Table 3</a>). The paper reports '
+            f'600-1,200 H100 GPU-hours. Its per-task training is the MLP probes ({lux_probe_h * 60 / 8:.1f} H100 minutes) plus embedding the '
+            f'train documents on CPU ({lux_train_min / 8:.1f} min on 12 cores at the speed of <a href="#tab-3">Table 3</a>). The paper reports '
             f'no training times for its baselines, so the two baseline rows (shaded) were rerun here and timed; their train '
             f'times count only the train split, like every other row.'
-            f'</div></caption><tr><th>#</th><th>step</th><th class=mcol>mean</th><th>train<br><span class=note>GPU-h</span></th><th>setup</th>{head}</tr>'
+            f'</div></caption><tr><th>#</th><th>step</th><th class=mcol>mean</th><th>train<br><span class=note>H100-min per task</span></th><th>setup</th>{head}</tr>'
             f'<tr class=ref><td></td><td>Luxical-Two <span class=note>ours, MLP head</span></td><td class=mcol><b>{lux_mean:.3f}</b></td>'
-            f'<td class=tt title="pretraining not reported (estimate 600-1,200 GPU-hours, once); MLP probes {lux_probe_h:.2f} GPU-hours; CPU embedding of the train documents {lux_train_min:.0f} min on 12 cores">'
-            f'{lux_probe_h:.2f}<span class=pick>+ pretraining<br>(~600-1,200, once)</span></td>'
+            f'<td class=tt title="mean per task: MLP probes {lux_probe_h * 60 / 8:.1f} H100 minutes; CPU embedding of the train documents {lux_train_min / 8:.1f} min on 12 cores; pretraining not reported (estimate 600-1,200 GPU-hours, once for all tasks)">'
+            f'{lux_probe_h * 60 / 8:.1f}<span class=pick>+ pretraining, shared<br>(~600-1,200 GPU-h, once)</span></td>'
             f'<td class=setup>The reference: Luxical-Two vectors with its 2-layer MLP head.</td>{lux_cells}</tr>{base_rows}'
             f'{"".join(lrow(k + 1, *r) for k, r in enumerate(ladder))}</table></div>')
     main = sel("qwen3-emb-4b-bag")  # Qwen3-Embedding-4B fine-tuned on n-gram bags, lr per task: the main version
@@ -530,9 +496,8 @@ after the end-of-text token, as at inference), the 64 vectors are averaged and a
 and the layer are trained end to end with the same loss and optimizer settings as document fine-tuning (AdamW, lr 5e-5 for
 0.6B and 3e-5 for 4B, 128 documents per step, one pass over the train split; small train sets get at least 600 steps, each
 pass resampling the n-grams). The layer is then discarded and the fine-tuned encoder embeds every n-gram as before.</li>
-<li>Throughput: n-grams are grouped by token length into widths 4, 8 and 16 to limit padding; eager attention (the SDPA
-kernels need large buffers for thousands of short rows). 0.6B runs at about 13% MFU, 4B at about 11% with 8-bit AdamW
-and activation checkpointing (one GPU).</li></ul></details>"""
+<li>Throughput: in imodelsX 1.2.0 the distinct n-grams of a batch are packed into rows of 16 tokens and run with eager
+attention (<a href="#sec-3-3">Sec. 3.3</a>); 4B uses 8-bit AdamW and activation checkpointing to fit one GPU.</li></ul></details>"""
 
     rows += grp("lin", "Aug-Linear, linear model (one coefficient per n-gram)", g_lin)
     tab2 = (f'<div class=wide><table id=tab-2><caption><b>Table 2.</b> Test scores on the 8 Luxical 2.0 tasks (Gini for '
@@ -550,16 +515,22 @@ and activation checkpointing (one GPU).</li></ul></details>"""
 
     # ---- speed table
     def fmib(v):
-        return f"{v:,.0f}" if v >= 100 else f"{v:.2f}" if v < 10 else f"{v:.1f}"
+        return f"{v:,.0f}" if v >= 100 else f"{v:.1f}" if v >= 10 else f"{v:.2f}" if v >= 0.1 else f"{v:.3f}"
 
     def sp(name):
         return S.get(name)
     srows = []
     lx = sp("luxical-two_cpu12")
     order = [("luxical-two_cpu12", "Luxical-Two", "CPU, 12 cores", "256-d embedding, head not included"),
-             ("luxical-two_cpu1", "Luxical-Two", "CPU, 1 core", "10,000 documents"),
+             ("luxical-two_cpu1", "Luxical-Two", "CPU, 1 core", "best of 3"),
              ("auglinear-dict_cpu12", "Aug-Linear, n-gram dictionary (main)", "CPU, 12 threads", "imodelsx.auglinear.fastdict: Numba, hashed table, best of 3"),
-             ("auglinear-dict_cpu1", "Aug-Linear, n-gram dictionary (main)", "CPU, 1 thread", "best of 3")]
+             ("auglinear-dict_cpu1", "Aug-Linear, n-gram dictionary (main)", "CPU, 1 thread", "best of 3"),
+             ("sklearn-tfidf_cpu12", "sklearn TF-IDF + linear model", "CPU, 12 cores", "best of 2; "),
+             ("sklearn-tfidf_cpu1", "sklearn TF-IDF + linear model", "CPU, 1 core", "best of 2; "),
+             ("fasttext_cpu12", "fastText", "CPU, 12 cores", "best of 2; text cleaning included; "),
+             ("fasttext_cpu1", "fastText", "CPU, 1 core", "best of 2; text cleaning included; "),
+             ("qwen3-emb-0.6b_cpu12", "Qwen3-Embedding-0.6B", "CPU, 12 cores", "first 1,000 documents, bf16, first 512 tokens; "),
+             ("qwen3-emb-0.6b_cpu1", "Qwen3-Embedding-0.6B", "CPU, 1 core", "first 100 documents, bf16, first 512 tokens; ")]
     for key, lab, hw, note in order:
         r = sp(key)
         if not r:
@@ -567,18 +538,22 @@ and activation checkpointing (one GPU).</li></ul></details>"""
         rel = r["MiB_s"] / lx["MiB_s"] if lx else None
         cls = ' class=ref' if key == "luxical-two_cpu12" else ""
         extra_note = ""
+        if r.get("note"):
+            extra_note = r["note"].replace("first --n test documents; ", "")
         if "MiB_s_from_bytes" in r:
             extra_note = f"; {r['MiB_s_from_bytes']:.0f} MiB/s from UTF-8 bytes"
-        srows.append(f"<tr{cls}><td>{lab}</td><td>{hw}</td><td>{r['docs_s']:,.0f}</td><td>{fmib(r['MiB_s'])}</td>"
-                     f"<td>{(f'{rel:.0f}' if rel >= 10 else f'{rel:.2f}')}x</td><td class=note>{note}{extra_note}</td></tr>")
+        srows.append(f"<tr{cls}><td>{lab}</td><td>{hw}</td><td>{r['docs_s']:,.0f}</td><td>{fmib(r['MiB_s'])}</td>" if r['docs_s'] >= 10 else
+                     f"<tr{cls}><td>{lab}</td><td>{hw}</td><td>{r['docs_s']:.2f}</td><td>{fmib(r['MiB_s'])}</td>")
+        srows[-1] += (f"<td>{(f'{rel:.0f}' if rel >= 10 else f'{rel:.2f}' if rel >= 0.01 else f'{rel:.4f}')}x</td><td class=note>{note}{extra_note}</td></tr>")
     host_cpu = lx["cpu"] if lx else "?"
     tab5 = (f'<div class=wide><table id=tab-3><caption><b>Table 3.</b> Throughput from raw text to document vectors or scores on the '
-            f'46,743 FineWeb-Edu test documents ({lx["MiB"]:.0f} MiB UTF-8), all timed in one Slurm job on one machine '
+            f'Luxical 2.0 paper\'s speed corpus, the first 100,000 documents of FineWeb sample-10BT ({lx["MiB"]:.0f} MiB UTF-8; the '
+            f'Qwen3-Embedding-0.6B rows use its first documents only, as noted), all timed in one Slurm job on one machine '
             f'({E(host_cpu)}; whole node reserved; pinned with taskset to 12 distinct physical cores of one socket, their SMT siblings idle, or to 1 core, as in the paper\'s runs). The input is a list of Python '
-            f'strings, the output one score per document (for Luxical-Two, its 256-d vector). Model loading, table building and compile warm-up are excluded. '
+            f'strings, the output one score per document (for Luxical-Two, its 256-d vector; for Qwen3-Embedding-0.6B, its 1,024-d vector). Models of the baselines were fit on FineWeb-Edu train in the same job (not timed). Model loading, table building and compile warm-up are excluded. '
             f'The Aug-Linear dictionary (exact against a plain Python tokenizer and dict on all 8 tasks) reads the Python strings in place, '
             f'tokenizes them with the same rules in a branch-free loop, and looks up 64-bit hashes of the n-grams in two open-addressing tables '
-            f'(unigrams, bigrams) holding the coefficients, with software prefetch (how it was sped up: Table 3 notes). "vs Luxical" is MiB/s relative to Luxical-Two on 12 cores '
+            f'(unigrams, bigrams) holding the coefficients, with software prefetch (how it was sped up: §Table 3 notes). "vs Luxical" is MiB/s relative to Luxical-Two on 12 cores '
             f'(shaded). The paper reports 26.2 MiB/s (12 cores) and 3.08 MiB/s (1 core) for Luxical-Two on an AMD EPYC 9654.</caption>'
             f'<tr><th>method</th><th>hardware</th><th>docs/s</th><th>MiB/s</th><th>vs Luxical</th><th>notes</th></tr>{"".join(srows)}</table></div>')
     it_f = RES / "speed" / "fastdict_iterations.json"
@@ -592,7 +567,7 @@ and activation checkpointing (one GPU).</li></ul></details>"""
             f"<tr><td>{k + 1}</td><td class=note>{E(x['step'])}{(' <i>(' + E(x['comment']) + ')</i>') if x.get('comment') else ''}</td>"
             f"<td>{'yes' if x['kept'] else 'no'}</td><td>{fmt(x.get('mib_s_12', x.get('kernel_mib_s_12')))}</td>"
             f"<td>{fmt(x.get('mib_s_1', x.get('kernel_mib_s_1')))}</td></tr>" for k, x in enumerate(it["steps"]))
-        tab5 += (f'<details><summary>Table 3 notes: how the compiled dictionary was sped up</summary><p class=note>{E(it["note"])} '
+        tab5 += (f'<details><summary>§Table 3 notes: how the compiled dictionary was sped up</summary><p class=note>{E(it["note"])} '
                  f'"a &rarr; b": MiB/s before and after the change in the same run (step 3: the scoring kernel alone, from UTF-8 bytes).</p>'
                  f'<div class=wide><table><tr><th>#</th><th>change</th><th>kept</th><th>MiB/s, 12 threads</th><th>MiB/s, 1 thread</th></tr>'
                  f'{irows}</table></div></details>')
@@ -609,20 +584,20 @@ and activation checkpointing (one GPU).</li></ul></details>"""
 
         def crow(lab, a1, a12, src):
             return (f"<tr><td>{lab}</td><td>{fmib(a1)}</td><td>{fmib(a12)}</td><td>{a12 / a1:.1f}x</td><td class=note>{src}</td></tr>")
-        crows = (crow("Luxical-Two (ours)", lx1, lx12, "Table 3")
+        crows = (crow("Luxical-Two (ours)", lx1, lx12, "§Table 3")
                  + crow("Luxical-Two (paper)", pp["luxical-two"]["cpu1"], pp["luxical-two"]["cpu12"], "paper Table 9, EPYC 9654")
                  + crow("fastText 256d (paper)", pp["fasttext-256d"]["cpu1"], pp["fasttext-256d"]["cpu12"], "paper Table 9")
                  + crow("Model2Vec potion-base-32M (paper)", pp["model2vec-potion-base-32M"]["cpu1"], pp["model2vec-potion-base-32M"]["cpu12"], "paper Table 9; token lookup and mean, Rust")
-                 + crow("Aug-Linear n-gram dictionary (ours)", d1, d12, "Table 3"))
+                 + crow("Aug-Linear n-gram dictionary (ours)", d1, d12, "§Table 3"))
         sc = lambda k: st[k][0] / st[k][1]
-        tab5 += (f'<details><summary>Table 3 notes: comparison with the paper\'s timings</summary>'
+        tab5 += (f'<details><summary>§Table 3 notes: comparison with the paper\'s timings</summary>'
                  f'<div class=wide><table><tr><th>method</th><th>MiB/s, 1 core</th><th>MiB/s, 12 cores</th><th>scaling</th><th>source</th></tr>{crows}</table></div>'
                  f'<p class=note>{E(pc["note"])} On 1 core our Luxical-Two time agrees with the paper ({lx1:.2f} vs {pp["luxical-two"]["cpu1"]:.2f} MiB/s; the paper\'s Fig. 9 gives '
                  f'{pp["luxical-two"]["fig9_us_per_doc_cpu1"]:,} &micro;s per document on 1 EPYC core, {pp["luxical-two"]["fig9_featurize_share_cpu1"]:.0%} of it in n-gram TF-IDF featurization). '
                  f'On 12 cores it reaches {lx12:.1f} MiB/s, about half the paper\'s {pp["luxical-two"]["cpu12"]:.1f}: on this Xeon its n-gram counting step, which runs as Numba calls '
                  f'from a Python thread pool, speeds up {sc("featurize"):.1f}x on 12 cores ({st["featurize"][0]:.2f} s to {st["featurize"][1]:.2f} s for 8,192 documents), '
                  f'while the table lookup and MLP speed up {sc("lookup_mlp"):.1f}x and a plain PyTorch matmul {mm["cpu12"] / mm["cpu1"]:.1f}x. '
-                 f'Larger dispatch chunks (64, 512 documents) did not change this. The 12-core "vs Luxical" ratio in Table 3 is therefore about 2x higher than it would be '
+                 f'Larger dispatch chunks (64, 512 documents) did not change this. The 12-core "vs Luxical" ratio in §Table 3 is therefore about 2x higher than it would be '
                  f'with the paper\'s scaling; the 1-core ratio ({d1 / lx1:.0f}x) does not depend on it.</p>'
                  f'<p class=note>Estimate for the dictionary: {E(pc["estimate_dict"])} Measured: {d1:.0f} and {d12:,.0f} MiB/s. '
                  f'Model2Vec, which does one vector lookup and add per token, runs at {pp["model2vec-potion-base-32M"]["cpu1"]:.0f} MiB/s on 1 core in the paper; '
@@ -654,36 +629,6 @@ and activation checkpointing (one GPU).</li></ul></details>"""
     for name, v in sorted(costs["finetune"].items()):
         cost_rows.append(f"<tr><td>{E(name.replace('__', ', '))}</td><td>{v['n_train']:,} docs, {v['tokens'] / 1e6:.0f}M tokens</td>"
                          f"<td>{v['train_sec'] / 60:.1f}</td><td>{v['mfu']:.1%}</td></tr>")
-    # ---- Fig. 1: score against speed, best Aug-Linear per condition (speeds of Table 3, measured in one job)
-    def mib(k):
-        return (S.get(k) or {}).get("MiB_s")
-
-    def m8(r):
-        return sum(r.values()) / 8 if len(r) == 8 else None
-    dl, lx12 = mib("auglinear-dict_cpu12"), mib("luxical-two_cpu12")
-    pts = [("Luxical-Two", lx12, lux_mean, "ref", "Luxical-Two (ours), 12 CPU cores, MLP head", (-4, -12, "end")),
-           ("Aug-Linear, main version", dl, main_m, "cpu", "Aug-Linear, Qwen3-Embedding-4B fine-tuned on n-gram bags, linear model "
-            "= compiled dictionary of per-n-gram coefficients (imodelsx.auglinear.fastdict); 12 CPU cores", (-4, -14, "end"))]
-    pts = [p for p in pts if p[1] and p[2]]
-    LEG = {
-        "Luxical-Two": "our run of the released Luxical-Two model (TF-IDF-weighted subword 1-5-grams, 256-d vector, MLP head).",
-        "Aug-Linear, main version": "a linear model with one coefficient per n-gram seen in train, averaged over the document's "
-                     "n-grams, so no LM runs at test time (<a href=\"#tab-4\">Table 4</a> row 6): Qwen3-Embedding-4B fine-tuned on "
-                     "n-gram bags; the encoder does not change the speed. Run with the compiled dictionary (imodelsx.auglinear.fastdict).",
-    }
-    fig0 = scatter_fig(
-        pts, [("Qwen3-Embedding-0.6B, whole document (paper)", sum(PAPER["Qwen3-Emb-0.6B"]) / 8),
-              ("sklearn TF-IDF and fastText (paper)", sum(PAPER["fastText"]) / 8)], "fig-1",
-        "Mean classification score over the 8 Luxical 2.0 tasks against throughput (higher and further right is better). "
-        "All on 12 CPU cores; gray: Luxical-Two; blue: Aug-Linear."
-        + "<ul style='margin:.3rem 0 0 1.1rem;padding:0'>" + "".join(
-            f"<li><b>{lab}</b> ({v:.3f}, {fmib(x)} MiB/s): {LEG[lab]}</li>" for lab, x, v, *_ in pts) +
-        "<li><b>dashed lines</b>: scores reported in the Luxical 2.0 paper for Qwen3-Embedding-0.6B embedding the whole "
-        "document and for sklearn TF-IDF and fastText (both 0.761); their speed was not measured here.</li></ul>",
-        "Scores: test, mean of 3 seeds per task (<a href=\"#tab-2\">Table 2</a>, <a href=\"#tab-4\">Table 4</a>); "
-        "linear-model learning rate picked per task on validation. Speeds: raw text to scores, measured in one job on the "
-        "same machine (<a href=\"#tab-3\">Table 3</a>). Dashed lines: paper baselines whose speed we did not measure. Hover a point for its setup.")
-
     API_GPU_H = {}
     for d in sorted(set((RES / "api").glob("*-api*")) | set((RES / "api").glob("*-pack*")) | set((RES / "api").glob("*-oldpath*"))):
         R = [json.loads(f.read_text()) for f in d.glob("*.json")]
@@ -692,52 +637,166 @@ and activation checkpointing (one GPU).</li></ul></details>"""
     api_gpu_h = sum(API_GPU_H.values())
     base_gpu_h = sum(sum(json.loads(f.read_text())[s_]["sec"] for s_ in ("train", "validation", "test"))
                      for f in (RES / "baselines" / "qwen3-emb-0.6b-docs").glob("*.json")) / 3600
-    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Aug-Linear vs Luxical-Two</title><link rel=stylesheet href="../../compress_v1/reports/theme.css">
-<style>.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
-.note{{color:var(--text-3);font-size:.8em}} table td,table th{{white-space:nowrap}} table{{font-size:.78rem}} .wide caption{{white-space:normal}} #tab-2 .dd,#tab-4 .dd{{display:block;line-height:1.1}} #tab-4 td.setup{{white-space:normal;min-width:24rem;max-width:30rem;text-align:left;font-size:.95em;color:var(--text-2)}} #tab-4 td.lname{{white-space:normal;min-width:9rem;max-width:11rem}} #tab-4 td.num{{color:var(--text-3)}} #tab-4 td.lname,#tab-4 th:nth-child(2),#tab-4 th:nth-child(5){{text-align:left}} #tab-4 .capw{{position:sticky;left:0;width:min(58rem,calc(100vw - 4rem));white-space:normal}} #tab-4 .pick{{display:block;font-size:.62rem;color:var(--text-3);white-space:nowrap}} #tab-4 td.tt{{text-align:right}} #tab-2 td:first-child{{white-space:normal;max-width:17rem}} #tab-3 td:first-child{{white-space:normal;max-width:16rem}} td.note{{white-space:normal;min-width:16rem;text-align:left}} .sub{{color:var(--text-3);font-size:.85em}} tr.grp td{{background:#f3f6fa}} .mcol{{border-right:2px solid var(--track)}}</style></head><body>
-<nav class=topnav><a href="../../compress_v1/reports/index.html">&larr; All reports</a></nav>
-<h1>01. Aug-Linear as a baseline for Luxical 2.0</h1>
-<p class=sub>Generated {tz} ET.</p>
-{fig0}
-<ul class=lead>
-<li><b>Goal</b>: check whether Aug-Linear (<a href="https://www.nature.com/articles/s41467-023-43713-1">Singh et al., Nat. Commun. 2023</a>) beats Luxical-Two on the Luxical 2.0 classification suite (<a href="#tab-2">Table 2</a>), first in accuracy, then in speed (<a href="#tab-3">Table 3</a>).</li>
-<li><b>Data</b>: the paper's 8 tasks (<a href="#tab-1">Table 1</a>), rebuilt with the <a href="https://github.com/datologyai/luxical">luxical repo</a>'s prepare scripts. StackOverflow Tags uses an approximate StackSample (Kaggle-only) rebuilt from <a href="https://huggingface.co/datasets/mikex86/stackoverflow-posts">mikex86/stackoverflow-posts</a>.</li>
-<li><b>Aug-Linear</b>: every word 1-2-gram seen in train is embedded by an encoder (<a href="{MODELS[0][2]}">voyage-4-nano</a>, <a href="{MODELS[1][2]}">Qwen3-Embedding-0.6B</a>, 4B, 8B), off the shelf or first fine-tuned on the task's train split; document vector = sum (as in the Aug-Linear paper) or mean of its n-grams' embeddings; linear model fit on train (early stopping on validation). Test documents keep only n-grams in this dictionary, so the model is a table of one coefficient per n-gram and no LM runs at test time.</li>
-<li><b>Evaluation</b>: the paper's protocol through the luxical repo's <code>embeval</code> (3 seeds, early stopping, multilabel threshold tuned on validation); test metrics as in the paper's Table 2.</li>
-<li><b>Layout</b>: <a href="#fig-1">Fig. 1</a> score against speed, <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> design, <a href="#sec-3">Sec. 3</a> results.</li>
-</ul>
+    # ---- Table 1 (abstract): the main message, one row per method
+    def spd(k):
+        return (S.get(k) or {}).get("MiB_s")
 
-<h2 id=sec-1>1. Background</h2>
+    def mib_cell(k, ref_k):
+        v = spd(k)
+        if not v:
+            return '<td class=num>&ndash;</td>'
+        rel = v / spd(ref_k) if spd(ref_k) and k != ref_k else None
+        rtxt = ("" if rel is None else f' <span class=sub>({rel:.0f}x)</span>' if rel >= 2 else f' <span class=sub>({rel:.2f}x)</span>'
+                if rel >= 0.01 else f' <span class=sub>({rel:.4f}x)</span>')
+        vt = f"{v:,.0f}" if v >= 100 else f"{v:.1f}" if v >= 1 else f"{v:.2f}" if v >= 0.1 else f"{v:.3f}"
+        return f'<td class=num title="{(S.get(k) or {}).get("docs", 0):,} documents timed">{vt}{rtxt}</td>'
+
+    def per_task(h_total, unit):  # total over 8 tasks (hours) -> mean per task
+        h = h_total / 8
+        return f"{h:.1f} {unit}-h" if h >= 1 else f"{h * 60:.0f} {unit}-min" if h * 60 >= 1 else f"{h * 3600:.0f} {unit}-s"
+
+    q_fit = sum(q_emb.values()) / 3600 + q_probe_h
+    f5, f6 = sum(TRAIN[4]), sum(TRAIN[5])
+    m_q, m_tf, m_ft = (sum(v.values()) / 8 if len(v) == 8 else float("nan") for v in (qwen, tfidf, ftx))
+    m5 = mn(tv(sel("qwen3-emb-0.6b-bag")))
+    MAIN = [  # (method, what it is, mean, inference speed key, fit time cell, bold)
+        ("Luxical-Two", "pretrained n-gram embedder, MLP head", lux_mean, "luxical-two",
+         f'{per_task(lux_probe_h, "H100")} + {per_task(lux_train_min / 60, "CPU")}<span class=pick>+ pretraining shared by all tasks<br>(~600-1,200 H100-h, once)</span>', False),
+        ("Qwen3-Embedding-0.6B", "whole document, MLP head", m_q, "qwen3-emb-0.6b", per_task(q_fit, "H100"), False),
+        ("sklearn TF-IDF", "word 1-2-grams, linear model", m_tf, "sklearn-tfidf", per_task(sum(tf_sec.values()) / 3600, "CPU"), False),
+        ("fastText", "word bigrams, linear model", m_ft, "fasttext", per_task(sum(ftx_sec.values()) / 3600, "CPU"), False),
+        ("Aug-Linear, 0.6B", "Qwen3-Embedding-0.6B n-grams, dictionary", m5, "auglinear-dict", per_task(f5, "H100"), False),
+        ("Aug-Linear, 4B", "Qwen3-Embedding-4B n-grams, dictionary", main_m or float("nan"), "auglinear-dict", per_task(f6, "H100"), True),
+    ]
+    mrows = "".join(
+        f'<tr{" class=ref" if i == 0 else ""}><td>{"<b>" + n + "</b>" if bold else n}<span class=pick>{what}</span></td>'
+        f'<td class=num><b>{m:.3f}</b>{"" if i == 0 else dd(m, lux_mean)}</td>{mib_cell(k + "_cpu12", "luxical-two_cpu12")}'
+        f'{mib_cell(k + "_cpu1", "luxical-two_cpu1")}<td class=num>{fit}</td></tr>'
+        for i, (n, what, m, k, fit, bold) in enumerate(MAIN))
+    lxs = S.get("luxical-two_cpu12") or {}
+    tab_main = (f'<div class=wide><table id=tab-0 class=main><caption><b>Table 0.</b> Mean test score over the 8 Luxical 2.0 '
+                f'classification tasks (diff against Luxical-Two in parentheses; blue higher, red lower); inference throughput in MiB/s '
+                f'of raw text, as in the paper\'s Table 9 (its speed corpus: {E(lxs.get("corpus", "the first 100,000 FineWeb sample-10BT documents"))}, '
+                f'{lxs.get("MiB", 0):.0f} MiB; text to per-document output; 12 physical cores or 1 core; all methods in one job on one '
+                f'machine; speedup over Luxical-Two in parentheses); and fit time per task, mean over the 8 tasks (each task is fit '
+                f'separately; H100 hours or CPU minutes on 12 cores). Aug-Linear rows use the n-gram dictionary only, so both run at '
+                f'the same speed. Details: <a href="#tab-4">Table 4</a> (scores), <a href="#tab-3">Table 3</a> (speed).</caption>'
+                f'<tr><th>method</th><th class=num>mean score</th><th class=num>MiB/s, 12 cores</th><th class=num>MiB/s, 1 core</th>'
+                f'<th class=num>fit time per task</th></tr>{mrows}</table></div>')
+
+    # blog layout and scripts shared with research/compress_v1/index.html (read at build time)
+    import re as _re
+    tmpl = (HERE.parent / "compress_v1" / "index.html").read_text()
+    blog_css = _re.search(r"<style>(.*?)</style>", tmpl, _re.S).group(1)
+    blog_js = "".join(f"<script>{x}</script>" for x in _re.findall(r"<script>(.*?)</script>", tmpl, _re.S)
+                      if "side-toc" in x or "revealFigure" in x)
+    SECS = [("sec-1", "1. Introduction", 0), ("sec-2", "2. Results", 0), ("sec-2-1", "2.1. Accuracy and training cost", 1),
+            ("sec-2-2", "2.2. Speed", 1), ("sec-2-3", "2.3. Other configurations", 1), ("sec-3", "3. Methods", 0),
+            ("sec-3-1", "3.1. Tasks and evaluation", 1), ("sec-3-2", "3.2. Fine-tuning on n-gram bags", 1),
+            ("sec-3-3", "3.3. Faster training in imodelsX 1.2.0", 1), ("sec-4", "4. Conclusion", 0)]
+    toc_top = "".join(f'<li><a href="#{i}">{t}</a></li>' for i, t, lvl in SECS if not lvl)
+    toc_side = "".join(f'<li{" class=sub" if lvl else ""}><a href="#{i}">{t}</a></li>' for i, t, lvl in SECS)
+    sec32_txt, _, bag_how = sec32.partition("<details><summary>How n-gram bag fine-tuning works</summary>")
+    sec32_txt = sec32_txt.replace("main version of this report", "main version of this post")
+    d_sp = dict_speedup
+    gh_svg = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 '
+              '0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 '
+              '1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 '
+              '.67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 '
+              '2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-'
+              '3.58-8-8-8z"/></svg>')
+    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Fast text classification from a dictionary of LLM n-gram scores</title>
+<link rel=stylesheet href="../compress_v1/reports/theme.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&amp;display=swap">
+<style>{blog_css}
+.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
+.note{{color:var(--text-3);font-size:.8em}} table td,table th{{white-space:nowrap}} table{{font-size:.78rem}} .wide caption{{white-space:normal}}
+article caption{{text-align:left}} #tab-2 .dd,#tab-4 .dd{{display:block;line-height:1.1}}
+#tab-2 td.setup{{white-space:normal;min-width:22rem;max-width:28rem;text-align:left;font-size:.95em;color:var(--text-2)}} #tab-2 td.lname{{white-space:normal;min-width:9rem;max-width:11rem}} #tab-2 td.num{{color:var(--text-3)}} #tab-2 td.lname,#tab-2 th:nth-child(2),#tab-2 th:nth-child(5){{text-align:left}} #tab-2 .capw{{position:sticky;left:0;width:min(45.5rem,calc(100vw - 3rem));white-space:normal}} .pick{{display:block;font-size:.62rem;color:var(--text-3);white-space:nowrap;font-weight:400}} #tab-2 td.tt{{text-align:right}}
+#tab-4 td:first-child{{white-space:normal;max-width:17rem}} #tab-3 td:first-child{{white-space:normal;max-width:16rem}} td.note{{white-space:normal;min-width:16rem;text-align:left}} .sub{{color:var(--text-3);font-size:.85em;font-weight:400}} tr.grp td{{background:#f3f6fa}} .mcol{{border-right:2px solid var(--track)}}
+table.main{{margin:.4rem auto .2rem;font-size:.86rem;background:white}} table.main td,table.main th{{padding:.3rem .7rem}} table.main td:first-child{{white-space:normal}} table.main tr:last-child td{{background:rgba(28,126,214,.07)}} table.main{{font-size:.82rem}} table.main td,table.main th{{padding:.3rem .5rem}}
+td.num,th.num{{text-align:right}}</style></head><body>
+<nav class=topnav><a href="../index.html">&larr; All posts</a> &middot; <a href="../compress_v1/reports/index.html">All reports</a></nav>
+<div class="layout">
+<aside class="side-col"><div class="side-byline"><span class="authors"><a href="https://x.com/csinva">Chandan Singh</a></span><time datetime="{tz[:10]}">{datetime.date.fromisoformat(tz[:10]).strftime("%b %-d, %Y")}</time></div>
+<div class="side-sticky"><a class="gh" href="https://github.com/csinva/imodelsX">{gh_svg}<span>Code</span><span class="repo">csinva/imodelsX</span></a>
+<nav class="side-toc" aria-label="Table of contents"><div class="side-toc-title">Contents</div><ol>{toc_side}</ol></nav></div></aside>
+<article>
+<!-- Generated by research/aug-linear/report_01.py from results/: edit the script, not this file. -->
+<header class="abstract" aria-label="Abstract">
+<h1>Fast text classification from a dictionary of LLM n-gram scores</h1>
+<p class="byline"><span class="authors"><a href="https://x.com/csinva">Chandan Singh</a></span><time datetime="{tz[:10]}">{datetime.date.fromisoformat(tz[:10]).strftime("%b %-d, %Y")}</time><a class="gh" href="https://github.com/csinva/imodelsX">{gh_svg}<span>Code</span><span class="repo">csinva/imodelsX</span></a></p>
+<p class="box">Small CPU models such as <a href="https://arxiv.org/abs/2612.17639">Luxical 2.0</a> make text classification cheap at scale by
+learning fast n-gram embeddings. We revisit <a href="https://www.nature.com/articles/s41467-023-43713-1">Aug-Linear</a>, which uses an LLM
+to embed each n-gram seen in training and fits a linear model on top; the model reduces to one score per n-gram, so at test time it is a
+dictionary lookup with no LLM at all.</p>
+<ul>
+<li>On Luxical 2.0's 8 classification tasks, Aug-Linear with Qwen3-Embedding-4B scores {main_m or float('nan'):.3f} (Luxical-Two: {lux_mean:.3f}) and
+classifies text {d_sp:.0f}x faster on 12 CPU cores ({dict_speedup1:.0f}x on 1 core)</li>
+<li>Fitting a task takes {f6 / 8:.1f} H100 GPU-hours on average with the 4B encoder, or {f5 / 8 * 60:.0f} minutes with 0.6B (score {m5:.3f}); the code is in
+<a href="https://github.com/csinva/imodelsX">imodelsX</a></li>
+</ul>
+{tab_main}
+<div class="cta-row"><nav class="contents" aria-label="Table of contents"><strong>Contents</strong><ol>{toc_top}</ol></nav></div>
+</header>
+
+<h2 id=sec-1>1. Introduction</h2>
 <p><a href="https://arxiv.org/abs/2612.17639">Luxical 2.0</a> (DatologyAI, Dec. 2026) maps a document's TF-IDF-weighted subword 1-5-grams
 through a 3M-row embedding table and a small MLP to a 256-d vector, distilled from four transformer embedding models. With a 2-layer MLP head
 on the frozen vector it scores 0.768 on its 8-task suite (paper Table 2), above sklearn TF-IDF and fastText (0.761) and within 1.3 points of
 Qwen3-Embedding-0.6B (0.781), while embedding text at tens of MiB/s on a CPU.</p>
-<p><a href="https://www.nature.com/articles/s41467-023-43713-1">Aug-Linear</a> builds a linear model on the sum of LM embeddings of a
-document's n-grams. Because the model is linear in that sum, it reduces to one coefficient per n-gram, so it runs from a table of the train
-n-grams' coefficients with no LM at test time (the only setting used here). Both methods sum vectors of cached n-grams; Luxical learns its table by distillation and adds a non-linear MLP, Aug-Linear takes its vectors from an LM.</p>
+<p><a href="https://www.nature.com/articles/s41467-023-43713-1">Aug-Linear</a> (Singh et al., Nat. Commun. 2023) builds a linear model on the
+sum of LLM embeddings of a document's n-grams. Because the model is linear in that sum, it reduces to one coefficient per n-gram, so it runs
+from a table of the train n-grams' coefficients with no LLM at test time. Both methods sum vectors of cached n-grams: Luxical learns its table
+by distillation and adds a non-linear MLP, while Aug-Linear takes its vectors from an LLM and keeps only a scalar per n-gram. Here we ask
+whether Aug-Linear can match Luxical-Two's accuracy, how fast it runs, and what it costs to fit.</p>
 
-<h2 id=sec-2>2. Experiment design</h2>
+<h2 id=sec-2>2. Results</h2>
+<h3 id=sec-2-1>2.1. Accuracy and training cost</h3>
+{sec32_txt}
+{tab6}
+<h3 id=sec-2-2>2.2. Speed</h3>
+<p>The dictionary reads each document once, hashes its word 1-2-grams and adds up their scores, so it does far less work per byte than a model
+that computes a vector per document. <a href="#tab-3">Table 3</a> times it against Luxical-Two on the same CPU cores.</p>
+{tab5}
+<h3 id=sec-2-3>2.3. Other configurations</h3>
+<p>Before settling on the recipe of <a href="#tab-4">Table 4</a>, we compared encoders and ways of pooling the n-gram embeddings
+(<a href="#tab-2">Table 2</a>). Mean pooling with standardized features works best; weighting n-grams by TF-IDF, as Luxical does, does not help
+the linear model.</p>
+<details class=more><summary>Table 2: every configuration of the first comparison</summary>
+{tab2}
+</details>
+
+<h2 id=sec-3>3. Methods</h2>
+<h3 id=sec-3-1>3.1. Tasks and evaluation</h3>
 {tab1}
 <ul>
+<li><b>Data</b>: the paper's 8 tasks, rebuilt with the <a href="https://github.com/datologyai/luxical">luxical repo</a>'s prepare scripts. StackOverflow Tags uses an approximate StackSample (Kaggle-only) rebuilt from <a href="https://huggingface.co/datasets/mikex86/stackoverflow-posts">mikex86/stackoverflow-posts</a>.</li>
+<li><b>Evaluation</b>: the paper's protocol through the luxical repo's <code>embeval</code> (3 seeds, early stopping, multilabel threshold tuned on validation); test metrics as in the paper's Table 2.</li>
 <li><b>Luxical-Two</b>: <a href="https://huggingface.co/DatologyAI/luxical-two">DatologyAI/luxical-two</a> through the native <code>luxical</code> API on CPU, then <code>embeval</code>'s 2-layer ReLU MLP (width 384, AdamW lr 1e-2, batch 4,096 (n/4 for Book Genres), early stopping patience 10 on validation loss, 3 seeds), exactly as Appendix D.1.</li>
-<li><b>Aug-Linear n-grams</b>: documents split into word tokens (Unicode <code>\\w+</code> runs and single punctuation marks, case kept), all 1- and 2-grams of the full document counted. Each n-gram seen in train is embedded alone by the encoder (mean pooling for voyage-4-nano, truncated to its 1,024-d Matryoshka prefix; last-token pooling with the appended end-of-text token for Qwen3-Embedding).</li>
-<li><b>Fine-tuning</b> (as in the Aug-Linear paper): encoder + same pooling + linear head trained on the task's train split only (full documents truncated to 256 tokens, 1 epoch, AdamW, batch 128, lr 4e-5 / 3e-5 for voyage / Qwen3, 5% warmup then linear decay). The head is discarded; the fine-tuned encoder embeds the n-grams.</li>
-<li><b>Aug-Linear model</b>: features standardized on train, then a linear layer trained with the same <code>embeval</code> trainer, early stopping and metrics as the MLP probe (logistic regression for binary and multilabel tasks, softmax regression for multiclass).</li>
+<li><b>Aug-Linear n-grams</b>: documents split into word tokens (Unicode <code>\\w+</code> runs and single punctuation marks, case kept), all 1- and 2-grams of the full document counted. Each n-gram seen in train is embedded alone by the encoder (mean pooling for <a href="{MODELS[0][2]}">voyage-4-nano</a>, truncated to its 1,024-d Matryoshka prefix; last-token pooling with the appended end-of-text token for <a href="{MODELS[1][2]}">Qwen3-Embedding</a>).</li>
+<li><b>Aug-Linear model</b>: features standardized on train, then a linear layer trained with the same <code>embeval</code> trainer, early stopping and metrics as the MLP probe (logistic regression for binary and multilabel tasks, softmax regression for multiclass). Test documents keep only the n-grams in the train dictionary.</li>
+<li><b>Fine-tuning on documents</b> (as in the Aug-Linear paper): encoder + same pooling + linear head trained on the task's train split only (full documents truncated to 256 tokens, 1 epoch, AdamW, batch 128, lr 4e-5 / 3e-5 for voyage / Qwen3, 5% warmup then linear decay). The head is discarded; the fine-tuned encoder embeds the n-grams.</li>
 <li><b>imodelsX</b>: every row of <a href="#tab-4">Table 4</a> runs through the <a href="https://github.com/csinva/imodelsX">imodelsX</a> API (1.1.0 for rows 1-4, 1.2.0 for rows 5-6; <a href="#sec-3-3">Sec. 3.3</a>) (<code>AugLinearClassifier(fast_inference=True, finetune=...)</code>, <code>al/run_api.py</code>): it counts the n-grams, fine-tunes, embeds each train n-gram once, fits the linear model (the <code>embeval</code> trainer above, passed as <code>linear_model</code>) and compiles the n-gram dictionary that scores validation and test documents. Its results match the earlier pipeline (<code>al/legacy</code>) to within 0.002 per task off the shelf and within fine-tuning noise (about 0.01) after n-gram bag fine-tuning.</li>
 <li><b>Baselines rerun</b> (shaded rows of <a href="#tab-4">Table 4</a>): the paper reports no training times, so its sklearn TF-IDF, fastText and Qwen3-Embedding-0.6B baselines were rerun with the settings of the luxical repo's code (<code>al/baselines.py</code>, <code>al/embed_docs.py</code>) and timed; their scores match the paper's to within about 0.015 per task.</li>
-<li><b>Speed</b> (<a href="#tab-3">Table 3</a>): one CPU-only Slurm job on one machine times Luxical-Two (native <code>luxical</code>, Rust tokenizer + Numba) and the Aug-Linear n-gram dictionary compiled with Numba (<code>imodelsx.auglinear.fastdict</code>; table filled with random coefficients, which does not change the work).</li>
+<li><b>Speed</b> (<a href="#tab-0">Table 0</a>, <a href="#tab-3">Table 3</a>): as in the paper's Table 9, throughput in MiB/s of raw text on the first 100,000 documents of FineWeb sample-10BT (the corpus of the luxical repo's speed benchmark, <code>al/fineweb_sample.py</code>), on 12 physical cores and on 1 core; one CPU-only Slurm job on one machine times every method (<code>al/speed.py</code>): Luxical-Two (native <code>luxical</code>, Rust tokenizer + Numba), the Aug-Linear n-gram dictionary compiled with Numba (<code>imodelsx.auglinear.fastdict</code>; table filled with random coefficients, which does not change the work), sklearn TF-IDF and fastText (fit on FineWeb-Edu train first, not timed), and Qwen3-Embedding-0.6B on the first 1,000 documents (100 on 1 core; bf16, first 512 tokens; on an H100 it embeds the test split at about {sum(json.loads(f.read_text())["test"]["tokens"] for f in BASE_DIR.glob("*.json")) / max(1e-9, sum(json.loads(f.read_text())["test"]["sec"] for f in BASE_DIR.glob("*.json"))) / 1e3:.0f}k tokens/s).</li>
 </ul>
-
-<h2 id=sec-3>3. Results</h2>
-{tab2}
-{tab5}
-<h3 id=sec-3-2>3.2 Larger encoders and the linear model</h3>
-{sec32}
-{tab6}
+<h3 id=sec-3-2>3.2. Fine-tuning on n-gram bags</h3>
+<p>Fine-tuning the encoder on whole documents trains it on a different input than the one it sees when building features (single n-grams).
+Instead, we fine-tune it as an Aug-Linear model:</p>
+<ul>{bag_how.split("<ul>", 1)[1].rsplit("</ul>", 1)[0]}</ul>
 {sec33}
 {tab_speed}
 {sec33_note}
+
+<h2 id=sec-4>4. Conclusion</h2>
+<p>A linear model over LLM n-gram embeddings, fine-tuned on bags of n-grams, matches Luxical-Two's accuracy on its own benchmark
+({main_m or float('nan'):.3f} vs {lux_mean:.3f}) while running as a plain dictionary lookup, {d_sp:.0f}x faster on 12 CPU cores. It needs no
+pretraining run: each task is fit from its own train split in about {f6 / 8:.1f} H100 GPU-hours with the 4B encoder ({f5 / 8 * 60:.0f} minutes with 0.6B).
+The cost is a model that only knows n-grams seen in training and cannot share information between them at test time, and an MLP head on
+Luxical-Two or a full encoder (Qwen3-Embedding-0.6B, {m_q:.3f}) remain more accurate on some tasks (<a href="#tab-4">Table 4</a>).
+The method is available as <code>AugLinearClassifier(fast_inference=True)</code> in <a href="https://github.com/csinva/imodelsX">imodelsX</a>.</p>
 
 <details><summary>Computational cost</summary>
 <ul>
@@ -747,7 +806,7 @@ Fine-tuning: {ft_gpu_s / 3600:.2f} GPU-hours at {min(ft_mfu, default=0):.0%}-{ma
 <li>Total including document loading, sparse sums, probes, MFU tuning and the speed job: {gpu_h:.1f} H100 GPU-hours = <b>{gpu_h / 8:.2f} H100 node-hours</b> over {len(costs['slurm'])} Slurm jobs.</li>
 <li>imodelsX API runs (<a href="#tab-4">Table 4</a>; <code>al/run_api.py</code>, one task per GPU): {api_gpu_h:.1f} GPU-hours of fine-tuning, n-gram embedding and linear fits ({", ".join(f"{k} {v:.1f}" for k, v in sorted(API_GPU_H.items()))}). Two P4 jobs were preempted and their tasks rerun on P3.</li>
 <li>Baselines rerun to time their training: Qwen3-Embedding-0.6B embedding all splits {base_gpu_h:.2f} GPU-hours (H100, bf16, first 512 tokens, about 140k tokens/s, 13% MFU) plus MLP probes; sklearn TF-IDF and fastText on 12 CPU cores per task (<code>al/baselines.py</code>).</li>
-<li>Speed (<a href="#tab-3">Table 3</a>): one CPU-only Slurm job with the whole node reserved (no GPUs used), about 3 min; the scaling diagnostics in the Table 3 notes took about 10 min on idle cores of the dev node.</li>
+<li>Speed (<a href="#tab-3">Table 3</a>): one CPU-only Slurm job with the whole node reserved (no GPUs used), about 3 min; the scaling diagnostics in the §Table 3 notes took about 10 min on idle cores of the dev node.</li>
 <li>CPU (dev node): dataset preparation, n-gram counting (about 4 min for the largest task with 48 processes), pre-tokenization, Luxical-Two embeddings.</li>
 </ul>
 <table id=tab-6><caption><b>Table 6.</b> Fine-tuning runs of the earlier pipeline (minutes of one H100, MFU).</caption><tr><th>run</th><th>data</th><th>minutes</th><th>MFU</th></tr>{''.join(cost_rows)}</table>
@@ -786,7 +845,7 @@ sbatch scripts/ilal01_speed.sbatch                 # CPU only: Luxical-Two vs th
 .venv/bin/python -m al.check_dict &lt;tasks&gt;      # exactness check against a plain Python tokenizer + dict
 .venv/bin/python -m al.text_sizes               # text sizes for the CPU time estimates
 .venv/bin/python report_01.py
-# Table 2's pooling grid (L2, TF-IDF weighting) and Sec. 3.2's off-the-shelf 4B/8B runs come from the earlier
+# §Table 2's pooling grid (L2, TF-IDF weighting) and Sec. 2.1's off-the-shelf 4B/8B runs come from the earlier
 # pipeline in al/legacy and scripts/legacy (see al/legacy/__init__.py), e.g.
 #   scripts/legacy/cpu_prep.sh &lt;tasks&gt;; sbatch scripts/legacy/ilal01_gpus.sbatch "scripts/legacy/pipeline_model.sh qwen3-emb-0.6b 3e-5 &lt;tasks&gt;"
 </pre>
@@ -800,13 +859,30 @@ LM), and finetune=None, 'documents' or 'ngram_bags' (64 sampled n-grams per docu
 Luxical-Two on 12 CPU cores and 1 core, and report training time for every method. Code: research/aug-linear/al/*.py and
 scripts/*.sbatch; results in research/aug-linear/results; report via report_01.py."</p>
 </details>
+</article>
+<div></div></div>
+{blog_js}
 </body></html>
 """
 
 
+TABLE_ORDER = {0: 1, 4: 2, 3: 3, 2: 4, 1: 5, 5: 6, 6: 7}  # table number in render() -> number in order of appearance
+
+
+def renumber(h):
+    """Renumber our tables (ids, links, captions, and plain mentions marked with a section sign); paper tables untouched."""
+    import re
+    h = re.sub(r'(id=|href="#)tab-(\d)', lambda m: f"{m.group(1)}tab-{TABLE_ORDER[int(m.group(2))]}", h)
+    h = re.sub(r'(<a href="#tab-\d">)Table (\d)', lambda m: f"{m.group(1)}Table {TABLE_ORDER[int(m.group(2))]}", h)
+    h = re.sub(r'<b>Table (\d)\.</b>', lambda m: f"<b>Table {TABLE_ORDER[int(m.group(1))]}.</b>", h)
+    h = re.sub(r'\u00a7Table (\d)', lambda m: f"Table {TABLE_ORDER[int(m.group(1))]}", h)
+    h = re.sub(r'<summary>Table (\d):', lambda m: f"<summary>Table {TABLE_ORDER[int(m.group(1))]}:", h)
+    return h
+
+
 def main():
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(render())
+    OUT.write_text(renumber(render()))
     print("wrote", OUT)
     subprocess.run([sys.executable, str(HERE.parent / "compress_v1" / "reports" / "make_index.py")], check=True)
 

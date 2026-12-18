@@ -3,10 +3,10 @@
 #SBATCH --partition=P4
 #SBATCH --nodes=1
 #SBATCH --exclusive
-#SBATCH --time=00:40:00
+#SBATCH --time=01:45:00
 #SBATCH --exclude=voyage-gpu-[1-2],voyage-gpu-13,voyage-gpu-19,voyage-gpu-31,voyage-gpu-41,voyage-gpu-42
 #SBATCH --output=/data20/chandan.singh/runs/slurm_logs/%x_%j.out
-# Throughput of Luxical-Two vs the Aug-Linear n-gram dictionary (imodelsx.auglinear.fastdict) on the 46,743 FineWeb-Edu test documents.
+# Throughput of every method of report 01 Table 1 on the Luxical 2.0 paper's speed corpus (first 100,000 FineWeb sample-10BT documents; al/fineweb_sample.py).
 # Whole node (--exclusive: no other job shares memory bandwidth, caches or turbo budget). CPU methods are pinned to
 # 12 distinct physical cores of one socket with their SMT siblings left idle, matching the Luxical 2.0 paper's
 # "12 physical cores (SMT disabled)"; 1-core runs use one of them. Default OpenMP settings (OMP_WAIT_POLICY=PASSIVE
@@ -29,7 +29,14 @@ mm='import torch,time;a=torch.randn(4096,2128);w=torch.randn(2128,2048);[a@w for
 run $T1 taskset -c $C1 .venv/bin/python -c "$mm"
 run $T12 taskset -c $C12 .venv/bin/python -c "$mm"
 run $T12 taskset -c $C12 .venv/bin/python -m al.speed luxical --threads 12
-run $T1 taskset -c $C1 .venv/bin/python -m al.speed luxical --threads 1 --n 10000
+run $T1 taskset -c $C1 .venv/bin/python -m al.speed luxical --threads 1
 run $T12 taskset -c $C12 .venv/bin/python -m al.speed dict --threads 12
 run $T1 taskset -c $C1 .venv/bin/python -m al.speed dict --threads 1
+# baselines of the Luxical 2.0 paper on the same 12 cores (fit on train first, not timed)
+run $T12 taskset -c $C12 .venv/bin/python -m al.speed tfidf --threads 12
+run $T12 taskset -c $C12 .venv/bin/python -m al.speed fasttext --threads 12
+run $T12 taskset -c $C12 .venv/bin/python -m al.speed qwen --threads 12 --n 1000
+run $T1 taskset -c $C1 .venv/bin/python -m al.speed tfidf --threads 1
+run $T1 taskset -c $C1 .venv/bin/python -m al.speed fasttext --threads 1
+run $T1 taskset -c $C1 .venv/bin/python -m al.speed qwen --threads 1 --n 100
 uptime

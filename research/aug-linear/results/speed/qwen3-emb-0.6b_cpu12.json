@@ -1,0 +1,17 @@
+{
+ "method": "qwen3-emb-0.6b_cpu12",
+ "docs": 1000,
+ "MiB": 2.8922958374023438,
+ "sec": 344.81501722335815,
+ "docs_s": 2.9001057090046567,
+ "MiB_s": 0.008387963670180942,
+ "host": "voyage-gpu-12.eu-iceland1-a.compute.internal",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "corpus": "FineWeb sample-10BT, first 100,000 documents (first 1,000 used)",
+ "threads": 12,
+ "repeats": 1,
+ "tokens": 351487,
+ "dtype": "bfloat16",
+ "max_len": 512,
+ "note": "first --n test documents; MLP head not included"
+}

@@ -1,0 +1,18 @@
+{
+ "method": "fasttext_cpu1",
+ "docs": 100000,
+ "MiB": 294.87960624694824,
+ "sec": 18.15467119216919,
+ "docs_s": 5508.224243859281,
+ "MiB_s": 16.24262996149119,
+ "host": "voyage-gpu-12.eu-iceland1-a.compute.internal",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "corpus": "FineWeb sample-10BT, first 100,000 documents",
+ "threads": 1,
+ "repeats": 2,
+ "sec_all": [
+  18.44020676612854,
+  18.15467119216919
+ ],
+ "note": "fastText's Python predict runs on one thread"
+}
