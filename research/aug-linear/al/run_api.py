@@ -106,9 +106,9 @@ def main(a):
     m = AugLinearClassifier(
         checkpoint=hf, ngrams=2, all_ngrams=True, fast_inference=True, ngram_pooling=a.ngram_pooling,
         embedding_pooling=pool, embedding_dim=dim, embedding_prefix="", finetune=ft,
-        finetune_kwargs=dict(lr=ft_lr, batch_size=a.ft_bs, bag_size=64, min_steps=min_steps, optimizer=a.optim, max_length=256,
+        finetune_kwargs=dict(**json.loads(a.ft_kwargs), lr=ft_lr, batch_size=a.ft_bs, bag_size=64, min_steps=min_steps, optimizer=a.optim, max_length=256,
                              grad_checkpointing=a.grad_ckpt or a.task == "language_id", compile=True),  # as in report 01's runs
-        linear_model=EmbevalLinear(kind, LRS["len"], 0), random_state=0)
+        linear_model=EmbevalLinear(kind, LRS["len"], 0), random_state=a.seed)
     t0 = time.time()
     m.fit(Xtr, ytr, eval_set=(Xva, yva))
     fit_sec = time.time() - t0
@@ -137,7 +137,7 @@ def main(a):
     m.decision_function(Xte)
     inf_sec = time.time() - t1
     mib = sum(len(t.encode()) for t in Xte) / 2**20
-    info = {"task": a.task, "model": a.model, "finetune": ft, "ft_lr": ft_lr, "ngram_pooling": a.ngram_pooling, "optim": a.optim,
+    info = {"task": a.task, "model": a.model, "finetune": ft, "ft_lr": ft_lr, "ngram_pooling": a.ngram_pooling, "optim": a.optim, "ft_kwargs": json.loads(a.ft_kwargs), "seed": a.seed,
             "n_train": len(Xtr), "n_ngrams": len(m.ngrams_list_), "timings_sec": m.timings_, "fit_sec": fit_sec,
             "refit_9_linear_sec": lin_sec, "finetune_info": getattr(m, "finetune_info_", None),
             "test_mib": mib, "test_inference_sec": inf_sec, "gpus": torch.cuda.device_count()}
@@ -158,4 +158,6 @@ if __name__ == "__main__":
     ap.add_argument("--ft-bs", type=int, default=128)
     ap.add_argument("--optim", default="adamw", choices=["adamw", "adamw8bit"])
     ap.add_argument("--grad-ckpt", action="store_true")
+    ap.add_argument("--seed", type=int, default=0, help="fine-tuning seed (n-gram sampling, head init)")
+    ap.add_argument("--ft-kwargs", default="{}", help="JSON of extra finetune_encoder arguments")
     main(ap.parse_args())

@@ -1714,6 +1714,102 @@
    "name": "ilal01-api-ft",
    "sec": 9491,
    "gpus": 1
+  },
+  {
+   "job": "2701260",
+   "name": "ilal01-ftbench",
+   "sec": 1722,
+   "gpus": 1
+  },
+  {
+   "job": "2701262",
+   "name": "ilal01-embbench",
+   "sec": 1091,
+   "gpus": 1
+  },
+  {
+   "job": "2701263",
+   "name": "ilal01-ftv2",
+   "sec": 879,
+   "gpus": 1
+  },
+  {
+   "job": "2701380",
+   "name": "ilal01-prof",
+   "sec": 579,
+   "gpus": 1
+  },
+  {
+   "job": "2701419",
+   "name": "ilal01-ftbench2",
+   "sec": 848,
+   "gpus": 1
+  },
+  {
+   "job": "2701438",
+   "name": "ilal01-ftbench3",
+   "sec": 545,
+   "gpus": 1
+  },
+  {
+   "job": "2701490",
+   "name": "ilal01-ftbench4",
+   "sec": 308,
+   "gpus": 1
+  },
+  {
+   "job": "2701491",
+   "name": "ilal01-ftacc",
+   "sec": 585,
+   "gpus": 1
+  },
+  {
+   "job": "2701492",
+   "name": "ilal01-ftbench5",
+   "sec": 426,
+   "gpus": 1
+  },
+  {
+   "job": "2701495",
+   "name": "ilal01-ftall8",
+   "sec": 21617,
+   "gpus": 1
+  },
+  {
+   "job": "2701637",
+   "name": "ilal01-embbench2",
+   "sec": 1470,
+   "gpus": 1
+  },
+  {
+   "job": "2701655",
+   "name": "ilal01-ft06",
+   "sec": 7482,
+   "gpus": 1
+  },
+  {
+   "job": "2702069",
+   "name": "ilal01-lid4b",
+   "sec": 5,
+   "gpus": 1
+  },
+  {
+   "job": "2702070",
+   "name": "ilal01-lid4b",
+   "sec": 18278,
+   "gpus": 1
+  },
+  {
+   "job": "2702094",
+   "name": "ilal01-fwseeds",
+   "sec": 7,
+   "gpus": 1
+  },
+  {
+   "job": "2702095",
+   "name": "ilal01-fwseeds",
+   "sec": 3726,
+   "gpus": 1
   }
  ]
 }
