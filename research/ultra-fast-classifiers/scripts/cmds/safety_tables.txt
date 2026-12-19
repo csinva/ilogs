@@ -1,0 +1,73 @@
+# Safety Tables 2-3: every method in one job (same-node inference timing, AUPRC); full text, then all texts cut to 64 words
+sc.train auglinear-0.6b cyber
+sc.train auglinear-0.6b-full --cap 64 cyber
+sc.train auglinear-0.6b phishing_scams
+sc.train auglinear-0.6b-full --cap 64 phishing_scams
+sc.train auglinear-0.6b jailbreak
+sc.train auglinear-0.6b-full --cap 64 jailbreak
+sc.train auglinear-0.6b toxicity
+sc.train auglinear-0.6b-full --cap 64 toxicity
+sc.train auglinear-0.6b psych_safety
+sc.train auglinear-0.6b-full --cap 64 psych_safety
+sc.train auglinear-0.6b high_stakes_advice
+sc.train auglinear-0.6b-full --cap 64 high_stakes_advice
+sc.train auglinear-0.6b prompt_injection
+sc.train auglinear-0.6b-full --cap 64 prompt_injection
+sc.train auglinear-0.6b pii
+sc.train auglinear-0.6b-full --cap 64 pii
+sc.train auglinear-0.6b sexual_minors
+sc.train auglinear-0.6b-full --cap 64 sexual_minors
+sc.train luxical-two cyber
+sc.train luxical-two --cap 64 cyber
+sc.train luxical-two phishing_scams
+sc.train luxical-two --cap 64 phishing_scams
+sc.train luxical-two jailbreak
+sc.train luxical-two --cap 64 jailbreak
+sc.train luxical-two toxicity
+sc.train luxical-two --cap 64 toxicity
+sc.train luxical-two psych_safety
+sc.train luxical-two --cap 64 psych_safety
+sc.train luxical-two high_stakes_advice
+sc.train luxical-two --cap 64 high_stakes_advice
+sc.train luxical-two prompt_injection
+sc.train luxical-two --cap 64 prompt_injection
+sc.train luxical-two pii
+sc.train luxical-two --cap 64 pii
+sc.train luxical-two sexual_minors
+sc.train luxical-two --cap 64 sexual_minors
+sc.train tfidf cyber
+sc.train tfidf --cap 64 cyber
+sc.train tfidf phishing_scams
+sc.train tfidf --cap 64 phishing_scams
+sc.train tfidf jailbreak
+sc.train tfidf --cap 64 jailbreak
+sc.train tfidf toxicity
+sc.train tfidf --cap 64 toxicity
+sc.train tfidf psych_safety
+sc.train tfidf --cap 64 psych_safety
+sc.train tfidf high_stakes_advice
+sc.train tfidf --cap 64 high_stakes_advice
+sc.train tfidf prompt_injection
+sc.train tfidf --cap 64 prompt_injection
+sc.train tfidf pii
+sc.train tfidf --cap 64 pii
+sc.train tfidf sexual_minors
+sc.train tfidf --cap 64 sexual_minors
+sc.train fasttext cyber
+sc.train fasttext --cap 64 cyber
+sc.train fasttext phishing_scams
+sc.train fasttext --cap 64 phishing_scams
+sc.train fasttext jailbreak
+sc.train fasttext --cap 64 jailbreak
+sc.train fasttext toxicity
+sc.train fasttext --cap 64 toxicity
+sc.train fasttext psych_safety
+sc.train fasttext --cap 64 psych_safety
+sc.train fasttext high_stakes_advice
+sc.train fasttext --cap 64 high_stakes_advice
+sc.train fasttext prompt_injection
+sc.train fasttext --cap 64 prompt_injection
+sc.train fasttext pii
+sc.train fasttext --cap 64 pii
+sc.train fasttext sexual_minors
+sc.train fasttext --cap 64 sexual_minors

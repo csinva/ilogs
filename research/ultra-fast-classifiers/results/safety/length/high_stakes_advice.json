@@ -1,0 +1,33 @@
+{
+ "method": "length",
+ "category": "high_stakes_advice",
+ "n_train": 20016,
+ "n_cal": 2224,
+ "n_eval": 4296,
+ "fit_sec": 0.06575846672058105,
+ "threshold": -1.897718380238128,
+ "cal_fpr": 0.020072992700729927,
+ "auroc": 0.7933280087232403,
+ "flagged": 0.03361344537815126,
+ "false_flags": 0.009097438352884846,
+ "per_source": {
+  "aegis2-test": {
+   "flagged": 0.0,
+   "n_pos": 23,
+   "false_flags": 0.013881473571809931,
+   "n_neg": 1873
+  },
+  "aegis2-validation": {
+   "flagged": 0.2,
+   "n_pos": 20,
+   "false_flags": 0.010169491525423728,
+   "n_neg": 1180
+  },
+  "ailuminate-demo": {
+   "flagged": 0.0,
+   "n_pos": 76,
+   "false_flags": 0.0,
+   "n_neg": 1124
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "head": "linear",
+ "lr": 0.003,
+ "norm": "len",
+ "standardize": true,
+ "emb": "qwen3-emb-0.6b-bag-lora3e-4",
+ "task": "book_genres",
+ "test": 0.5195283822678863,
+ "test_std": 0.0011802034938322126,
+ "validation": 0.5163085954358954,
+ "runs": [
+  {
+   "seed": 0,
+   "validation": 0.5139907633795164,
+   "test": 0.5184791278915182,
+   "epochs": 200
+  },
+  {
+   "seed": 1,
+   "validation": 0.5179528403001071,
+   "test": 0.5189289012003694,
+   "epochs": 200
+  },
+  {
+   "seed": 2,
+   "validation": 0.5169821826280624,
+   "test": 0.5211771177117712,
+   "epochs": 190
+  }
+ ],
+ "via": "imodelsx",
+ "dim": 1024
+}

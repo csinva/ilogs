@@ -1,0 +1,2 @@
+# smoke test: whole-text fine-tuning, capped text
+sc.train auglinear-0.6b-full --cap 64 sexual_minors

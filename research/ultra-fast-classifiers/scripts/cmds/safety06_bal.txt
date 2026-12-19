@@ -1,0 +1,10 @@
+# Aug-Linear 0.6B with positives upsampled to 1:1 and linear lr picked on the calibration split (why is Table 2 Aug-Linear worse?)
+sc.train auglinear-0.6b-bal sexual_minors
+sc.train auglinear-0.6b-bal high_stakes_advice
+sc.train auglinear-0.6b-bal psych_safety
+sc.train auglinear-0.6b-bal cyber
+sc.train auglinear-0.6b-bal toxicity
+sc.train auglinear-0.6b-bal phishing_scams
+sc.train auglinear-0.6b-bal jailbreak
+sc.train auglinear-0.6b-bal prompt_injection
+sc.train auglinear-0.6b-bal pii

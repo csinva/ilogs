@@ -1,0 +1,19 @@
+{
+ "method": "fasttext_proc12",
+ "docs": 100000,
+ "MiB": 294.87960624694824,
+ "sec": 2.178831100463867,
+ "docs_s": 45896.16881212604,
+ "MiB_s": 135.33844187563193,
+ "host": "voyage-gpu-9.eu-iceland1-a.compute.internal",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "corpus": "FineWeb sample-10BT, first 100,000 documents",
+ "threads": 1,
+ "processes": 12,
+ "repeats": 2,
+ "sec_all": [
+  2.178831100463867,
+  2.192110300064087
+ ],
+ "dim": 100
+}

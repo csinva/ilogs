@@ -1,0 +1,31 @@
+{
+ "task": "fineweb_edu",
+ "model": "qwen3-emb-0.6b",
+ "finetune": "ngram_bags",
+ "ft_lr": 5e-05,
+ "ngram_pooling": "mean",
+ "optim": "adamw",
+ "ft_kwargs": {},
+ "seed": 0,
+ "ft_epochs": 0.25,
+ "min_frequency": 1,
+ "n_train": 373939,
+ "n_ngrams": 26649168,
+ "timings_sec": {
+  "count_ngrams": 105.76882672309875,
+  "tokenize": 54.97049045562744,
+  "finetune": 184.27089071273804,
+  "embed": 419.9575867652893,
+  "fit_linear": 87.16594195365906
+ },
+ "fit_sec": 884.4896290302277,
+ "refit_9_linear_sec": 312.8654189109802,
+ "finetune_info": {
+  "steps": 731,
+  "seconds": 183.77568244934082,
+  "final_loss": 0.19789575761364353
+ },
+ "test_mib": 160.76324939727783,
+ "test_inference_sec": 0.2066946029663086,
+ "gpus": 1
+}

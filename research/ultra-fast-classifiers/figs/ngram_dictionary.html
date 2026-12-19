@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Aug-Linear builds its n-gram dictionary</title>
+<style>
+  :root {
+    --ink: #1f2933; --ink-2: #616e7c; --ink-3: #9aa5b1; --line: #e4e7eb; --bg: #ffffff;
+    --pos: #1c7ed6; --neg: #e03131; --chip: #f1f3f5; --dict: #1864ab;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f8f9fa; font-family: Lato, "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+         display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+  .wrap { width: min(960px, 100vw); }
+  .stage { position: relative; width: 960px; height: 540px; background: var(--bg); border-radius: 14px; overflow: hidden;
+           box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 8px 30px rgba(0,0,0,.05); transform-origin: top left; }
+  .el { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity;
+        transition: transform .8s var(--ease), opacity .5s var(--ease), background-color .4s, box-shadow .4s; }
+  .step { left: 36px; top: 28px; transform: none; opacity: 1; display: flex; white-space: nowrap; align-items: baseline; gap: 12px; }
+  .step .n { font-size: 13px; font-weight: 700; color: #fff; background: var(--ink); border-radius: 999px;
+             width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+  .step .t { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+  .step .s { font-size: 14px; color: var(--ink-2); }
+  .sentence { font-size: 26px; font-weight: 300; white-space: nowrap; }
+  .sentence small { font-size: 13px; color: var(--ink-3); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-right: 10px; }
+  .chip { font-size: 16px; padding: 6px 13px; border-radius: 8px; background: var(--chip); white-space: nowrap; font-weight: 500; }
+  .chip.bi { background: #e7f5ff; }
+  .chip.hot { box-shadow: 0 0 0 2px var(--pos); }
+  .llm { width: 120px; height: 104px; border-radius: 16px; background: linear-gradient(140deg, #845ef7, #5f3dc4); color: #fff;
+         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+         box-shadow: 0 10px 30px rgba(95,61,196,.22); }
+  .llm b { font-size: 24px; letter-spacing: .04em; }
+  .llm span { font-size: 11px; opacity: .8; }
+  .llm.pulse { animation: pulse .45s var(--ease); }
+  @keyframes pulse { 50% { filter: brightness(1.15); box-shadow: 0 10px 40px rgba(95,61,196,.5); } }
+  .vec { display: flex; gap: 3px; }
+  .vec i { width: 13px; height: 13px; border-radius: 3px; display: block; }
+  .arrow { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+  .arrow b { color: var(--ink); }
+  .colh { font-size: 12px; color: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+  .dict { width: 290px; height: 346px; border-radius: 16px; border: 2px solid var(--dict); background: #f4f9ff;
+          box-shadow: 0 12px 34px rgba(24,100,171,.16); }
+  .dicth { font-size: 15px; font-weight: 700; color: var(--dict); white-space: nowrap; letter-spacing: .01em; }
+  .row { width: 262px; height: 46px; border-radius: 10px; background: #fff; display: flex; align-items: center;
+         justify-content: space-between; padding: 0 16px; font-size: 17px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .row .g { font-weight: 500; } .row .v { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .row.flash { animation: flash .7s var(--ease); }
+  @keyframes flash { 0% { box-shadow: 0 0 0 3px rgba(28,126,214,.6); } 100% { box-shadow: 0 1px 2px rgba(0,0,0,.06); } }
+  .row.use { background: #d0ebff; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); }
+  .sum { font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .badge { font-size: 13px; font-weight: 600; color: #495057; background: #fff; border: 1px solid var(--line); border-radius: 999px;
+           padding: 5px 12px; white-space: nowrap; }
+  .doc { font-size: 15px; padding: 6px 12px; border-radius: 8px; background: var(--chip); white-space: nowrap; display: flex; gap: 10px; align-items: center; }
+  .doc .lab { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; color: #fff; }
+  .lab.p { background: var(--pos); } .lab.n { background: var(--neg); }
+  .prog { width: 120px; height: 6px; border-radius: 3px; background: #e9ecef; overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 0; background: #7048e8; transition: width 3.4s linear; }
+  .scat { width: 290px; height: 346px; border-radius: 16px; border: 1px dashed #ced4da; background: #fcfcfd; }
+  .dot2 { width: 13px; height: 13px; border-radius: 999px; transition: transform 2.6s var(--ease), opacity .5s; }
+  .dot2.p { background: var(--pos); } .dot2.n { background: var(--neg); }
+  .fly { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .bar { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
+  .bar button { border: 0; background: none; cursor: pointer; padding: 0; font: inherit; }
+  .bar .dot { width: 9px; height: 9px; border-radius: 999px; background: #ced4da; transition: all .3s; }
+  .bar .dot.on { width: 26px; background: var(--ink); }
+  .bar .pp { font-size: 13px; color: var(--ink-2); margin-left: 10px; }
+  .step .t, .step .s, .llm span { transition: opacity .3s; }
+  @media (prefers-reduced-motion: reduce) { .el { transition: none !important; } .llm.pulse, .row.flash { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" id="stage"></div>
+  <div class="bar" id="bar"></div>
+</div>
+<script>
+// ---- content -------------------------------------------------------------
+const STEPS = [
+  ["Fine-tune n-gram embeddings to align with labels", ""],
+  ["Build the n-gram dictionary", ""],
+  ["Classify new text by lookup", ""],
+];
+const NG = [["not", -0.6, 0], ["very", 0.2, 0], ["good", 0.9, 0], ["not very", -0.5, 1], ["very good", 1.1, 1]];
+const USED = [1, 2, 4];
+const DOCS = [["not very good", -1], ["very good", 1], ["a good film", 1], ["not good at all", -1]];
+function rnd(i) { const x = Math.sin(i * 91.17 + 3.3) * 12345.678; return x - Math.floor(x); }
+// const PTS = Array.from({ length: 14 }, (_, i) => [i % 2 ? 1 : -1, 680 + 220 * rnd(i), 210 + 230 * rnd(i + 40)]);  // label, mixed x, y  // n-grams of the new text "very good"
+const DUR = [5200, 6800, 5600];
+const X = { chip: 110, llm: 300, vec: 470, arrow: 580, dict: 790 };
+const rowY = i => 195 + i * 58;
+const LLMY = rowY(2);
+const fmt = v => (v > 0 ? "+" : "\u2212") + Math.abs(v).toFixed(1);
+const STAG = 820;
+const DOCX = 125, DOCS_S = .9, FTX = X.llm;  // the LLM stays put between steps 1 and 2  // fine-tuning step: texts and LLM  // ms between n-grams
+
+function emb(i, k) { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return 2 * (x - Math.floor(x)) - 1; }
+function cell(v) { const c = v >= 0 ? "28,126,214" : "224,49,49"; return `rgba(${c},${(0.15 + 0.75 * Math.abs(v)).toFixed(2)})`; }
+
+// ---- build ---------------------------------------------------------------
+const stage = document.getElementById("stage");
+function make(cls, html) { const d = document.createElement("div"); d.className = "el " + cls; d.innerHTML = html; stage.appendChild(d); return d; }
+const E = {
+  step: make("step", '<span class="n">1</span><span class="t"></span><span class="s"></span>'),
+  s1: make("sentence", "<small>train text</small>\u201cnot very good\u201d"),
+  s2: make("sentence", "<small>new text</small>\u201cvery good\u201d"),
+  llm: make("llm", "<b>LLM</b><span>embedding model</span>"),
+  badge: make("badge", "no LLM"),
+  dict: make("dict", ""), dicth: make("dicth", "N-gram dictionary"),
+  sum: make("sum", `<span class="pos">+0.2</span> + <span class="pos">0.9</span> + <span class="pos">1.1</span> = <b class="pos">+2.2</b> \u2192 <b>positive</b>`),
+  docs: DOCS.map(([t, l]) => make("doc", `\u201c${t}\u201d <span class="lab ${l > 0 ? "p" : "n"}">${l > 0 ? "positive" : "negative"}</span>`)),
+  prog: make("prog", "<i></i>"),
+  chips: NG.map(([t, , bi]) => make("chip" + (bi ? " bi" : ""), t)),
+  vecs: NG.map((_, i) => make("vec", Array.from({ length: 8 }, (_, k) => `<i style="background:${cell(emb(i, k))}"></i>`).join(""))),
+  arrows: NG.map(() => make("arrow", "\u00b7 <b>w</b> \u2192")),
+  rows: NG.map(([t, v]) => make("row", `<span class="g">${t}</span><span class="v ${v > 0 ? "pos" : "neg"}">${fmt(v)}</span>`)),
+};
+
+function put(el, x, y, o = 1, s = 1, delay = 0) {
+  el.style.transitionDelay = delay + "ms";
+  el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
+  el.style.opacity = o;
+}
+function flashCls(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); }
+
+// ---- scenes --------------------------------------------------------------
+let timers = [], scene = 0, playing = true;
+const later = (ms, f) => timers.push(setTimeout(f, ms));
+
+function go(n, still = false) {
+  timers.forEach(clearTimeout); timers = []; stage.querySelectorAll(".fly").forEach(f => f.remove());
+  scene = n;
+  // part 1 -> 2 is staged (texts absorbed, LLM glides over, chips and dictionary fade in, then the pipeline runs)
+  const smooth = n === 1 && !still, T0 = smooth ? 1300 : 300;
+  const swap = (el, txt, ms) => { if (still || el.textContent === txt) { el.textContent = txt; return; }
+    el.style.opacity = 0; later(ms, () => { el.textContent = txt; el.style.opacity = 1; }); };
+  E.step.querySelector(".n").textContent = n + 1;
+  swap(E.step.querySelector(".t"), STEPS[n][0], 300);
+  swap(E.step.querySelector(".s"), STEPS[n][1], 300);
+  document.querySelectorAll(".dot").forEach((d, i) => d.classList.toggle("on", i === n));
+  const ft = n === 0, use = n === 2, dim = use ? .22 : 1;
+  swap(E.llm.querySelector("span"), ft ? "embedding model" : "fine-tuned", smooth ? 700 : 300);
+  if (smooth) later(700, () => flashCls(E.llm, "pulse"));
+  DOCS.forEach((_, i) => smooth ? put(E.docs[i], FTX, LLMY, 0, .3, i * 70) : put(E.docs[i], DOCX, 205 + i * 62, ft ? 1 : 0, DOCS_S));
+  put(E.prog, FTX, LLMY + 72, ft ? 1 : 0);
+  const bar = E.prog.querySelector("i"); bar.style.transition = "none"; bar.style.width = ft && still ? "100%" : "0";
+  if (ft && !still) {
+    later(60, () => { bar.style.transition = ""; bar.style.width = "100%"; });
+    DOCS.forEach((_, i) => [0, 1].forEach(r => later(250 + r * 1700 + i * 380, () => flyDoc(i))));
+  }
+
+  put(E.s1, 300, 112, n === 1 ? 1 : 0, 1, smooth ? 700 : 0);
+  put(E.s2, 300, 112, use ? 1 : 0, 1, use ? 150 : 0);
+  put(E.llm, X.llm, LLMY, dim);
+  put(E.badge, X.llm, LLMY + 78, use ? 1 : 0, 1, use ? 300 : 0);
+  put(E.dict, X.dict, 312, ft ? 0 : 1, 1, smooth ? 750 : 0); put(E.dicth, X.dict, 163, ft ? 0 : 1, 1, smooth ? 750 : 0);
+  put(E.sum, X.dict - 40, 510, use ? 1 : 0, 1, use ? 2200 : 0);
+
+  NG.forEach((_, i) => {
+    const y = rowY(i), on = USED.includes(i);
+    E.chips[i].classList.remove("hot");
+    put(E.chips[i], X.chip, y, ft ? 0 : dim, 1, smooth ? 600 + i * 60 : 0);
+    E.rows[i].classList.remove("use");
+    if (ft) {
+      put(E.vecs[i], X.vec, y, 0); put(E.arrows[i], X.arrow, y, 0); put(E.rows[i], X.dict, y + 8, 0);
+    } else if (use) {  // built state, LLM side faded; the new text's rows light up one by one
+      put(E.vecs[i], X.vec, y, .15); put(E.arrows[i], X.arrow, y, .15);
+      put(E.rows[i], X.dict, y + 8, on ? 1 : .35, 1);
+      if (on) later(700 + USED.indexOf(i) * 450, () => E.rows[i].classList.add("use"));
+    } else if (still) {
+      put(E.vecs[i], X.vec, y, .45); put(E.arrows[i], X.arrow, y, .6); put(E.rows[i], X.dict, y + 8, 1);
+    } else {  // pipeline: chip -> LLM -> vector -> (w) -> dictionary row
+      put(E.vecs[i], X.llm, LLMY, 0, .3); put(E.arrows[i], X.arrow, y, 0); put(E.rows[i], X.dict - 40, y + 8, 0, .96);
+      const t0 = T0 + i * STAG;
+      later(t0, () => { E.chips[i].classList.add("hot"); fly(i); });
+      later(t0 + 420, () => flashCls(E.llm, "pulse"));
+      later(t0 + 480, () => put(E.vecs[i], X.vec, y, 1, 1));
+      later(t0 + 900, () => put(E.arrows[i], X.arrow, y, 1));
+      later(t0 + 1150, () => { put(E.rows[i], X.dict, y + 8, 1, 1); flashCls(E.rows[i], "flash"); });
+      later(t0 + 1500, () => { E.chips[i].classList.remove("hot"); put(E.vecs[i], X.vec, y, .45); put(E.arrows[i], X.arrow, y, .6); });
+    }
+  });
+  if (playing) later(DUR[n] + T0 - 300, () => go((n + 1) % STEPS.length));
+}
+
+function flyDoc(i) {
+  const f = E.docs[i].cloneNode(true); f.className = "fly doc"; stage.appendChild(f);
+  const at = (x, y, s, o) => ({ transform: `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`, opacity: o });
+  const a = f.animate([at(DOCX, 205 + i * 62, DOCS_S, .8), at(FTX, LLMY, .45, .9), at(FTX, LLMY, .3, 0)], { duration: 650, easing: "cubic-bezier(.4,0,.2,1)" });
+  later(520, () => flashCls(E.llm, "pulse"));
+  a.onfinish = () => f.remove();
+}
+
+function fly(i) {
+  const f = E.chips[i].cloneNode(true); f.className = "fly " + E.chips[i].className.replace("el ", "").replace(" hot", "");
+  stage.appendChild(f);
+  const at = (x, y, s, o) => ({ transform: `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`, opacity: o });
+  const a = f.animate([at(X.chip, rowY(i), 1, .9), at(X.llm, LLMY, .55, 1), at(X.llm, LLMY, .3, 0)],
+                      { duration: 520, easing: "cubic-bezier(.4,0,.2,1)" });
+  a.onfinish = () => f.remove();
+}
+
+// ---- controls ------------------------------------------------------------
+const bar = document.getElementById("bar");
+STEPS.forEach((_, i) => { const b = document.createElement("button"); b.className = "dot"; b.title = STEPS[i][0];
+  b.onclick = () => go(i); bar.appendChild(b); });
+const pp = document.createElement("button"); pp.className = "pp"; pp.textContent = "Pause";
+pp.onclick = () => { playing = !playing; pp.textContent = playing ? "Pause" : "Play"; if (playing) go((scene + 1) % STEPS.length); else timers.forEach(clearTimeout); };
+bar.appendChild(pp);
+document.addEventListener("keydown", e => { if (e.key === "ArrowRight") go((scene + 1) % 3); if (e.key === "ArrowLeft") go((scene + 2) % 3); });
+
+function fit() { const s = Math.min(1, document.querySelector(".wrap").clientWidth / 960);
+  stage.style.transform = `scale(${s})`; stage.style.marginBottom = (-540 * (1 - s)) + "px";
+  stage.style.marginRight = (-960 * (1 - s)) + "px"; }
+addEventListener("resize", fit); fit();
+const q = new URLSearchParams(location.search);
+if (q.has("step")) { playing = false; pp.textContent = "Play"; go(+q.get("step") - 1, true); }
+else {  // start when the animation first scrolls into view
+  let started = false; go(0, true); timers.forEach(clearTimeout); timers = [];
+  new IntersectionObserver(es => { if (!started && es[0].isIntersecting) { started = true; go(0); } }, { threshold: .5 }).observe(stage);
+}
+</script>
+</body>
+</html>

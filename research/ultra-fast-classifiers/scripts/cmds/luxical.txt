@@ -1,0 +1,10 @@
+# Luxical-Two + MLP on the safety categories (Sec. 3)
+sc.train luxical-two cyber
+sc.train luxical-two phishing_scams
+sc.train luxical-two jailbreak
+sc.train luxical-two toxicity
+sc.train luxical-two psych_safety
+sc.train luxical-two high_stakes_advice
+sc.train luxical-two prompt_injection
+sc.train luxical-two pii
+sc.train luxical-two sexual_minors

@@ -1,0 +1,2 @@
+# Safety rerun with gradient checkpointing (OOMed in 2703089)
+sc.train auglinear-0.6b pii

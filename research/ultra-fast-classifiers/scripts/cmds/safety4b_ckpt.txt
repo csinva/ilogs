@@ -1,0 +1,10 @@
+# Aug-Linear 4B safety rerun: gradient checkpointing and 4 micro-batches per step (2703089 and 2703131 OOMed)
+sc.train auglinear-4b cyber
+sc.train auglinear-4b phishing_scams
+sc.train auglinear-4b jailbreak
+sc.train auglinear-4b toxicity
+sc.train auglinear-4b psych_safety
+sc.train auglinear-4b high_stakes_advice
+sc.train auglinear-4b prompt_injection
+sc.train auglinear-4b pii
+sc.train auglinear-4b sexual_minors

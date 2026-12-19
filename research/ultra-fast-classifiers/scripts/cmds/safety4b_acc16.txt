@@ -1,0 +1,4 @@
+# Aug-Linear 4B safety rerun with 16 micro-batches per step (GRAD_ACCUM=16): OOMed with 4 in 2703137
+sc.train auglinear-4b jailbreak
+sc.train auglinear-4b prompt_injection
+sc.train auglinear-4b sexual_minors

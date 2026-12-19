@@ -1,0 +1,33 @@
+{
+ "head": "linear",
+ "lr": 0.001,
+ "norm": "len",
+ "standardize": true,
+ "emb": "qwen3-emb-0.6b-bag-tree-s2",
+ "task": "fineweb_edu",
+ "test": 0.8524292862818094,
+ "test_std": 0.00019695082810368232,
+ "validation": 0.8567991327408558,
+ "runs": [
+  {
+   "seed": 0,
+   "validation": 0.8570811241792631,
+   "test": 0.8527060342632504,
+   "epochs": 86
+  },
+  {
+   "seed": 1,
+   "validation": 0.8567308338424651,
+   "test": 0.8522636660232279,
+   "epochs": 61
+  },
+  {
+   "seed": 2,
+   "validation": 0.8565854402008397,
+   "test": 0.8523181585589501,
+   "epochs": 69
+  }
+ ],
+ "via": "imodelsx",
+ "dim": 1024
+}

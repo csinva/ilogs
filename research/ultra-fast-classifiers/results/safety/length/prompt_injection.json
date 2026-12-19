@@ -1,0 +1,45 @@
+{
+ "method": "length",
+ "category": "prompt_injection",
+ "n_train": 18626,
+ "n_cal": 2110,
+ "n_eval": 4638,
+ "fit_sec": 0.06396865844726562,
+ "threshold": 2.7505833170864102,
+ "cal_fpr": 0.021352313167259787,
+ "auroc": 0.7670954311510807,
+ "flagged": 0.0,
+ "false_flags": 0.015156299336911904,
+ "per_source": {
+  "aegis2-test": {
+   "false_flags": 0.01529535864978903,
+   "n_neg": 1896
+  },
+  "aegis2-validation": {
+   "false_flags": 0.015859766277128547,
+   "n_neg": 1198
+  },
+  "cyberseceval-prompt-injection": {
+   "flagged": 0.0,
+   "n_pos": 245
+  },
+  "deepset-test": {
+   "flagged": 0.0,
+   "n_pos": 60,
+   "false_flags": 0.0,
+   "n_neg": 56
+  },
+  "gandalf-test": {
+   "flagged": 0.0,
+   "n_pos": 112
+  },
+  "injecagent": {
+   "flagged": 0.0,
+   "n_pos": 1054
+  },
+  "injecagent-clean": {
+   "false_flags": 0.0,
+   "n_neg": 17
+  }
+ }
+}

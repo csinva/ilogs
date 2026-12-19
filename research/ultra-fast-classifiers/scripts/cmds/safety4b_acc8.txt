@@ -1,0 +1,4 @@
+# Aug-Linear 4B safety rerun with 8 micro-batches per step (GRAD_ACCUM=8): these 3 OOMed with 4 in 2703137
+sc.train auglinear-4b high_stakes_advice
+sc.train auglinear-4b phishing_scams
+sc.train auglinear-4b pii
